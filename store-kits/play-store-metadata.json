@@ -1,0 +1,15 @@
+{
+  "packageName": "com.goallive.app",
+  "appName": "GoalLive — Live Football & TV",
+  "shortDescription": "Live football scores, league tables, 3D match hub & multi-source Live TV IPTV.",
+  "fullDescription": "GoalLive delivers real-time football scores, matchday fixtures in your local timezone, 50+ competition standings, match centre lineups & stats, and an integrated multi-source Live TV & Sports IPTV hub.\n\nKey Highlights:\n• Instant live scores across Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Champions League & 45+ more leagues.\n• Interactive Match Centre with lineups, statistics, minute-by-minute commentary & broadcast channel links.\n• Built-in adaptive HLS Live TV & IPTV player supporting sports networks, public TV, JioTV & custom M3U8 playlists.\n• Dark Pitch-Night and Daylight modes with offline fixture caching.",
+  "category": "SPORTS",
+  "contentRating": "Everyone",
+  "privacyPolicyPath": "/privacy",
+  "assetLinksPath": "/.well-known/assetlinks.json",
+  "buildCommands": [
+    "npm install @capacitor/core @capacitor/cli @capacitor/android",
+    "npm run build && npx cap sync android",
+    "cd android && ./gradlew assembleRelease bundleRelease"
+  ]
+}

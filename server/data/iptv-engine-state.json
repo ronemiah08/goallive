@@ -1,0 +1,4991 @@
+{
+  "customRepositories": [],
+  "repositoryOverrides": {},
+  "removedRepositoryIds": [],
+  "referenceSourcesInitialized": true,
+  "referenceSources": [
+    {
+      "id": "ref-roarzone-tv",
+      "name": "RoarZone Live Web TV",
+      "url": "https://tv.roarzone.net/",
+      "category": "web-portal",
+      "country": "BD",
+      "description": "BDIX live web TV portal.",
+      "notes": "Web player portal; keep as reference directory entry.",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-nagordola-tv",
+      "name": "Nagordola Live Web TV",
+      "url": "http://tv.nagordola.live/",
+      "category": "web-portal",
+      "country": "BD",
+      "description": "Bangladesh web TV portal.",
+      "notes": "External web portal reference.",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-github-bdix-topic",
+      "name": "GitHub BDIX-M3U Topic Directory",
+      "url": "https://github.com/topics/bdix-m3u",
+      "category": "github-topic",
+      "country": "BD",
+      "description": "Public GitHub index of community BDIX M3U playlist repositories.",
+      "notes": "Discovery hub for adding new BDIX GitHub repositories.",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-kufa-tv",
+      "name": "Kufa TV (Next.js Web App Repo)",
+      "url": "https://github.com/SudipMHX/kufa-tv",
+      "category": "github-app",
+      "description": "Open-source live TV & World Cup 2026 frontend web app repository.",
+      "notes": "Reference web app repository (JS frontend, no standalone root .m3u playlist).",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-iptv-forge",
+      "name": "IPTV Forge Repository",
+      "url": "https://github.com/FragmentMayorCairn/iptv-forge",
+      "category": "github-app",
+      "description": "Submitted GitHub IPTV tooling repository.",
+      "notes": "Placeholder/tooling repository (no playlist files currently published).",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-pulsetv-repo",
+      "name": "PulseTV App Repository",
+      "url": "https://github.com/time2shine/PulseTV",
+      "category": "github-app",
+      "description": "PulseTV companion mobile/TV app GitHub repository.",
+      "notes": "Companion app repository (no raw M3U files in tree).",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-pulsetv-tinyurl",
+      "name": "PulseTV APK Direct Link",
+      "url": "https://tinyurl.com/downloadPulseTV",
+      "category": "android-app",
+      "description": "Direct APK download shortlink for PulseTV Android app.",
+      "notes": "External APK download link.",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-pulsetv-aftv",
+      "name": "PulseTV Downloader Code (AFTV 1712630)",
+      "url": "https://aftv.news/1712630",
+      "category": "android-app",
+      "description": "Android TV Downloader code 1712630 for Fire TV / Smart TV sideloading.",
+      "notes": "TV Downloader shortlink.",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "id": "ref-mrgify-shortlink",
+      "name": "Mrgify IPTV Playlist Shortlink",
+      "url": "https://is.gd/mrgifytv",
+      "category": "playlist-shortlink",
+      "country": "BD",
+      "description": "Shortlink mirror for Mrgify IPTV playlist (NS Player / OTT Navigator).",
+      "notes": "Shortlink pointing to Mrgify playlist mirror.",
+      "enabled": true,
+      "addedAt": "2026-12-08T00:00:00.000Z"
+    }
+  ],
+  "customChannels": [],
+  "manualMerges": {},
+  "manualUnmergedSourceIds": [],
+  "preferredSourcesByChannel": {},
+  "sourceOverrides": {},
+  "sourceHealthSnapshot": {
+    "fd03481292a4": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 2237,
+      "startupMs": 2239,
+      "segmentSuccessRate": 0.1,
+      "bufferingCount": 0,
+      "resolution": "2160p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:01.527Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:01.527Z",
+      "lastError": "Invalid HLS manifest (missing #EXTM3U)",
+      "failureCount": 6,
+      "consecutiveFailures": 6,
+      "cooldownUntil": 1796758081527,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:01.527Z",
+          "status": "offline",
+          "latencyMs": 2237,
+          "startupMs": 2239,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T19:01:48.711Z",
+          "status": "offline",
+          "latencyMs": 1854,
+          "startupMs": 1855,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:57:49.224Z",
+          "status": "offline",
+          "latencyMs": 1201,
+          "startupMs": 1202,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:55:45.249Z",
+          "status": "offline",
+          "latencyMs": 1508,
+          "startupMs": 1510,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:46:16.113Z",
+          "status": "offline",
+          "latencyMs": 1562,
+          "startupMs": 1563,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T15:22:41.363Z",
+          "status": "offline",
+          "latencyMs": 2242,
+          "startupMs": 2244,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        }
+      ]
+    },
+    "c7a03c8df701": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 911,
+      "startupMs": null,
+      "segmentSuccessRate": 0.1,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:05.228Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:05.228Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 6,
+      "consecutiveFailures": 6,
+      "cooldownUntil": 1796758085228,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:05.228Z",
+          "status": "offline",
+          "latencyMs": 911,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:53.605Z",
+          "status": "offline",
+          "latencyMs": 1277,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:57:54.131Z",
+          "status": "offline",
+          "latencyMs": 1105,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:55:50.289Z",
+          "status": "offline",
+          "latencyMs": 5040,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:24.153Z",
+          "status": "offline",
+          "latencyMs": 918,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T15:22:44.869Z",
+          "status": "offline",
+          "latencyMs": 3506,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "c451bd8b9edd": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.1,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:04.317Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:04.317Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 6,
+      "consecutiveFailures": 6,
+      "cooldownUntil": 1796758084317,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:04.317Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:01:52.328Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:57:53.026Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:55:53.740Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:21.286Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T15:22:44.125Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "7c02a4b1bfb1": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:09.439Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:09.439Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757369439,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:09.439Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:01:57.550Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:57:53.333Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:55:49.056Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:24.612Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "27904f053fbb": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:14.695Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:14.695Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757374695,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:14.695Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:02:02.852Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:57:58.336Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:55:54.635Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:28.591Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "89e4f79829e0": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:14.445Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:14.445Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757374445,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:14.445Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:02:07.551Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:58:03.500Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:55:58.742Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:29.614Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "50122ebe84d7": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:24.449Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:24.449Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757384449,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:24.449Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:02:07.858Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:58:08.337Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:56:04.637Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:38.594Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "c031f1da935c": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:19.700Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:19.700Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757379700,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:19.700Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:02:17.554Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:58:08.503Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:56:08.743Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:39.615Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "db3a13d76587": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:24.703Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:24.703Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757384703,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:24.703Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T19:02:17.859Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:58:13.339Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:56:14.639Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:19.553Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "e7b6cfbb6309": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.29,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:27.558Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:27.558Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 3,
+      "consecutiveFailures": 3,
+      "cooldownUntil": 1796756727558,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:27.558Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:56:18.755Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        },
+        {
+          "ts": "2026-12-08T18:46:43.599Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "ca29798ad048": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 147,
+      "startupMs": null,
+      "segmentSuccessRate": 0.1,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:03:59.435Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:03:59.435Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 6,
+      "consecutiveFailures": 6,
+      "cooldownUntil": 1796758079435,
+      "history": [
+        {
+          "ts": "2026-12-08T19:03:59.435Z",
+          "status": "offline",
+          "latencyMs": 147,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:47.367Z",
+          "status": "offline",
+          "latencyMs": 156,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:57:48.471Z",
+          "status": "offline",
+          "latencyMs": 449,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:55:43.920Z",
+          "status": "offline",
+          "latencyMs": 181,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:16.283Z",
+          "status": "offline",
+          "latencyMs": 170,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T15:22:39.323Z",
+          "status": "offline",
+          "latencyMs": 202,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "8cc59d2a2c26": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 5162,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:24.863Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:24.863Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757384863,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:24.863Z",
+          "status": "offline",
+          "latencyMs": 5162,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:18.368Z",
+          "status": "offline",
+          "latencyMs": 10510,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:08.910Z",
+          "status": "offline",
+          "latencyMs": 5410,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:56:14.986Z",
+          "status": "offline",
+          "latencyMs": 10349,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:39.747Z",
+          "status": "offline",
+          "latencyMs": 10133,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "6ac1a5344d39": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 570,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": "2160p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:25.019Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:25.019Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757385019,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:25.019Z",
+          "status": "offline",
+          "latencyMs": 570,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:18.369Z",
+          "status": "offline",
+          "latencyMs": 815,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:09.102Z",
+          "status": "offline",
+          "latencyMs": 764,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:54:35.009Z",
+          "status": "offline",
+          "latencyMs": 179,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:21.483Z",
+          "status": "offline",
+          "latencyMs": 275,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "ca9a225a56f5": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 210,
+      "startupMs": null,
+      "segmentSuccessRate": 0.1,
+      "bufferingCount": 0,
+      "resolution": "2160p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:03:59.498Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:03:59.498Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 6,
+      "consecutiveFailures": 6,
+      "cooldownUntil": 1796758079498,
+      "history": [
+        {
+          "ts": "2026-12-08T19:03:59.498Z",
+          "status": "offline",
+          "latencyMs": 210,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:47.542Z",
+          "status": "offline",
+          "latencyMs": 174,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:57:48.330Z",
+          "status": "offline",
+          "latencyMs": 308,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:55:44.127Z",
+          "status": "offline",
+          "latencyMs": 388,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:19.609Z",
+          "status": "offline",
+          "latencyMs": 55,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T15:22:39.507Z",
+          "status": "offline",
+          "latencyMs": 387,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "fefe7b421fd3": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 5193,
+      "startupMs": null,
+      "segmentSuccessRate": 0.1,
+      "bufferingCount": 0,
+      "resolution": "2160p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:04.691Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:04.691Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 6,
+      "consecutiveFailures": 6,
+      "cooldownUntil": 1796758084691,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:04.691Z",
+          "status": "offline",
+          "latencyMs": 5193,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:52.503Z",
+          "status": "offline",
+          "latencyMs": 4936,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:57:53.197Z",
+          "status": "offline",
+          "latencyMs": 4726,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:55:49.207Z",
+          "status": "offline",
+          "latencyMs": 5080,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:21.347Z",
+          "status": "offline",
+          "latencyMs": 290,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T15:22:44.370Z",
+          "status": "offline",
+          "latencyMs": 4863,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "e9eba27da5bf": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 330,
+      "startupMs": null,
+      "segmentSuccessRate": 0.14,
+      "bufferingCount": 0,
+      "resolution": "2160p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:25.033Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:25.033Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 5,
+      "consecutiveFailures": 5,
+      "cooldownUntil": 1796757385033,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:25.033Z",
+          "status": "offline",
+          "latencyMs": 330,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:18.424Z",
+          "status": "offline",
+          "latencyMs": 565,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:09.101Z",
+          "status": "offline",
+          "latencyMs": 597,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:56:15.141Z",
+          "status": "offline",
+          "latencyMs": 6398,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:46:21.575Z",
+          "status": "offline",
+          "latencyMs": 228,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "51393584f952": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 56,
+      "startupMs": 320,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1350000,
+      "lastCheckedAt": "2026-12-08T19:04:25.183Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:25.183Z",
+      "lastError": "Variant playlist returned HTTP 404",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757025183,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:25.183Z",
+          "status": "offline",
+          "latencyMs": 56,
+          "startupMs": 320,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:18.680Z",
+          "status": "offline",
+          "latencyMs": 45,
+          "startupMs": 312,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:09.109Z",
+          "status": "offline",
+          "latencyMs": 103,
+          "startupMs": 199,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:54:38.169Z",
+          "status": "offline",
+          "latencyMs": 31,
+          "startupMs": 285,
+          "note": "Variant playlist returned HTTP 404"
+        }
+      ]
+    },
+    "28c58c2387c9": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 33,
+      "startupMs": 297,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1590000,
+      "lastCheckedAt": "2026-12-08T19:04:25.316Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:25.316Z",
+      "lastError": "Variant playlist returned HTTP 404",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757025316,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:25.316Z",
+          "status": "offline",
+          "latencyMs": 33,
+          "startupMs": 297,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:18.814Z",
+          "status": "offline",
+          "latencyMs": 184,
+          "startupMs": 445,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:09.398Z",
+          "status": "offline",
+          "latencyMs": 32,
+          "startupMs": 297,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:54:38.472Z",
+          "status": "offline",
+          "latencyMs": 34,
+          "startupMs": 302,
+          "note": "Variant playlist returned HTTP 404"
+        }
+      ]
+    },
+    "ab79611b5ef4": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:31.710Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:31.710Z",
+      "lastError": "The operation was aborted due to timeout",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757031710,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:31.710Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T19:02:25.071Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:58:15.789Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:54:45.012Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "92a5e7ec8eba": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 176,
+      "startupMs": 1117,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1050000,
+      "lastCheckedAt": "2026-12-08T19:04:26.300Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:26.300Z",
+      "lastError": "Variant playlist returned HTTP 403",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757026300,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:26.300Z",
+          "status": "offline",
+          "latencyMs": 176,
+          "startupMs": 1117,
+          "note": "Variant playlist returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T19:02:19.571Z",
+          "status": "offline",
+          "latencyMs": 17,
+          "startupMs": 890,
+          "note": "Variant playlist returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T18:58:10.181Z",
+          "status": "offline",
+          "latencyMs": 199,
+          "startupMs": 1072,
+          "note": "Variant playlist returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T18:54:34.830Z",
+          "status": "offline",
+          "latencyMs": 352,
+          "startupMs": 1289,
+          "note": "Variant playlist returned HTTP 403"
+        }
+      ]
+    },
+    "6eed2334963d": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 63,
+      "startupMs": 395,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1050000,
+      "lastCheckedAt": "2026-12-08T19:04:25.712Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:25.712Z",
+      "lastError": "Variant playlist returned HTTP 403",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757025712,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:25.712Z",
+          "status": "offline",
+          "latencyMs": 63,
+          "startupMs": 395,
+          "note": "Variant playlist returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T19:02:19.137Z",
+          "status": "offline",
+          "latencyMs": 56,
+          "startupMs": 323,
+          "note": "Variant playlist returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T18:58:09.720Z",
+          "status": "offline",
+          "latencyMs": 36,
+          "startupMs": 322,
+          "note": "Variant playlist returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T18:54:34.021Z",
+          "status": "offline",
+          "latencyMs": 200,
+          "startupMs": 480,
+          "note": "Variant playlist returned HTTP 403"
+        }
+      ]
+    },
+    "495fea714718": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 41,
+      "startupMs": 304,
+      "segmentSuccessRate": 0.41,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1410000,
+      "lastCheckedAt": "2026-12-08T19:04:26.016Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:26.016Z",
+      "lastError": "Variant playlist returned HTTP 404",
+      "failureCount": 2,
+      "consecutiveFailures": 2,
+      "cooldownUntil": 1796756756016,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:26.016Z",
+          "status": "offline",
+          "latencyMs": 41,
+          "startupMs": 304,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:47.211Z",
+          "status": "offline",
+          "latencyMs": 72,
+          "startupMs": 355,
+          "note": "Variant playlist returned HTTP 404"
+        }
+      ]
+    },
+    "31b8b9e9ac90": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 19,
+      "startupMs": 105,
+      "segmentSuccessRate": 0.41,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1480000,
+      "lastCheckedAt": "2026-12-08T19:04:26.121Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:26.121Z",
+      "lastError": "Variant playlist returned HTTP 404",
+      "failureCount": 2,
+      "consecutiveFailures": 2,
+      "cooldownUntil": 1796756756121,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:26.121Z",
+          "status": "offline",
+          "latencyMs": 19,
+          "startupMs": 105,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:47.324Z",
+          "status": "offline",
+          "latencyMs": 193,
+          "startupMs": 468,
+          "note": "Variant playlist returned HTTP 404"
+        }
+      ]
+    },
+    "37ef87ed8e47": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 80,
+      "startupMs": 165,
+      "segmentSuccessRate": 0.41,
+      "bufferingCount": 0,
+      "resolution": "410p",
+      "bandwidthBps": 1370000,
+      "lastCheckedAt": "2026-12-08T19:04:26.287Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:26.287Z",
+      "lastError": "Variant playlist returned HTTP 404",
+      "failureCount": 2,
+      "consecutiveFailures": 2,
+      "cooldownUntil": 1796756756287,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:26.287Z",
+          "status": "offline",
+          "latencyMs": 80,
+          "startupMs": 165,
+          "note": "Variant playlist returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:01:47.567Z",
+          "status": "offline",
+          "latencyMs": 509,
+          "startupMs": 711,
+          "note": "Variant playlist returned HTTP 404"
+        }
+      ]
+    },
+    "8e66d7c478e6": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 2754,
+      "startupMs": 3519,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4928000,
+      "lastCheckedAt": "2026-12-08T18:56:24.103Z",
+      "lastSuccessAt": "2026-12-08T18:56:24.103Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:24.103Z",
+          "status": "healthy",
+          "latencyMs": 2754,
+          "startupMs": 3519,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "a1b138becf4e": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 2779,
+      "startupMs": 3531,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4928000,
+      "lastCheckedAt": "2026-12-08T18:56:24.316Z",
+      "lastSuccessAt": "2026-12-08T18:56:24.316Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:24.316Z",
+          "status": "healthy",
+          "latencyMs": 2779,
+          "startupMs": 3531,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "c3a9c3706897": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 942,
+      "startupMs": 1249,
+      "segmentSuccessRate": 0.35,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:27.536Z",
+      "lastSuccessAt": "2026-12-08T18:58:10.920Z",
+      "lastFailedAt": "2026-12-08T19:04:27.536Z",
+      "lastError": "Segment returned HTTP 404",
+      "failureCount": 3,
+      "consecutiveFailures": 2,
+      "cooldownUntil": 1796756757536,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:27.536Z",
+          "status": "offline",
+          "latencyMs": 942,
+          "startupMs": 1249,
+          "note": "Segment returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:20.378Z",
+          "status": "degraded",
+          "latencyMs": 936,
+          "startupMs": 1241,
+          "note": "Segment returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:10.920Z",
+          "status": "healthy",
+          "latencyMs": 901,
+          "startupMs": 1200,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:41.592Z",
+          "status": "offline",
+          "latencyMs": 1250,
+          "startupMs": 1549,
+          "note": "Segment returned HTTP 404"
+        }
+      ]
+    },
+    "1638e03697f6": {
+      "healthStatus": "healthy",
+      "healthScore": 86,
+      "latencyMs": 972,
+      "startupMs": 1294,
+      "segmentSuccessRate": 0.96,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:27.595Z",
+      "lastSuccessAt": "2026-12-08T19:04:27.595Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:27.595Z",
+          "status": "healthy",
+          "latencyMs": 972,
+          "startupMs": 1294,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:20.877Z",
+          "status": "healthy",
+          "latencyMs": 979,
+          "startupMs": 1305,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:11.487Z",
+          "status": "healthy",
+          "latencyMs": 978,
+          "startupMs": 1306,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:42.922Z",
+          "status": "healthy",
+          "latencyMs": 998,
+          "startupMs": 1330,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "ee40e86ee53c": {
+      "healthStatus": "healthy",
+      "healthScore": 86,
+      "latencyMs": 628,
+      "startupMs": 1253,
+      "segmentSuccessRate": 0.96,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:28.789Z",
+      "lastSuccessAt": "2026-12-08T19:04:28.789Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:28.789Z",
+          "status": "healthy",
+          "latencyMs": 628,
+          "startupMs": 1253,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:21.619Z",
+          "status": "healthy",
+          "latencyMs": 617,
+          "startupMs": 1241,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:12.157Z",
+          "status": "healthy",
+          "latencyMs": 621,
+          "startupMs": 1237,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:43.667Z",
+          "status": "healthy",
+          "latencyMs": 622,
+          "startupMs": 1244,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "57da3107bb0b": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 84,
+      "startupMs": null,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:27.679Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:27.679Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757027679,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:27.679Z",
+          "status": "offline",
+          "latencyMs": 84,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T19:02:20.960Z",
+          "status": "offline",
+          "latencyMs": 83,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:58:11.570Z",
+          "status": "offline",
+          "latencyMs": 83,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:54:43.184Z",
+          "status": "offline",
+          "latencyMs": 262,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "e2a91e71803d": {
+      "healthStatus": "healthy",
+      "healthScore": 90,
+      "latencyMs": 545,
+      "startupMs": 1268,
+      "segmentSuccessRate": 0.97,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4715744,
+      "lastCheckedAt": "2026-12-08T19:04:28.947Z",
+      "lastSuccessAt": "2026-12-08T19:04:28.947Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:28.947Z",
+          "status": "healthy",
+          "latencyMs": 545,
+          "startupMs": 1268,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:21.678Z",
+          "status": "healthy",
+          "latencyMs": 702,
+          "startupMs": 718,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:11.625Z",
+          "status": "healthy",
+          "latencyMs": 38,
+          "startupMs": 55,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:56:15.705Z",
+          "status": "healthy",
+          "latencyMs": 370,
+          "startupMs": 1066,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:13.448Z",
+          "status": "healthy",
+          "latencyMs": 321,
+          "startupMs": 393,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "ecf1bcbe6127": {
+      "healthStatus": "healthy",
+      "healthScore": 97,
+      "latencyMs": 27,
+      "startupMs": 45,
+      "segmentSuccessRate": 0.96,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4786144,
+      "lastCheckedAt": "2026-12-08T19:04:28.834Z",
+      "lastSuccessAt": "2026-12-08T19:04:28.834Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:28.834Z",
+          "status": "healthy",
+          "latencyMs": 27,
+          "startupMs": 45,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:21.670Z",
+          "status": "healthy",
+          "latencyMs": 34,
+          "startupMs": 51,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:14.674Z",
+          "status": "healthy",
+          "latencyMs": 3032,
+          "startupMs": 3049,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:44.233Z",
+          "status": "healthy",
+          "latencyMs": 1033,
+          "startupMs": 1049,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "44ec78b9d809": {
+      "healthStatus": "healthy",
+      "healthScore": 93,
+      "latencyMs": 313,
+      "startupMs": 624,
+      "segmentSuccessRate": 0.96,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:29.458Z",
+      "lastSuccessAt": "2026-12-08T19:04:29.458Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:29.458Z",
+          "status": "healthy",
+          "latencyMs": 313,
+          "startupMs": 624,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:22.288Z",
+          "status": "healthy",
+          "latencyMs": 309,
+          "startupMs": 618,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:16.145Z",
+          "status": "healthy",
+          "latencyMs": 309,
+          "startupMs": 3988,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:45.596Z",
+          "status": "healthy",
+          "latencyMs": 311,
+          "startupMs": 1929,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "1a281615dd32": {
+      "healthStatus": "healthy",
+      "healthScore": 96,
+      "latencyMs": 99,
+      "startupMs": 202,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4219798,
+      "lastCheckedAt": "2026-12-08T18:56:21.852Z",
+      "lastSuccessAt": "2026-12-08T18:56:21.852Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:21.852Z",
+          "status": "healthy",
+          "latencyMs": 99,
+          "startupMs": 202,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "bb3633154a4d": {
+      "healthStatus": "healthy",
+      "healthScore": 93,
+      "latencyMs": 675,
+      "startupMs": 914,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4540800,
+      "lastCheckedAt": "2026-12-08T18:56:22.766Z",
+      "lastSuccessAt": "2026-12-08T18:56:22.766Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:22.766Z",
+          "status": "healthy",
+          "latencyMs": 675,
+          "startupMs": 914,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "40d791cf4b1a": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 2063,
+      "startupMs": 2641,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 8192000,
+      "lastCheckedAt": "2026-12-08T18:56:17.782Z",
+      "lastSuccessAt": "2026-12-08T18:56:17.782Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:17.782Z",
+          "status": "healthy",
+          "latencyMs": 2063,
+          "startupMs": 2641,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "334637463c8a": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 613,
+      "startupMs": 1832,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 3064000,
+      "lastCheckedAt": "2026-12-08T18:56:17.537Z",
+      "lastSuccessAt": "2026-12-08T18:56:17.537Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:17.537Z",
+          "status": "healthy",
+          "latencyMs": 613,
+          "startupMs": 1832,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "c51766bffbbc": {
+      "healthStatus": "healthy",
+      "healthScore": 84,
+      "latencyMs": 1758,
+      "startupMs": 2545,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 5192000,
+      "lastCheckedAt": "2026-12-08T18:56:18.358Z",
+      "lastSuccessAt": "2026-12-08T18:56:18.358Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:18.358Z",
+          "status": "healthy",
+          "latencyMs": 1758,
+          "startupMs": 2545,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "79a248e97124": {
+      "healthStatus": "healthy",
+      "healthScore": 88,
+      "latencyMs": 1321,
+      "startupMs": 1867,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 5192000,
+      "lastCheckedAt": "2026-12-08T18:56:19.404Z",
+      "lastSuccessAt": "2026-12-08T18:56:19.404Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:19.404Z",
+          "status": "healthy",
+          "latencyMs": 1321,
+          "startupMs": 1867,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "575f66fc84e3": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 1281,
+      "startupMs": 1892,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 8192000,
+      "lastCheckedAt": "2026-12-08T18:56:24.658Z",
+      "lastSuccessAt": "2026-12-08T18:56:24.658Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:24.658Z",
+          "status": "healthy",
+          "latencyMs": 1281,
+          "startupMs": 1892,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "0f0c346d0e92": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 614,
+      "startupMs": 1236,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:24.034Z",
+      "lastSuccessAt": "2026-12-08T18:56:24.034Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:24.034Z",
+          "status": "healthy",
+          "latencyMs": 614,
+          "startupMs": 1236,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "6959b7f9f25a": {
+      "healthStatus": "healthy",
+      "healthScore": 82,
+      "latencyMs": 2260,
+      "startupMs": 2796,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "480p",
+      "bandwidthBps": 3192000,
+      "lastCheckedAt": "2026-12-08T18:56:26.830Z",
+      "lastSuccessAt": "2026-12-08T18:56:26.830Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:26.830Z",
+          "status": "healthy",
+          "latencyMs": 2260,
+          "startupMs": 2796,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "f8616e78840f": {
+      "healthStatus": "healthy",
+      "healthScore": 86,
+      "latencyMs": 775,
+      "startupMs": 1354,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "480p",
+      "bandwidthBps": 3192000,
+      "lastCheckedAt": "2026-12-08T18:56:25.457Z",
+      "lastSuccessAt": "2026-12-08T18:56:25.457Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:25.457Z",
+          "status": "healthy",
+          "latencyMs": 775,
+          "startupMs": 1354,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "bde53c5305df": {
+      "healthStatus": "offline",
+      "healthScore": 26,
+      "latencyMs": 247,
+      "startupMs": 434,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 5374188,
+      "lastCheckedAt": "2026-12-08T18:56:24.750Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:24.750Z",
+      "lastError": "Segment returned HTTP 403",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756274750,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:24.750Z",
+          "status": "offline",
+          "latencyMs": 247,
+          "startupMs": 434,
+          "note": "Segment returned HTTP 403"
+        }
+      ]
+    },
+    "1709f1e25892": {
+      "healthStatus": "offline",
+      "healthScore": 23,
+      "latencyMs": 505,
+      "startupMs": 830,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:25.488Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:25.488Z",
+      "lastError": "Segment returned HTTP 404",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756275488,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:25.488Z",
+          "status": "offline",
+          "latencyMs": 505,
+          "startupMs": 830,
+          "note": "Segment returned HTTP 404"
+        }
+      ]
+    },
+    "2cdcf42b7389": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 608,
+      "startupMs": 1218,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:25.968Z",
+      "lastSuccessAt": "2026-12-08T18:56:25.968Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:25.968Z",
+          "status": "healthy",
+          "latencyMs": 608,
+          "startupMs": 1218,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "f81ca9d05b97": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 661,
+      "startupMs": 661,
+      "segmentSuccessRate": 0.2,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:29.608Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:04:29.608Z",
+      "lastError": "Invalid HLS manifest (missing #EXTM3U)",
+      "failureCount": 4,
+      "consecutiveFailures": 4,
+      "cooldownUntil": 1796757029608,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:29.608Z",
+          "status": "offline",
+          "latencyMs": 661,
+          "startupMs": 661,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T19:02:22.349Z",
+          "status": "offline",
+          "latencyMs": 670,
+          "startupMs": 671,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:58:14.003Z",
+          "status": "offline",
+          "latencyMs": 663,
+          "startupMs": 664,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:54:50.742Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "44460175f70d": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 560,
+      "startupMs": 1963,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4362312,
+      "lastCheckedAt": "2026-12-08T18:56:27.452Z",
+      "lastSuccessAt": "2026-12-08T18:56:27.452Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:27.452Z",
+          "status": "healthy",
+          "latencyMs": 560,
+          "startupMs": 1963,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "331822bcdf77": {
+      "healthStatus": "healthy",
+      "healthScore": 95,
+      "latencyMs": 487,
+      "startupMs": 491,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:32.606Z",
+      "lastSuccessAt": "2026-12-08T19:02:32.606Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:32.606Z",
+          "status": "healthy",
+          "latencyMs": 487,
+          "startupMs": 491,
+          "note": "Direct media byte stream verified"
+        }
+      ]
+    },
+    "3acfccae8487": {
+      "healthStatus": "healthy",
+      "healthScore": 95,
+      "latencyMs": 306,
+      "startupMs": 310,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:32.430Z",
+      "lastSuccessAt": "2026-12-08T19:02:32.430Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:32.430Z",
+          "status": "healthy",
+          "latencyMs": 306,
+          "startupMs": 310,
+          "note": "Direct media byte stream verified"
+        }
+      ]
+    },
+    "59278c651d1d": {
+      "healthStatus": "healthy",
+      "healthScore": 88,
+      "latencyMs": 639,
+      "startupMs": 717,
+      "segmentSuccessRate": 0.86,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:30.175Z",
+      "lastSuccessAt": "2026-12-08T19:04:30.175Z",
+      "lastFailedAt": "2026-12-08T18:54:50.757Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:30.175Z",
+          "status": "healthy",
+          "latencyMs": 639,
+          "startupMs": 717,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T19:02:23.084Z",
+          "status": "healthy",
+          "latencyMs": 657,
+          "startupMs": 796,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:14.722Z",
+          "status": "healthy",
+          "latencyMs": 642,
+          "startupMs": 719,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:54:50.757Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "10949b3eef3a": {
+      "healthStatus": "healthy",
+      "healthScore": 87,
+      "latencyMs": 647,
+      "startupMs": 832,
+      "segmentSuccessRate": 0.82,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:30.440Z",
+      "lastSuccessAt": "2026-12-08T19:04:30.440Z",
+      "lastFailedAt": "2026-12-08T18:58:21.174Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:30.440Z",
+          "status": "healthy",
+          "latencyMs": 647,
+          "startupMs": 832,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T19:02:23.176Z",
+          "status": "healthy",
+          "latencyMs": 744,
+          "startupMs": 827,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:21.174Z",
+          "status": "degraded",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:54:46.747Z",
+          "status": "healthy",
+          "latencyMs": 1656,
+          "startupMs": 1735,
+          "note": "Direct media byte stream verified"
+        }
+      ]
+    },
+    "552adb105e5a": {
+      "healthStatus": "healthy",
+      "healthScore": 83,
+      "latencyMs": 622,
+      "startupMs": 1904,
+      "segmentSuccessRate": 0.82,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 9613000,
+      "lastCheckedAt": "2026-12-08T19:04:32.079Z",
+      "lastSuccessAt": "2026-12-08T19:04:32.079Z",
+      "lastFailedAt": "2026-12-08T18:58:21.222Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:32.079Z",
+          "status": "healthy",
+          "latencyMs": 622,
+          "startupMs": 1904,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:24.935Z",
+          "status": "healthy",
+          "latencyMs": 635,
+          "startupMs": 1850,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:21.222Z",
+          "status": "degraded",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:54:50.466Z",
+          "status": "degraded",
+          "latencyMs": 1620,
+          "startupMs": 4870,
+          "note": "Slow startup (4870ms) — Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "e6c1bc58bc23": {
+      "healthStatus": "healthy",
+      "healthScore": 80,
+      "latencyMs": 628,
+      "startupMs": 3215,
+      "segmentSuccessRate": 0.86,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 9614000,
+      "lastCheckedAt": "2026-12-08T19:04:33.655Z",
+      "lastSuccessAt": "2026-12-08T19:04:33.655Z",
+      "lastFailedAt": "2026-12-08T18:54:53.247Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:33.655Z",
+          "status": "healthy",
+          "latencyMs": 628,
+          "startupMs": 3215,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:02:25.145Z",
+          "status": "healthy",
+          "latencyMs": 720,
+          "startupMs": 1969,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:21.675Z",
+          "status": "degraded",
+          "latencyMs": 3617,
+          "startupMs": 5886,
+          "note": "Slow startup (5886ms) — Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:53.247Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "180c6dfd0f8d": {
+      "healthStatus": "healthy",
+      "healthScore": 78,
+      "latencyMs": 614,
+      "startupMs": 1878,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 10002000,
+      "lastCheckedAt": "2026-12-08T19:02:26.814Z",
+      "lastSuccessAt": "2026-12-08T19:02:26.814Z",
+      "lastFailedAt": "2026-12-08T18:58:23.292Z",
+      "lastError": null,
+      "failureCount": 2,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:26.814Z",
+          "status": "healthy",
+          "latencyMs": 614,
+          "startupMs": 1878,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:23.292Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:54:56.967Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "0bc6e0184234": {
+      "healthStatus": "healthy",
+      "healthScore": 86,
+      "latencyMs": 628,
+      "startupMs": 1906,
+      "segmentSuccessRate": 0.96,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 9788000,
+      "lastCheckedAt": "2026-12-08T19:04:03.433Z",
+      "lastSuccessAt": "2026-12-08T19:04:03.433Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:03.433Z",
+          "status": "healthy",
+          "latencyMs": 628,
+          "startupMs": 1906,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:01:50.572Z",
+          "status": "healthy",
+          "latencyMs": 616,
+          "startupMs": 1861,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:57:51.129Z",
+          "status": "healthy",
+          "latencyMs": 642,
+          "startupMs": 1905,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:37.753Z",
+          "status": "healthy",
+          "latencyMs": 1623,
+          "startupMs": 3879,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "d4818a4d8391": {
+      "healthStatus": "degraded",
+      "healthScore": 36,
+      "latencyMs": 4078,
+      "startupMs": 14315,
+      "segmentSuccessRate": 0.61,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:04:17.748Z",
+      "lastSuccessAt": "2026-12-08T19:04:17.748Z",
+      "lastFailedAt": "2026-12-08T19:01:54.525Z",
+      "lastError": "Slow startup (14315ms) — Valid manifest & playable media segment",
+      "failureCount": 2,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:04:17.748Z",
+          "status": "degraded",
+          "latencyMs": 4078,
+          "startupMs": 14315,
+          "note": "Slow startup (14315ms) — Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T19:01:54.525Z",
+          "status": "offline",
+          "latencyMs": 3953,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:57:54.303Z",
+          "status": "degraded",
+          "latencyMs": 3174,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:54:42.423Z",
+          "status": "degraded",
+          "latencyMs": 4684,
+          "startupMs": 8402,
+          "note": "Slow startup (8402ms) — Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "59b0f01fa472": {
+      "healthStatus": "healthy",
+      "healthScore": 80,
+      "latencyMs": 1472,
+      "startupMs": 2831,
+      "segmentSuccessRate": 0.74,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:27.902Z",
+      "lastSuccessAt": "2026-12-08T19:02:27.902Z",
+      "lastFailedAt": "2026-12-08T18:58:26.994Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:27.902Z",
+          "status": "healthy",
+          "latencyMs": 1472,
+          "startupMs": 2831,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:26.994Z",
+          "status": "degraded",
+          "latencyMs": 5820,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:54:56.745Z",
+          "status": "degraded",
+          "latencyMs": 4182,
+          "startupMs": 6003,
+          "note": "Slow startup (6003ms) — Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "4a0b29e00dc5": {
+      "healthStatus": "healthy",
+      "healthScore": 81,
+      "latencyMs": 1217,
+      "startupMs": 1218,
+      "segmentSuccessRate": 0.74,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:26.363Z",
+      "lastSuccessAt": "2026-12-08T19:02:26.363Z",
+      "lastFailedAt": "2026-12-08T18:58:27.725Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:26.363Z",
+          "status": "healthy",
+          "latencyMs": 1217,
+          "startupMs": 1218,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:27.725Z",
+          "status": "degraded",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:54:51.966Z",
+          "status": "healthy",
+          "latencyMs": 1209,
+          "startupMs": 1209,
+          "note": "Direct media byte stream verified"
+        }
+      ]
+    },
+    "b9b7c551e442": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 1260,
+      "startupMs": null,
+      "segmentSuccessRate": 0.29,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:27.623Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:27.623Z",
+      "lastError": "Upstream returned HTTP 429",
+      "failureCount": 3,
+      "consecutiveFailures": 3,
+      "cooldownUntil": 1796756727623,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:27.623Z",
+          "status": "offline",
+          "latencyMs": 1260,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:58:23.956Z",
+          "status": "offline",
+          "latencyMs": 2281,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:54:58.469Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "52442545b1ba": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 1054,
+      "startupMs": 6222,
+      "segmentSuccessRate": 0.44,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:27.868Z",
+      "lastSuccessAt": "2026-12-08T18:54:59.469Z",
+      "lastFailedAt": "2026-12-08T19:02:27.868Z",
+      "lastError": "Upstream returned HTTP 429",
+      "failureCount": 2,
+      "consecutiveFailures": 2,
+      "cooldownUntil": 1796756637868,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:27.868Z",
+          "status": "offline",
+          "latencyMs": 1054,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:58:26.025Z",
+          "status": "degraded",
+          "latencyMs": 2733,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 429"
+        },
+        {
+          "ts": "2026-12-08T18:54:59.469Z",
+          "status": "degraded",
+          "latencyMs": 2950,
+          "startupMs": 6222,
+          "note": "Slow startup (6222ms) — Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "c5e8f042da3c": {
+      "healthStatus": "healthy",
+      "healthScore": 86,
+      "latencyMs": 997,
+      "startupMs": 1657,
+      "segmentSuccessRate": 0.8,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 894749,
+      "lastCheckedAt": "2026-12-08T19:02:29.215Z",
+      "lastSuccessAt": "2026-12-08T19:02:29.215Z",
+      "lastFailedAt": "2026-12-08T18:55:03.256Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:29.215Z",
+          "status": "healthy",
+          "latencyMs": 997,
+          "startupMs": 1657,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:26.579Z",
+          "status": "healthy",
+          "latencyMs": 1974,
+          "startupMs": 2623,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:55:03.256Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "4408df1fc0ab": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1371,
+      "startupMs": 3003,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 6318400,
+      "lastCheckedAt": "2026-12-08T18:56:20.785Z",
+      "lastSuccessAt": "2026-12-08T18:56:20.785Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:20.785Z",
+          "status": "healthy",
+          "latencyMs": 1371,
+          "startupMs": 3003,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "354503b73c79": {
+      "healthStatus": "healthy",
+      "healthScore": 96,
+      "latencyMs": 30,
+      "startupMs": 56,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 7612000,
+      "lastCheckedAt": "2026-12-08T18:56:18.414Z",
+      "lastSuccessAt": "2026-12-08T18:56:18.414Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:18.414Z",
+          "status": "healthy",
+          "latencyMs": 30,
+          "startupMs": 56,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "bfd2cafdbbab": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 574,
+      "startupMs": 1547,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 6485600,
+      "lastCheckedAt": "2026-12-08T18:56:19.961Z",
+      "lastSuccessAt": "2026-12-08T18:56:19.961Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:19.961Z",
+          "status": "healthy",
+          "latencyMs": 574,
+          "startupMs": 1547,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "135aa47c5abd": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 609,
+      "startupMs": 1745,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 6318400,
+      "lastCheckedAt": "2026-12-08T18:56:20.500Z",
+      "lastSuccessAt": "2026-12-08T18:56:20.500Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:20.500Z",
+          "status": "healthy",
+          "latencyMs": 609,
+          "startupMs": 1745,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "caf133c51efd": {
+      "healthStatus": "healthy",
+      "healthScore": 90,
+      "latencyMs": 704,
+      "startupMs": 1412,
+      "segmentSuccessRate": 0.95,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 8320000,
+      "lastCheckedAt": "2026-12-08T19:02:29.035Z",
+      "lastSuccessAt": "2026-12-08T19:02:29.035Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:29.035Z",
+          "status": "healthy",
+          "latencyMs": 704,
+          "startupMs": 1412,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:27.494Z",
+          "status": "healthy",
+          "latencyMs": 749,
+          "startupMs": 1469,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:54:58.937Z",
+          "status": "healthy",
+          "latencyMs": 1255,
+          "startupMs": 1970,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "79541f7727af": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 704,
+      "startupMs": 1418,
+      "segmentSuccessRate": 0.74,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 5210000,
+      "lastCheckedAt": "2026-12-08T19:02:29.286Z",
+      "lastSuccessAt": "2026-12-08T19:02:29.286Z",
+      "lastFailedAt": "2026-12-08T18:58:28.008Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:29.286Z",
+          "status": "healthy",
+          "latencyMs": 704,
+          "startupMs": 1418,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:28.008Z",
+          "status": "degraded",
+          "latencyMs": 721,
+          "startupMs": 1429,
+          "note": "Segment returned HTTP 404"
+        },
+        {
+          "ts": "2026-12-08T18:55:02.971Z",
+          "status": "degraded",
+          "latencyMs": 3749,
+          "startupMs": 4502,
+          "note": "Slow startup (4502ms) — Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "00d485d29f21": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 623,
+      "startupMs": 1247,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:27.875Z",
+      "lastSuccessAt": "2026-12-08T18:56:27.875Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:27.875Z",
+          "status": "healthy",
+          "latencyMs": 623,
+          "startupMs": 1247,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "6f5fa242e541": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 304,
+      "startupMs": 609,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:27.439Z",
+      "lastSuccessAt": "2026-12-08T18:56:27.439Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:27.439Z",
+          "status": "healthy",
+          "latencyMs": 304,
+          "startupMs": 609,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "dcff991eb839": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 623,
+      "startupMs": 934,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:27.925Z",
+      "lastSuccessAt": "2026-12-08T18:56:27.925Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:27.925Z",
+          "status": "healthy",
+          "latencyMs": 623,
+          "startupMs": 934,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "425ca493f2e7": {
+      "healthStatus": "healthy",
+      "healthScore": 77,
+      "latencyMs": 305,
+      "startupMs": 3915,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:31.354Z",
+      "lastSuccessAt": "2026-12-08T18:56:31.354Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:31.354Z",
+          "status": "healthy",
+          "latencyMs": 305,
+          "startupMs": 3915,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "b4b4c7db434d": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 588,
+      "startupMs": 2061,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 5158423,
+      "lastCheckedAt": "2026-12-08T18:56:29.513Z",
+      "lastSuccessAt": "2026-12-08T18:56:29.513Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:29.513Z",
+          "status": "healthy",
+          "latencyMs": 588,
+          "startupMs": 2061,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "ae3a1205951d": {
+      "healthStatus": "degraded",
+      "healthScore": 44,
+      "latencyMs": 5640,
+      "startupMs": 6465,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4403200,
+      "lastCheckedAt": "2026-12-08T18:56:34.390Z",
+      "lastSuccessAt": "2026-12-08T18:56:34.390Z",
+      "lastFailedAt": null,
+      "lastError": "Slow startup (6465ms) — Valid manifest & playable media segment",
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:34.390Z",
+          "status": "degraded",
+          "latencyMs": 5640,
+          "startupMs": 6465,
+          "note": "Slow startup (6465ms) — Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "6f0129a5ef1a": {
+      "healthStatus": "healthy",
+      "healthScore": 81,
+      "latencyMs": 504,
+      "startupMs": 1449,
+      "segmentSuccessRate": 0.74,
+      "bufferingCount": 0,
+      "resolution": "240p",
+      "bandwidthBps": 791104,
+      "lastCheckedAt": "2026-12-08T19:02:29.351Z",
+      "lastSuccessAt": "2026-12-08T19:02:29.351Z",
+      "lastFailedAt": "2026-12-08T18:58:33.495Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:29.351Z",
+          "status": "healthy",
+          "latencyMs": 504,
+          "startupMs": 1449,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:33.495Z",
+          "status": "degraded",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:55:00.539Z",
+          "status": "healthy",
+          "latencyMs": 534,
+          "startupMs": 1602,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "6dc452a3c51b": {
+      "healthStatus": "healthy",
+      "healthScore": 82,
+      "latencyMs": 1353,
+      "startupMs": 2019,
+      "segmentSuccessRate": 0.75,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:31.054Z",
+      "lastSuccessAt": "2026-12-08T19:02:31.054Z",
+      "lastFailedAt": "2026-12-08T18:58:35.341Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:31.054Z",
+          "status": "healthy",
+          "latencyMs": 1353,
+          "startupMs": 2019,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:58:35.341Z",
+          "status": "degraded",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        },
+        {
+          "ts": "2026-12-08T18:54:37.884Z",
+          "status": "healthy",
+          "latencyMs": 1337,
+          "startupMs": 2008,
+          "note": "Valid manifest & playable media segment"
+        },
+        {
+          "ts": "2026-12-08T18:46:23.587Z",
+          "status": "healthy",
+          "latencyMs": 1343,
+          "startupMs": 2012,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "06fe4d80aa9c": {
+      "healthStatus": "healthy",
+      "healthScore": 94,
+      "latencyMs": 564,
+      "startupMs": 958,
+      "segmentSuccessRate": 0.96,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:30.173Z",
+      "lastSuccessAt": "2026-12-08T19:02:30.173Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:30.173Z",
+          "status": "healthy",
+          "latencyMs": 564,
+          "startupMs": 958,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:31.676Z",
+          "status": "healthy",
+          "latencyMs": 3562,
+          "startupMs": 3951,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:56:15.813Z",
+          "status": "healthy",
+          "latencyMs": 571,
+          "startupMs": 827,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:46:39.567Z",
+          "status": "healthy",
+          "latencyMs": 564,
+          "startupMs": 973,
+          "note": "Direct media byte stream verified"
+        }
+      ]
+    },
+    "93e6ece20c07": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1550,
+      "startupMs": 2542,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 8796395,
+      "lastCheckedAt": "2026-12-08T18:56:33.564Z",
+      "lastSuccessAt": "2026-12-08T18:56:33.564Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:33.564Z",
+          "status": "healthy",
+          "latencyMs": 1550,
+          "startupMs": 2542,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "d24b5a9e9092": {
+      "healthStatus": "healthy",
+      "healthScore": 81,
+      "latencyMs": 1680,
+      "startupMs": 3052,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 1118000,
+      "lastCheckedAt": "2026-12-08T18:56:34.255Z",
+      "lastSuccessAt": "2026-12-08T18:56:34.255Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:34.255Z",
+          "status": "healthy",
+          "latencyMs": 1680,
+          "startupMs": 3052,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "3be1b4b3153b": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 256,
+      "startupMs": 495,
+      "segmentSuccessRate": 0.29,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 6088227,
+      "lastCheckedAt": "2026-12-08T19:02:29.781Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:29.781Z",
+      "lastError": "Segment returned HTTP 403",
+      "failureCount": 3,
+      "consecutiveFailures": 3,
+      "cooldownUntil": 1796756729781,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:29.781Z",
+          "status": "offline",
+          "latencyMs": 256,
+          "startupMs": 495,
+          "note": "Segment returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T18:58:29.492Z",
+          "status": "offline",
+          "latencyMs": 1246,
+          "startupMs": 1484,
+          "note": "Segment returned HTTP 403"
+        },
+        {
+          "ts": "2026-12-08T18:55:05.979Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "7b49655af2c7": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1953,
+      "startupMs": 2703,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 5400000,
+      "lastCheckedAt": "2026-12-08T18:56:34.057Z",
+      "lastSuccessAt": "2026-12-08T18:56:34.057Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:34.057Z",
+          "status": "healthy",
+          "latencyMs": 1953,
+          "startupMs": 2703,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "561c9f1f3783": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 528,
+      "startupMs": 1622,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 4944491,
+      "lastCheckedAt": "2026-12-08T18:56:35.186Z",
+      "lastSuccessAt": "2026-12-08T18:56:35.186Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:35.186Z",
+          "status": "healthy",
+          "latencyMs": 528,
+          "startupMs": 1622,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "c53c0b5c1846": {
+      "healthStatus": "healthy",
+      "healthScore": 95,
+      "latencyMs": 153,
+      "startupMs": 303,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 4806326,
+      "lastCheckedAt": "2026-12-08T18:56:34.360Z",
+      "lastSuccessAt": "2026-12-08T18:56:34.360Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:34.360Z",
+          "status": "healthy",
+          "latencyMs": 153,
+          "startupMs": 303,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "40f4e41de260": {
+      "healthStatus": "healthy",
+      "healthScore": 89,
+      "latencyMs": 1378,
+      "startupMs": 2111,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 2660000,
+      "lastCheckedAt": "2026-12-08T19:02:34.368Z",
+      "lastSuccessAt": "2026-12-08T19:02:34.368Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:34.368Z",
+          "status": "healthy",
+          "latencyMs": 1378,
+          "startupMs": 2111,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "d2dc30fe272d": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 1506,
+      "startupMs": 6837,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 2660000,
+      "lastCheckedAt": "2026-12-08T19:02:39.098Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:39.098Z",
+      "lastError": "Variant playlist returned HTTP 504",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756649098,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:39.098Z",
+          "status": "offline",
+          "latencyMs": 1506,
+          "startupMs": 6837,
+          "note": "Variant playlist returned HTTP 504"
+        }
+      ]
+    },
+    "cf4e991c714a": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:41.153Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:41.153Z",
+      "lastError": "The operation was aborted due to timeout",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756291153,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:41.153Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "127790b9fb87": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:41.305Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:41.305Z",
+      "lastError": "The operation was aborted due to timeout",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756291305,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:41.305Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "8bfee207a219": {
+      "healthStatus": "offline",
+      "healthScore": 4,
+      "latencyMs": 4394,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:38.784Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:38.784Z",
+      "lastError": "Upstream returned HTTP 404",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756288784,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:38.784Z",
+          "status": "offline",
+          "latencyMs": 4394,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 404"
+        }
+      ]
+    },
+    "a51aba5ac7a5": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:36.195Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:36.195Z",
+      "lastError": "Invalid URL length",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756286195,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:36.195Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "Invalid URL length"
+        }
+      ]
+    },
+    "e4caa320c3e4": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 726,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:33.156Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:33.156Z",
+      "lastError": "Upstream returned HTTP 403",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756643156,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:33.156Z",
+          "status": "offline",
+          "latencyMs": 726,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 403"
+        }
+      ]
+    },
+    "ef305534ee08": {
+      "healthStatus": "healthy",
+      "healthScore": 81,
+      "latencyMs": 2146,
+      "startupMs": 2408,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:35.015Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.015Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.015Z",
+          "status": "healthy",
+          "latencyMs": 2146,
+          "startupMs": 2408,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "5684557ba166": {
+      "healthStatus": "offline",
+      "healthScore": 0,
+      "latencyMs": 1837,
+      "startupMs": 1837,
+      "segmentSuccessRate": 0.29,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:31.188Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:31.188Z",
+      "lastError": "Invalid HLS manifest (missing #EXTM3U)",
+      "failureCount": 3,
+      "consecutiveFailures": 3,
+      "cooldownUntil": 1796756731188,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:31.188Z",
+          "status": "offline",
+          "latencyMs": 1837,
+          "startupMs": 1837,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:58:30.877Z",
+          "status": "offline",
+          "latencyMs": 1384,
+          "startupMs": 1385,
+          "note": "Invalid HLS manifest (missing #EXTM3U)"
+        },
+        {
+          "ts": "2026-12-08T18:55:07.050Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "4f40a58a9b3e": {
+      "healthStatus": "healthy",
+      "healthScore": 81,
+      "latencyMs": 1133,
+      "startupMs": 2275,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 1500000,
+      "lastCheckedAt": "2026-12-08T19:02:35.431Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.431Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.431Z",
+          "status": "healthy",
+          "latencyMs": 1133,
+          "startupMs": 2275,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "e0f8926e9804": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 281,
+      "startupMs": 1422,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": 1500000,
+      "lastCheckedAt": "2026-12-08T19:02:35.790Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.790Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.790Z",
+          "status": "healthy",
+          "latencyMs": 281,
+          "startupMs": 1422,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "a9be200e3f27": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 73,
+      "startupMs": 73,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:37.644Z",
+      "lastSuccessAt": "2026-12-08T18:56:37.644Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:37.644Z",
+          "status": "healthy",
+          "latencyMs": 73,
+          "startupMs": 73,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "a8383993d447": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 172,
+      "startupMs": 172,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:37.956Z",
+      "lastSuccessAt": "2026-12-08T18:56:37.956Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:37.956Z",
+          "status": "healthy",
+          "latencyMs": 172,
+          "startupMs": 172,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "661441463692": {
+      "healthStatus": "offline",
+      "healthScore": 22,
+      "latencyMs": 218,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:38.316Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:38.316Z",
+      "lastError": "Stream URL returned HTML webpage instead of media",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756288316,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:38.316Z",
+          "status": "offline",
+          "latencyMs": 218,
+          "startupMs": null,
+          "note": "Stream URL returned HTML webpage instead of media"
+        }
+      ]
+    },
+    "284631f7a6ab": {
+      "healthStatus": "healthy",
+      "healthScore": 83,
+      "latencyMs": 2055,
+      "startupMs": 2055,
+      "segmentSuccessRate": 0.8,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:31.836Z",
+      "lastSuccessAt": "2026-12-08T19:02:31.836Z",
+      "lastFailedAt": "2026-12-08T18:55:09.480Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:31.836Z",
+          "status": "healthy",
+          "latencyMs": 2055,
+          "startupMs": 2055,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:35.173Z",
+          "status": "degraded",
+          "latencyMs": 4296,
+          "startupMs": 4296,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:55:09.480Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "775436641aa2": {
+      "healthStatus": "healthy",
+      "healthScore": 83,
+      "latencyMs": 1675,
+      "startupMs": 1677,
+      "segmentSuccessRate": 0.8,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:31.850Z",
+      "lastSuccessAt": "2026-12-08T19:02:31.850Z",
+      "lastFailedAt": "2026-12-08T18:55:09.758Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:31.850Z",
+          "status": "healthy",
+          "latencyMs": 1675,
+          "startupMs": 1677,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:34.515Z",
+          "status": "healthy",
+          "latencyMs": 2838,
+          "startupMs": 2839,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:55:09.758Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "28e6f96ea92e": {
+      "healthStatus": "healthy",
+      "healthScore": 87,
+      "latencyMs": 1061,
+      "startupMs": 1061,
+      "segmentSuccessRate": 0.8,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:32.115Z",
+      "lastSuccessAt": "2026-12-08T19:02:32.115Z",
+      "lastFailedAt": "2026-12-08T18:55:12.482Z",
+      "lastError": null,
+      "failureCount": 1,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:32.115Z",
+          "status": "healthy",
+          "latencyMs": 1061,
+          "startupMs": 1061,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:35.142Z",
+          "status": "healthy",
+          "latencyMs": 1646,
+          "startupMs": 1647,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:55:12.482Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "3dfb27fe1ea8": {
+      "healthStatus": "healthy",
+      "healthScore": 90,
+      "latencyMs": 1069,
+      "startupMs": 1069,
+      "segmentSuccessRate": 0.95,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:32.257Z",
+      "lastSuccessAt": "2026-12-08T19:02:32.257Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:32.257Z",
+          "status": "healthy",
+          "latencyMs": 1069,
+          "startupMs": 1069,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:58:35.595Z",
+          "status": "healthy",
+          "latencyMs": 1079,
+          "startupMs": 1080,
+          "note": "Direct media byte stream verified"
+        },
+        {
+          "ts": "2026-12-08T18:55:08.124Z",
+          "status": "healthy",
+          "latencyMs": 1073,
+          "startupMs": 1074,
+          "note": "Direct media byte stream verified"
+        }
+      ]
+    },
+    "c3c990713ccf": {
+      "healthStatus": "offline",
+      "healthScore": 23,
+      "latencyMs": 585,
+      "startupMs": 1171,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 3440000,
+      "lastCheckedAt": "2026-12-08T18:56:26.628Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:26.628Z",
+      "lastError": "Segment returned HTTP 404",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756276628,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:26.628Z",
+          "status": "offline",
+          "latencyMs": 585,
+          "startupMs": 1171,
+          "note": "Segment returned HTTP 404"
+        }
+      ]
+    },
+    "2cfad63858dc": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 68,
+      "startupMs": 68,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:54:13.898Z",
+      "lastSuccessAt": "2026-12-08T18:54:13.898Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:54:13.898Z",
+          "status": "healthy",
+          "latencyMs": 68,
+          "startupMs": 68,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "58a7ae74d85d": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 81,
+      "startupMs": 81,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:35.096Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.096Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.096Z",
+          "status": "healthy",
+          "latencyMs": 81,
+          "startupMs": 81,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "95f6a152a1f8": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 158,
+      "startupMs": 158,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:35.398Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.398Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.398Z",
+          "status": "healthy",
+          "latencyMs": 158,
+          "startupMs": 158,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "99ae045a95f9": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 118,
+      "startupMs": 118,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:35.549Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.549Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.549Z",
+          "status": "healthy",
+          "latencyMs": 118,
+          "startupMs": 118,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "ededcf5c6f23": {
+      "healthStatus": "healthy",
+      "healthScore": 95,
+      "latencyMs": 146,
+      "startupMs": 272,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 3572008,
+      "lastCheckedAt": "2026-12-08T18:56:19.676Z",
+      "lastSuccessAt": "2026-12-08T18:56:19.676Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:19.676Z",
+          "status": "healthy",
+          "latencyMs": 146,
+          "startupMs": 272,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "75c03fa8f6b2": {
+      "healthStatus": "offline",
+      "healthScore": 5,
+      "latencyMs": 284,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:32.120Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:32.120Z",
+      "lastError": "Upstream returned HTTP 403",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756642120,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:32.120Z",
+          "status": "offline",
+          "latencyMs": 284,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 403"
+        }
+      ]
+    },
+    "fb736a3b1cec": {
+      "healthStatus": "offline",
+      "healthScore": 2,
+      "latencyMs": 411,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:32.261Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T19:02:32.261Z",
+      "lastError": "Upstream returned HTTP 403",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756642261,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:32.261Z",
+          "status": "offline",
+          "latencyMs": 411,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 403"
+        }
+      ]
+    },
+    "6f54b1015706": {
+      "healthStatus": "offline",
+      "healthScore": 15,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:26.991Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:26.991Z",
+      "lastError": "Invalid URL length",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756276991,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:26.991Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "Invalid URL length"
+        }
+      ]
+    },
+    "67fabc9da143": {
+      "healthStatus": "healthy",
+      "healthScore": 88,
+      "latencyMs": 888,
+      "startupMs": 1509,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 3072000,
+      "lastCheckedAt": "2026-12-08T18:56:31.022Z",
+      "lastSuccessAt": "2026-12-08T18:56:31.022Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:31.022Z",
+          "status": "healthy",
+          "latencyMs": 888,
+          "startupMs": 1509,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "ec5025a59790": {
+      "healthStatus": "offline",
+      "healthScore": 16,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:35.489Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:35.489Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756405489,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:35.489Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "b4c92f852318": {
+      "healthStatus": "offline",
+      "healthScore": 15,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:35.505Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:35.505Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756405505,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:35.505Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "02b349f36f3a": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:42.303Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:42.303Z",
+      "lastError": "The operation was aborted due to timeout",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756412303,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:42.303Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "63346b3f29fd": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1390,
+      "startupMs": 1715,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:37.204Z",
+      "lastSuccessAt": "2026-12-08T18:58:37.204Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:37.204Z",
+          "status": "healthy",
+          "latencyMs": 1390,
+          "startupMs": 1715,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "0f641a58b9c7": {
+      "healthStatus": "healthy",
+      "healthScore": 84,
+      "latencyMs": 1408,
+      "startupMs": 2435,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 4370000,
+      "lastCheckedAt": "2026-12-08T18:58:37.940Z",
+      "lastSuccessAt": "2026-12-08T18:58:37.940Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:37.940Z",
+          "status": "healthy",
+          "latencyMs": 1408,
+          "startupMs": 2435,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "7fc25f36cb3f": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:38.173Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:38.173Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756408174,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:38.173Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "4ca205f26e5a": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1073,
+      "startupMs": 1642,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:38.846Z",
+      "lastSuccessAt": "2026-12-08T18:58:38.846Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:38.846Z",
+          "status": "healthy",
+          "latencyMs": 1073,
+          "startupMs": 1642,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "2cf87405cfd2": {
+      "healthStatus": "healthy",
+      "healthScore": 82,
+      "latencyMs": 1207,
+      "startupMs": 2858,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "480p",
+      "bandwidthBps": 1505109,
+      "lastCheckedAt": "2026-12-08T18:58:40.798Z",
+      "lastSuccessAt": "2026-12-08T18:58:40.798Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:40.798Z",
+          "status": "healthy",
+          "latencyMs": 1207,
+          "startupMs": 2858,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "bf4371964e0e": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:39.507Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:39.507Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756409507,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:39.507Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "a850d8179e04": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:39.177Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:39.177Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756409177,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:39.177Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "ae4f5f91dc14": {
+      "healthStatus": "offline",
+      "healthScore": 4,
+      "latencyMs": 4725,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:43.903Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:43.903Z",
+      "lastError": "Stream URL returned HTML webpage instead of media",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756413903,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:43.903Z",
+          "status": "offline",
+          "latencyMs": 4725,
+          "startupMs": null,
+          "note": "Stream URL returned HTML webpage instead of media"
+        }
+      ]
+    },
+    "bad37462e8fa": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:46.536Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:46.536Z",
+      "lastError": "The operation was aborted due to timeout",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756416536,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:46.536Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "15b76b605e1a": {
+      "healthStatus": "offline",
+      "healthScore": 4,
+      "latencyMs": 4255,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:45.053Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:45.053Z",
+      "lastError": "Stream URL returned HTML webpage instead of media",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756415053,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:45.053Z",
+          "status": "offline",
+          "latencyMs": 4255,
+          "startupMs": null,
+          "note": "Stream URL returned HTML webpage instead of media"
+        }
+      ]
+    },
+    "ce037e436b43": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:42.934Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:42.934Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756412934,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:42.934Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "94857acf728a": {
+      "healthStatus": "healthy",
+      "healthScore": 82,
+      "latencyMs": 1839,
+      "startupMs": 2333,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "480p",
+      "bandwidthBps": 2081200,
+      "lastCheckedAt": "2026-12-08T18:58:45.267Z",
+      "lastSuccessAt": "2026-12-08T18:58:45.267Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:45.267Z",
+          "status": "healthy",
+          "latencyMs": 1839,
+          "startupMs": 2333,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "b6aff0e24220": {
+      "healthStatus": "healthy",
+      "healthScore": 84,
+      "latencyMs": 1421,
+      "startupMs": 2235,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1340000,
+      "lastCheckedAt": "2026-12-08T18:58:46.138Z",
+      "lastSuccessAt": "2026-12-08T18:58:46.138Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:46.138Z",
+          "status": "healthy",
+          "latencyMs": 1421,
+          "startupMs": 2235,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "6ffb59796e16": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:45.391Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:45.391Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756415391,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:45.391Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "da555d845f5c": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:52.049Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:52.049Z",
+      "lastError": "The operation was aborted due to timeout",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756422049,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:52.049Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "The operation was aborted due to timeout"
+        }
+      ]
+    },
+    "843b5e1756e2": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:58:45.722Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:58:45.722Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756415722,
+      "history": [
+        {
+          "ts": "2026-12-08T18:58:45.722Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "5fb5ae31b8b5": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1662,
+      "startupMs": 2747,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "1080p",
+      "bandwidthBps": 11545600,
+      "lastCheckedAt": "2026-12-08T18:56:22.798Z",
+      "lastSuccessAt": "2026-12-08T18:56:22.798Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:22.798Z",
+          "status": "healthy",
+          "latencyMs": 1662,
+          "startupMs": 2747,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "4a815767f86b": {
+      "healthStatus": "offline",
+      "healthScore": 25,
+      "latencyMs": 34,
+      "startupMs": 422,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1559699,
+      "lastCheckedAt": "2026-12-08T18:56:20.098Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:20.098Z",
+      "lastError": "Variant playlist returned HTTP 404",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756270098,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:20.098Z",
+          "status": "offline",
+          "latencyMs": 34,
+          "startupMs": 422,
+          "note": "Variant playlist returned HTTP 404"
+        }
+      ]
+    },
+    "1c2182229e09": {
+      "healthStatus": "healthy",
+      "healthScore": 85,
+      "latencyMs": 1243,
+      "startupMs": 1552,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:21.650Z",
+      "lastSuccessAt": "2026-12-08T18:56:21.650Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:21.650Z",
+          "status": "healthy",
+          "latencyMs": 1243,
+          "startupMs": 1552,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "53fccdbeff17": {
+      "healthStatus": "offline",
+      "healthScore": 11,
+      "latencyMs": 3327,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:31.202Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:31.202Z",
+      "lastError": "Upstream returned HTTP 400",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756281202,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:31.202Z",
+          "status": "offline",
+          "latencyMs": 3327,
+          "startupMs": null,
+          "note": "Upstream returned HTTP 400"
+        }
+      ]
+    },
+    "e82836e3d637": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 141,
+      "startupMs": 141,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:38.097Z",
+      "lastSuccessAt": "2026-12-08T18:56:38.097Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:38.097Z",
+          "status": "healthy",
+          "latencyMs": 141,
+          "startupMs": 141,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "884706f7c5a0": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 140,
+      "startupMs": 140,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:37.784Z",
+      "lastSuccessAt": "2026-12-08T18:56:37.784Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:37.784Z",
+          "status": "healthy",
+          "latencyMs": 140,
+          "startupMs": 140,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "7475543d51ff": {
+      "healthStatus": "offline",
+      "healthScore": 12,
+      "latencyMs": null,
+      "startupMs": null,
+      "segmentSuccessRate": 0.59,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:35.196Z",
+      "lastSuccessAt": null,
+      "lastFailedAt": "2026-12-08T18:56:35.196Z",
+      "lastError": "DNS resolution failed for host",
+      "failureCount": 1,
+      "consecutiveFailures": 1,
+      "cooldownUntil": 1796756285196,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:35.196Z",
+          "status": "offline",
+          "latencyMs": null,
+          "startupMs": null,
+          "note": "DNS resolution failed for host"
+        }
+      ]
+    },
+    "9c6423929aae": {
+      "healthStatus": "healthy",
+      "healthScore": 95,
+      "latencyMs": 118,
+      "startupMs": 142,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 1442805,
+      "lastCheckedAt": "2026-12-08T19:02:35.540Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.540Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.540Z",
+          "status": "healthy",
+          "latencyMs": 118,
+          "startupMs": 142,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    },
+    "68ca87a8a109": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 78,
+      "startupMs": 78,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:34.333Z",
+      "lastSuccessAt": "2026-12-08T18:56:34.333Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:34.333Z",
+          "status": "healthy",
+          "latencyMs": 78,
+          "startupMs": 78,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "eb799835dda4": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 84,
+      "startupMs": 84,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:20.584Z",
+      "lastSuccessAt": "2026-12-08T18:56:20.584Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:20.584Z",
+          "status": "healthy",
+          "latencyMs": 84,
+          "startupMs": 84,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "ac1aabc6e76c": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 90,
+      "startupMs": 90,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T18:56:20.051Z",
+      "lastSuccessAt": "2026-12-08T18:56:20.051Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:20.051Z",
+          "status": "healthy",
+          "latencyMs": 90,
+          "startupMs": 90,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "a23ee86a9888": {
+      "healthStatus": "healthy",
+      "healthScore": 92,
+      "latencyMs": 144,
+      "startupMs": 144,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": null,
+      "bandwidthBps": null,
+      "lastCheckedAt": "2026-12-08T19:02:35.240Z",
+      "lastSuccessAt": "2026-12-08T19:02:35.240Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T19:02:35.240Z",
+          "status": "healthy",
+          "latencyMs": 144,
+          "startupMs": 144,
+          "note": "Embed platform reachable"
+        }
+      ]
+    },
+    "7181ec488dc0": {
+      "healthStatus": "healthy",
+      "healthScore": 88,
+      "latencyMs": 759,
+      "startupMs": 1376,
+      "segmentSuccessRate": 0.9,
+      "bufferingCount": 0,
+      "resolution": "720p",
+      "bandwidthBps": 3027000,
+      "lastCheckedAt": "2026-12-08T18:56:37.571Z",
+      "lastSuccessAt": "2026-12-08T18:56:37.571Z",
+      "lastFailedAt": null,
+      "lastError": null,
+      "failureCount": 0,
+      "consecutiveFailures": 0,
+      "cooldownUntil": 0,
+      "history": [
+        {
+          "ts": "2026-12-08T18:56:37.571Z",
+          "status": "healthy",
+          "latencyMs": 759,
+          "startupMs": 1376,
+          "note": "Valid manifest & playable media segment"
+        }
+      ]
+    }
+  },
+  "monitorConfig": {
+    "intervalMs": 120000,
+    "timeoutMs": 6500,
+    "retryLimit": 2,
+    "failureThreshold": 2,
+    "recoveryIntervalMs": 90000,
+    "maxConcurrentChecks": 4,
+    "cacheTtlMs": 90000
+  }
+}

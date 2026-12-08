@@ -1,0 +1,64 @@
+[
+  {
+    "id": "espn-soccer",
+    "name": "ESPN Soccer Scoreboard",
+    "website": "https://site.api.espn.com/apis/site/v2/sports/soccer",
+    "description": "Real-time live scores, clocks, lineups, match events & tables across Premier League, LaLiga, UCL & top leagues",
+    "enabled": true,
+    "status": "ready",
+    "lastSyncAt": "2026-12-08T18:54:42.791Z",
+    "matchesFetched": 53,
+    "tablesFetched": 12,
+    "lastError": null
+  },
+  {
+    "id": "openligadb",
+    "name": "OpenLigaDB",
+    "website": "https://www.openligadb.de/",
+    "description": "Live German Bundesliga 1 & 2, DFB-Pokal & European match results, goals & live tables",
+    "enabled": true,
+    "status": "syncing",
+    "lastSyncAt": "2026-12-08T18:54:33.698Z",
+    "matchesFetched": 36,
+    "tablesFetched": 1,
+    "lastError": null
+  },
+  {
+    "id": "thesportsdb",
+    "name": "TheSportsDB",
+    "website": "https://www.thesportsdb.com/",
+    "description": "Real-time upcoming/completed fixtures & tables (default free test key 123 or custom API key)",
+    "enabled": true,
+    "apiKey": "123",
+    "status": "syncing",
+    "lastSyncAt": "2026-12-08T18:54:32.548Z",
+    "matchesFetched": 6,
+    "tablesFetched": 0,
+    "lastError": null
+  },
+  {
+    "id": "openfootball",
+    "name": "OpenFootball (football.json)",
+    "website": "https://github.com/openfootball/football.json",
+    "description": "Open public 2026-27 season match schedules & scorelines for top 5 European leagues",
+    "enabled": true,
+    "status": "ready",
+    "lastSyncAt": "2026-12-08T18:54:50.112Z",
+    "matchesFetched": 170,
+    "tablesFetched": 0,
+    "lastError": null
+  },
+  {
+    "id": "livescorefootball",
+    "name": "livescoreFootball",
+    "website": "https://github.com/rezarahiminia/livescoreFootball",
+    "description": "Global multi-league scoreboard & clubs feed (ESPN-compatible or optional custom livescoreFootball server URL)",
+    "enabled": true,
+    "customBaseUrl": "",
+    "status": "syncing",
+    "lastSyncAt": "2026-12-08T18:54:39.140Z",
+    "matchesFetched": 22,
+    "tablesFetched": 6,
+    "lastError": null
+  }
+]

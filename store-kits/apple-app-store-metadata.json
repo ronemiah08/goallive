@@ -1,0 +1,16 @@
+{
+  "bundleId": "com.goallive.app",
+  "appName": "GoalLive: Live Scores & TV",
+  "subtitle": "Football Tables, Fixtures & IPTV",
+  "keywords": "football,soccer,live scores,standings,fixtures,live tv,iptv,premier league,champions league",
+  "promotionalText": "Real-time football scores, 50+ league tables, and Live TV sports broadcasters in one sleek dark/light matchday app.",
+  "primaryCategory": "Sports",
+  "ageRating": "4+",
+  "privacyPolicyPath": "/privacy",
+  "universalLinksPath": "/.well-known/apple-app-site-association",
+  "buildCommands": [
+    "npm install @capacitor/core @capacitor/cli @capacitor/ios",
+    "npm run build && npx cap add ios && npx cap sync ios",
+    "npx cap open ios (Archive & Upload to App Store Connect via Xcode)"
+  ]
+}

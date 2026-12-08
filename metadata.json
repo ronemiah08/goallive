@@ -1,0 +1,6 @@
+{
+  "name": "GoalLive",
+  "description": "Live football scores, fixtures, league tables, 3D stadium hero, and multi-source Live TV & Sports IPTV hub across desktop, mobile PWA, Android APK, and iOS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">#0A0B10</item>
+        <item name="colorPrimaryDark">#0A0B10</item>
+        <item name="colorAccent">#DFFF00</item>
+    </style>
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:background">#0A0B10</item>
+        <item name="android:windowBackground">#0A0B10</item>
+    </style>
+</resources>
