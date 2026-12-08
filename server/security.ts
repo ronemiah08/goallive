@@ -3,11 +3,13 @@ import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import type express from 'express';
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const AUTH_STORE_PATH = path.resolve(process.cwd(), 'server/data/admin-auth.json');
 
 interface AdminAuthState {
+  adminEmail: string | null;
   claimedSalt: string | null;
   claimedHash: string | null;
 }
@@ -16,14 +18,16 @@ function loadAdminAuthState(): AdminAuthState {
   try {
     if (fs.existsSync(AUTH_STORE_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(AUTH_STORE_PATH, 'utf8'));
-      if (typeof parsed?.claimedSalt === 'string' && typeof parsed?.claimedHash === 'string') {
-        return { claimedSalt: parsed.claimedSalt, claimedHash: parsed.claimedHash };
-      }
+      return {
+        adminEmail: typeof parsed?.adminEmail === 'string' ? parsed.adminEmail.trim().toLowerCase() : null,
+        claimedSalt: typeof parsed?.claimedSalt === 'string' ? parsed.claimedSalt : null,
+        claimedHash: typeof parsed?.claimedHash === 'string' ? parsed.claimedHash : null,
+      };
     }
   } catch {
     // Ignore unreadable state file
   }
-  return { claimedSalt: null, claimedHash: null };
+  return { adminEmail: null, claimedSalt: null, claimedHash: null };
 }
 
 function saveAdminAuthState(state: AdminAuthState): void {
@@ -35,7 +39,21 @@ function saveAdminAuthState(state: AdminAuthState): void {
 
 const adminState: AdminAuthState = loadAdminAuthState();
 
-const activeTokens = new Map<string, { role: 'admin'; issuedAt: number; expiresAt: number }>();
+const activeTokens = new Map<string, { role: 'admin'; email: string; issuedAt: number; expiresAt: number }>();
+
+export function extractClientIp(req: express.Request): string {
+  const xff = req.headers['x-forwarded-for'];
+  let raw = '';
+  if (typeof xff === 'string' && xff.trim()) {
+    raw = xff.split(',')[0].trim();
+  } else if (Array.isArray(xff) && xff.length > 0) {
+    raw = xff[0].split(',')[0].trim();
+  } else {
+    raw = (req.ip || req.socket?.remoteAddress || '127.0.0.1').trim();
+  }
+  const cleaned = raw.replace(/^::ffff:/i, '').slice(0, 64);
+  return cleaned || '127.0.0.1';
+}
 
 function isPrivateOrBlockedIp(ip: string): boolean {
   const cleanIp = ip.replace(/^::ffff:/i, '');
@@ -109,101 +127,156 @@ export async function assertSafePublicHttpUrl(rawUrl: string): Promise<URL> {
   return parsed;
 }
 
-export function getAdminAuthStatus(): { hasEnvPasscode: boolean; isClaimed: boolean; requiresSetup: boolean } {
+export function getConfiguredAdminEmail(): string {
+  const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (envEmail) return envEmail;
+  if (adminState.adminEmail) return adminState.adminEmail.trim().toLowerCase();
+  return '';
+}
+
+export function isAdminEmail(email: string): boolean {
+  const configured = getConfiguredAdminEmail();
+  if (!configured || !email) return false;
+  return email.trim().toLowerCase() === configured;
+}
+
+export function getAdminAuthStatus(): {
+  hasEnvPasscode: boolean;
+  isClaimed: boolean;
+  requiresSetup: boolean;
+  requiresEmail: boolean;
+} {
   const hasEnvPasscode = Boolean(process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0);
   const isClaimed = Boolean(adminState.claimedHash);
   return {
     hasEnvPasscode,
     isClaimed,
     requiresSetup: !hasEnvPasscode && !isClaimed,
+    requiresEmail: Boolean(getConfiguredAdminEmail()),
   };
 }
 
-function hashSecret(password: string, saltHex: string): string {
+export function hashSecret(password: string, saltHex: string): string {
   return crypto.scryptSync(password, saltHex, 64).toString('hex');
 }
 
-function safeCompare(a: string, b: string): boolean {
+export function safeCompare(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
   const bufB = Buffer.from(b);
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-export function bootstrapAdminPasscode(password: string): string {
+export function bootstrapAdminPasscode(password: string, email?: string): { token: string; email: string } {
   const status = getAdminAuthStatus();
   if (!status.requiresSetup) {
-    throw new Error('Admin passcode is already configured');
+    throw new Error('Admin credentials are already configured');
+  }
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('A valid admin email address is required');
   }
   if (typeof password !== 'string' || password.trim().length < 6) {
-    throw new Error('Passcode must be at least 6 characters');
+    throw new Error('Password must be at least 6 characters');
   }
   const salt = crypto.randomBytes(16).toString('hex');
+  adminState.adminEmail = cleanEmail;
   adminState.claimedSalt = salt;
   adminState.claimedHash = hashSecret(password.trim(), salt);
   saveAdminAuthState(adminState);
-  return issueAdminToken();
+  return { token: issueAdminToken(cleanEmail), email: cleanEmail };
 }
 
-export function verifyAdminPasscode(password: string): string | null {
+export function verifyAdminCredentials(email: string | undefined, password: string): { token: string; email: string } | null {
   if (typeof password !== 'string' || !password.trim()) return null;
+  const configuredEmail = getConfiguredAdminEmail();
+  const normalizedInputEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+  // Enforce strict email verification whenever an admin email is configured
+  if (configuredEmail) {
+    if (!normalizedInputEmail || !safeCompare(normalizedInputEmail, configuredEmail)) {
+      return null;
+    }
+  }
+
+  const resolvedEmail = configuredEmail || normalizedInputEmail || 'admin@goallive.app';
   const envPass = process.env.ADMIN_PASSCODE?.trim();
   if (envPass) {
     const candidateHash = crypto.createHash('sha256').update(password.trim()).digest('hex');
     const targetHash = crypto.createHash('sha256').update(envPass).digest('hex');
     if (safeCompare(candidateHash, targetHash)) {
-      return issueAdminToken();
+      return { token: issueAdminToken(resolvedEmail), email: resolvedEmail };
     }
     return null;
   }
+
   if (adminState.claimedHash && adminState.claimedSalt) {
     const candidate = hashSecret(password.trim(), adminState.claimedSalt);
     if (safeCompare(candidate, adminState.claimedHash)) {
-      return issueAdminToken();
+      return { token: issueAdminToken(resolvedEmail), email: resolvedEmail };
     }
   }
   return null;
 }
 
-export function changeAdminPasscode(currentPasscode: string, newPasscode: string): string {
+export function verifyAdminPasscode(password: string, email?: string): string | null {
+  const res = verifyAdminCredentials(email, password);
+  return res ? res.token : null;
+}
+
+export function changeAdminPasscode(currentPasscode: string, newPasscode: string, newEmail?: string): { token: string; email: string } {
   const status = getAdminAuthStatus();
   if (status.hasEnvPasscode) {
     throw new Error('ADMIN_PASSCODE is managed via server Secrets environment configuration.');
   }
-  const verified = verifyAdminPasscode(currentPasscode);
+  const currentEmail = getConfiguredAdminEmail();
+  const verified = verifyAdminCredentials(currentEmail, currentPasscode);
   if (!verified) {
-    throw new Error('Current passcode is incorrect');
+    throw new Error('Current admin password is incorrect');
   }
   if (typeof newPasscode !== 'string' || newPasscode.trim().length < 6) {
-    throw new Error('New passcode must be at least 6 characters');
+    throw new Error('New password must be at least 6 characters');
   }
+  const targetEmail =
+    typeof newEmail === 'string' && newEmail.trim()
+      ? newEmail.trim().toLowerCase()
+      : currentEmail || 'admin@goallive.app';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+    throw new Error('Valid admin email address is required');
+  }
+
   const salt = crypto.randomBytes(16).toString('hex');
+  adminState.adminEmail = targetEmail;
   adminState.claimedSalt = salt;
   adminState.claimedHash = hashSecret(newPasscode.trim(), salt);
   saveAdminAuthState(adminState);
   activeTokens.clear();
-  return issueAdminToken();
+  return { token: issueAdminToken(targetEmail), email: targetEmail };
 }
 
-function issueAdminToken(): string {
+function issueAdminToken(email: string): string {
   const nonce = crypto.randomBytes(24).toString('hex');
-  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(nonce).digest('hex');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(`${nonce}:${email}`).digest('hex');
   const token = `${nonce}.${sig}`;
   const now = Date.now();
-  activeTokens.set(token, { role: 'admin', issuedAt: now, expiresAt: now + 1000 * 60 * 60 * 12 });
+  activeTokens.set(token, { role: 'admin', email, issuedAt: now, expiresAt: now + 1000 * 60 * 60 * 12 });
   return token;
 }
 
-export function isValidAdminToken(authHeader?: string): boolean {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+export function getAdminSessionInfo(authHeader?: string): { email: string; issuedAt: number; expiresAt: number } | null {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
   const rec = activeTokens.get(token);
-  if (!rec) return false;
+  if (!rec) return null;
   if (Date.now() > rec.expiresAt) {
     activeTokens.delete(token);
-    return false;
+    return null;
   }
-  return true;
+  return { email: rec.email, issuedAt: rec.issuedAt, expiresAt: rec.expiresAt };
+}
+
+export function isValidAdminToken(authHeader?: string): boolean {
+  return Boolean(getAdminSessionInfo(authHeader));
 }
 
 export function revokeAdminToken(authHeader?: string): void {

@@ -2,50 +2,53 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
+  ArrowLeft,
+  BarChart3,
   CheckCircle2,
   Download,
   ExternalLink,
   KeyRound,
   Lock,
+  LogOut,
+  Mail,
+  Menu,
+  Moon,
+  Newspaper,
   Palette,
   Radio,
   RefreshCw,
-  Settings,
+  ShieldAlert,
   ShieldCheck,
   Sliders,
   Smartphone,
+  Sun,
   Trash2,
   Tv,
   Upload,
+  Users,
+  X,
 } from 'lucide-react';
 import { AdminIptvAggregatorPanel } from '../components/AdminIptvAggregatorPanel';
 import { AdminBrandStudioPanel } from '../components/admin/AdminBrandStudioPanel';
+import { AdminContentHubPanel } from '../components/admin/AdminContentHubPanel';
+import { AdminMatchBroadcastPanel } from '../components/admin/AdminMatchBroadcastPanel';
 import { AdminMatchControlPanel } from '../components/admin/AdminMatchControlPanel';
 import { AdminSiteControlPanel } from '../components/admin/AdminSiteControlPanel';
+import { AdminTrackingPanel } from '../components/admin/AdminTrackingPanel';
+import { AdminUsersManagementPanel } from '../components/admin/AdminUsersManagementPanel';
+import { Wordmark } from '../components/Wordmark';
 import { useApp } from '../context/AppContext';
 import type {
+  AdminAnalyticsData,
   AdminBrandOverview,
   AdminMatchSummary,
+  FootballDirectoryEntry,
+  FootballSourceConfig,
   LeagueItem,
   PlaylistPack,
   PublicReleaseInfo,
   PublicSiteSettings,
 } from '../types';
-
-interface FootballSourceConfig {
-  id: 'espn-soccer' | 'openligadb' | 'thesportsdb' | 'openfootball' | 'livescorefootball';
-  name: string;
-  website: string;
-  description: string;
-  enabled: boolean;
-  apiKey?: string;
-  customBaseUrl?: string;
-  status: 'ready' | 'syncing' | 'error' | 'disabled';
-  lastSyncAt: string | null;
-  matchesFetched: number;
-  tablesFetched: number;
-  lastError?: string | null;
-}
 
 interface AdminSiteSettingsFull extends PublicSiteSettings {
   appleTeamId: string;
@@ -60,6 +63,7 @@ interface AdminOverview {
     syncedAt: string;
   };
   footballSources: FootballSourceConfig[];
+  footballDirectory?: FootballDirectoryEntry[];
   allLeagues: Array<LeagueItem & { hidden?: boolean }>;
   matchesPreview: AdminMatchSummary[];
   iptv: {
@@ -84,22 +88,76 @@ interface AdminOverview {
   publicRelease: PublicReleaseInfo;
   siteSettings: AdminSiteSettingsFull;
   brandOverview?: AdminBrandOverview;
+  analytics?: AdminAnalyticsData;
 }
 
-type AdminTab = 'overview' | 'brand' | 'site' | 'football' | 'iptv' | 'apk' | 'system';
+type AdminTab = 'overview' | 'tracking' | 'users' | 'football' | 'broadcasts' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
+
+const NAV_GROUPS: Array<{
+  title: string;
+  items: Array<{ id: AdminTab; label: string; subtitle: string; icon: React.ComponentType<{ className?: string }> }>;
+}> = [
+  {
+    title: 'Overview & Analytics',
+    items: [
+      { id: 'overview', label: 'Dashboard Overview', subtitle: 'Live metrics, traffic snapshot & quick controls', icon: Activity },
+      { id: 'tracking', label: 'User & Visitor Tracking', subtitle: 'Accounts, guest IPs, page views & activity log', icon: BarChart3 },
+      { id: 'users', label: 'User Accounts & Moderation', subtitle: 'Manage users, suspensions, Pro/VIP tiers & reports', icon: Users },
+    ],
+  },
+  {
+    title: 'Live Operations',
+    items: [
+      { id: 'football', label: 'Football & Matches', subtitle: 'Custom matches, overrides & 12 live score APIs', icon: Radio },
+      { id: 'broadcasts', label: 'Match TV & Broadcasts', subtitle: 'Assign per-match TV channels, logos & live schedule', icon: Tv },
+      { id: 'iptv', label: 'Live TV & IPTV Engine', subtitle: 'Channels, failover sources, deduplication & health', icon: Tv },
+      { id: 'editorial', label: 'News, Transfers & TV Guide', subtitle: 'Breaking stories, transfer tracker & regional broadcasters', icon: Newspaper },
+    ],
+  },
+  {
+    title: 'Experience & Branding',
+    items: [
+      { id: 'brand', label: 'Brand & Weekly Themes', subtitle: 'Logos, app icons, palettes & auto-rotation', icon: Palette },
+      { id: 'site', label: 'Site Design & Controls', subtitle: 'Feature flags, announcements & maintenance mode', icon: Sliders },
+    ],
+  },
+  {
+    title: 'Distribution & Security',
+    items: [
+      { id: 'apk', label: 'Apps (APK, iOS & TV)', subtitle: 'Direct APK hosting, store links & native kits', icon: Smartphone },
+      { id: 'system', label: 'Security & Backups', subtitle: 'Admin credentials, cache flush & config export', icon: ShieldCheck },
+    ],
+  },
+];
+
+const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export const AdminConsolePage: React.FC = () => {
   const {
     adminToken,
     setAdminToken,
+    setAdminSession,
+    account,
+    theme,
+    toggleTheme,
+    siteSettings,
+    brandState,
     refreshAppRelease,
     refreshSiteSettings,
     refreshBrandState,
   } = useApp();
 
-  const [status, setStatus] = useState<{ requiresSetup: boolean; hasEnvPasscode?: boolean; authenticated: boolean } | null>(null);
+  const [status, setStatus] = useState<{
+    requiresSetup: boolean;
+    hasEnvPasscode?: boolean;
+    requiresEmail?: boolean;
+    authenticated: boolean;
+    adminEmail?: string;
+  } | null>(null);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
   const [passcode, setPasscode] = useState('');
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,9 +179,10 @@ export const AdminConsolePage: React.FC = () => {
   const [appleTeamId, setAppleTeamId] = useState('');
   const [androidSha256Fingerprint, setAndroidSha256Fingerprint] = useState('');
 
-  // Security Passcode Rotation state
+  // Security Credential Rotation state
   const [currentPasscode, setCurrentPasscode] = useState('');
   const [newPasscode, setNewPasscode] = useState('');
+  const [newAdminEmail, setNewAdminEmail] = useState('');
 
   const [sourceEdits, setSourceEdits] = useState<Record<string, { apiKey: string; customBaseUrl: string }>>({});
 
@@ -135,6 +194,7 @@ export const AdminConsolePage: React.FC = () => {
     if (res.ok) {
       const d = await res.json();
       setStatus(d);
+      if (d.adminEmail) setNewAdminEmail(d.adminEmail);
       return Boolean(d.authenticated);
     }
     return false;
@@ -185,21 +245,26 @@ export const AdminConsolePage: React.FC = () => {
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const endpoint = status?.requiresSetup ? '/api/admin/bootstrap' : '/api/admin/login';
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ passcode }),
-    });
-    const d = await res.json();
-    if (!res.ok) {
-      setError(d.error || 'Authentication failed');
-      return;
+    setBusy(true);
+    try {
+      const endpoint = status?.requiresSetup ? '/api/admin/bootstrap' : '/api/admin/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: adminEmailInput.trim(), passcode }),
+      });
+      const d = await res.json();
+      if (!res.ok) {
+        setError(d.error || 'Authentication failed');
+        return;
+      }
+      setAdminSession(d.token, d.email || adminEmailInput.trim());
+      setPasscode('');
+      await checkStatus(d.token);
+      await loadOverview(d.token);
+    } finally {
+      setBusy(false);
     }
-    setAdminToken(d.token);
-    setPasscode('');
-    await checkStatus(d.token);
-    await loadOverview(d.token);
   };
 
   const logout = async () => {
@@ -209,10 +274,16 @@ export const AdminConsolePage: React.FC = () => {
     });
     setAdminToken(null);
     setOverview(null);
+    setStatus((prev) => (prev ? { ...prev, authenticated: false, adminEmail: undefined } : prev));
   };
 
   const refreshAllControlData = async () => {
-    await Promise.all([loadOverview(), refreshSiteSettings(), refreshAppRelease(), refreshBrandState()]);
+    setBusy(true);
+    try {
+      await Promise.all([loadOverview(), refreshSiteSettings(), refreshAppRelease(), refreshBrandState()]);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const refreshFootball = async () => {
@@ -266,6 +337,8 @@ export const AdminConsolePage: React.FC = () => {
     setNotice(null);
     try {
       const edit = sourceEdits[src.id] || { apiKey: '', customBaseUrl: '' };
+      const keyCapable = ['thesportsdb', 'football-data-org', 'api-football', 'scorebat', 'highlightly'].includes(src.id);
+      const urlCapable = ['sportscore', 'livescorefootball'].includes(src.id);
       const res = await fetch(`/api/admin/football-sources/${encodeURIComponent(src.id)}`, {
         method: 'PUT',
         headers: {
@@ -273,8 +346,8 @@ export const AdminConsolePage: React.FC = () => {
           Authorization: `Bearer ${adminToken}`,
         },
         body: JSON.stringify({
-          apiKey: src.id === 'thesportsdb' ? edit.apiKey : undefined,
-          customBaseUrl: src.id === 'livescorefootball' ? edit.customBaseUrl : undefined,
+          apiKey: keyCapable ? edit.apiKey : undefined,
+          customBaseUrl: urlCapable ? edit.customBaseUrl : undefined,
         }),
       });
       const d = await res.json();
@@ -443,16 +516,16 @@ export const AdminConsolePage: React.FC = () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${adminToken}`,
         },
-        body: JSON.stringify({ currentPasscode, newPasscode }),
+        body: JSON.stringify({ currentPasscode, newPasscode, newEmail: newAdminEmail }),
       });
       const d = await res.json();
-      if (!res.ok) throw new Error(d.error || 'Failed to rotate passcode');
-      setAdminToken(d.token);
+      if (!res.ok) throw new Error(d.error || 'Failed to rotate credentials');
+      setAdminSession(d.token, d.email || newAdminEmail);
       setCurrentPasscode('');
       setNewPasscode('');
-      setNotice('Admin passcode updated and active sessions rotated.');
+      setNotice('Administrator credentials updated and active sessions rotated.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Passcode update failed');
+      setError(err instanceof Error ? err.message : 'Credential update failed');
     } finally {
       setBusy(false);
     }
@@ -497,174 +570,467 @@ export const AdminConsolePage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Settings className="h-5 w-5 text-primary" />
-          <div>
-            <h1 className="font-heading text-2xl font-extrabold">Admin Control Center</h1>
-            <p className="text-xs text-muted-foreground">
-              Full self-service control across branding, features, live matches, IPTV channels, apps &amp; security
-            </p>
+  // Exclusive Admin Authentication Gate (blocks all non-admin users)
+  if (!status?.authenticated) {
+    const isRegularUserSignedIn = account.signedIn && !account.isAdmin;
+    return (
+      <div className="mx-auto flex min-h-[72vh] max-w-md flex-col justify-center py-8">
+        <div className="rounded-2xl border border-border/80 bg-surface p-6 sm:p-8">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                {status?.requiresSetup ? 'Initialize Admin Access' : 'Administrator Sign In'}
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Restricted workspace · Authorized administrator only
+              </p>
+            </div>
+          </div>
+
+          {isRegularUserSignedIn && (
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+              <div>
+                <div className="font-semibold">Standard user account detected</div>
+                <p className="mt-0.5 text-amber-200/80">
+                  Signed in as {account.email}. Only the site administrator has access to this dashboard.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-live/40 bg-live/10 px-3.5 py-2.5 text-xs font-semibold text-live">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleAuth} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                Administrator Email
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  value={adminEmailInput}
+                  onChange={(e) => setAdminEmailInput(e.target.value)}
+                  placeholder="admin@domain.com"
+                  className="min-h-[44px] w-full rounded-xl border border-border bg-background pl-10 pr-3.5 text-sm focus:border-primary focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                autoComplete="current-password"
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Enter administrator password"
+                className="min-h-[44px] w-full rounded-xl border border-border bg-background px-3.5 text-sm focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-[44px] w-full rounded-xl bg-primary px-5 font-heading text-xs font-extrabold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              {busy
+                ? 'Verifying...'
+                : status?.requiresSetup
+                ? 'Claim Administrator Access'
+                : 'Sign In to Admin Dashboard'}
+            </button>
+          </form>
+
+          <div className="mt-5 border-t border-border/60 pt-4 text-center">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Return to GoalLive Public Site
+            </Link>
           </div>
         </div>
-        {status?.authenticated && (
+      </div>
+    );
+  }
+
+  const currentNav = ALL_NAV_ITEMS.find((n) => n.id === activeTab) || ALL_NAV_ITEMS[0];
+  const brandName = siteSettings?.siteName || 'GoalLive';
+  const activeIconUrl = brandState?.activeAssets?.icon || '/icon.svg';
+  const analyticsSummary = overview?.analytics?.summary;
+
+  const renderSidebarContent = () => (
+    <div className="flex h-full flex-col">
+      {/* Sidebar Brand Header */}
+      <div className="flex h-16 items-center justify-between border-b border-border/70 px-5">
+        <div className="flex items-center gap-2.5">
+          <Wordmark compact name={brandName} iconUrl={activeIconUrl} />
+          <span className="text-xs font-semibold text-muted-foreground">/ Admin</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          aria-label="Close sidebar"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground lg:hidden"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Grouped Navigation */}
+      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Admin sections">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title}>
+            <div className="mb-1.5 px-3 text-[11px] font-semibold text-muted-foreground">
+              {group.title}
+            </div>
+            <div className="space-y-0.5">
+              {group.items.map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setSidebarOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'
+                    }`}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Sidebar Admin Footer */}
+      <div className="border-t border-border/70 p-3 space-y-2">
+        <div className="rounded-lg bg-surface-2 px-3 py-2">
+          <div className="text-[11px] font-semibold text-foreground">Administrator</div>
+          <div className="truncate font-mono text-[11px] text-muted-foreground">
+            {status.adminEmail || account.email}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Live Site
+          </Link>
           <button
             type="button"
             onClick={() => void logout()}
-            className="min-h-[38px] rounded-xl border border-border bg-surface px-4 text-xs font-semibold hover:border-live"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-semibold text-muted-foreground hover:border-live hover:text-live"
           >
-            Lock Console
+            <LogOut className="h-3.5 w-3.5" />
+            Lock
           </button>
-        )}
+        </div>
       </div>
+    </div>
+  );
 
-      {!status?.authenticated ? (
-        <form onSubmit={handleAuth} className="bento-tile mx-auto max-w-lg space-y-4 p-6">
-          <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-primary" />
-            <h2 className="font-heading text-base font-extrabold">
-              {status?.requiresSetup ? 'Claim First-Run Admin Passcode' : 'Sign In to Admin Console'}
-            </h2>
+  return (
+    <div className="flex min-h-dvh-screen bg-background text-foreground">
+      {/* Desktop Fixed Sidebar */}
+      <aside className="hidden w-64 shrink-0 border-r border-border/80 bg-surface lg:block">
+        <div className="sticky top-0 h-dvh">{renderSidebarContent()}</div>
+      </aside>
+
+      {/* Mobile Slide-Over Sidebar */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 flex bg-black/60 backdrop-blur-sm lg:hidden">
+          <div className="h-full w-72 max-w-[85vw] border-r border-border bg-surface">
+            {renderSidebarContent()}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {status?.requiresSetup
-              ? 'Set an initial admin passcode (min 6 characters) or configure ADMIN_PASSCODE in server Secrets.'
-              : 'Enter your server admin passcode to unlock full management controls.'}
-          </p>
-          {error && <p className="text-xs font-semibold text-live">{error}</p>}
-          <input
-            type="password"
-            required
-            minLength={6}
-            value={passcode}
-            onChange={(e) => setPasscode(e.target.value)}
-            placeholder="Enter admin passcode..."
-            className="min-h-[44px] w-full rounded-xl border border-border bg-background px-3.5 text-sm focus:border-primary focus:outline-none"
-          />
           <button
-            type="submit"
-            className="min-h-[44px] w-full rounded-xl bg-primary px-5 font-heading text-xs font-extrabold text-primary-foreground"
-          >
-            {status?.requiresSetup ? 'Claim Admin Access' : 'Unlock Admin'}
-          </button>
-        </form>
-      ) : (
-        <>
+            type="button"
+            aria-label="Close sidebar overlay"
+            className="flex-1"
+            onClick={() => setSidebarOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Main Workspace Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Contextual Workspace Header */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border/80 bg-background/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open admin navigation"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-foreground lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>Admin</span>
+                <span aria-hidden="true">/</span>
+                <span className="truncate font-semibold text-foreground">{currentNav.label}</span>
+              </div>
+              <p className="hidden truncate text-[11px] text-muted-foreground sm:block">
+                {currentNav.subtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground hover:text-foreground"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-primary" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void refreshAllControlData()}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:border-primary/60 disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin text-primary' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <Link
+              to="/"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:opacity-90"
+            >
+              <span>View Site</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </header>
+
+        {/* Main Viewport */}
+        <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
           {notice && (
-            <div className="bento-tile flex items-center gap-2 border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-primary">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{notice}</span>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-xs font-semibold text-primary">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{notice}</span>
+              </div>
+              <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss notice">
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
+
           {error && (
-            <div className="bento-tile border-live/40 bg-live/10 px-4 py-3 text-xs font-semibold text-live">{error}</div>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-live/40 bg-live/10 px-4 py-3 text-xs font-semibold text-live">
+              <span>{error}</span>
+              <button type="button" onClick={() => setError(null)} aria-label="Dismiss error">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
 
-          {/* Admin Section Tabs */}
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-            {[
-              { id: 'overview', label: 'Overview & Preview', icon: Activity },
-              { id: 'brand', label: 'Brand & Weekly Themes', icon: Palette },
-              { id: 'site', label: 'Site Design & Controls', icon: Sliders },
-              { id: 'football', label: 'Football, Matches & APIs', icon: Radio },
-              { id: 'iptv', label: 'Live TV & IPTV Engine', icon: Tv },
-              { id: 'apk', label: 'Apps (APK, Apple & TV)', icon: Smartphone },
-              { id: 'system', label: 'Security & Backups', icon: ShieldCheck },
-            ].map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id as AdminTab)}
-                className={`inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl px-4 font-heading text-xs font-bold transition ${
-                  activeTab === t.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bento-tile text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <t.icon className="h-4 w-4" />
-                {t.label}
-              </button>
-            ))}
-          </div>
-
+          {/* TAB 1: DASHBOARD OVERVIEW */}
           {activeTab === 'overview' && (
-            <div className="space-y-5">
+            <div className="space-y-6">
+              {/* Primary KPI Grid */}
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div className="bento-tile p-4">
-                  <div className="text-[11px] font-semibold text-muted-foreground">Competitions</div>
-                  <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums">
-                    {overview?.football.totalLeagues ?? '—'}
+                <div className="rounded-xl border border-border/80 bg-surface p-5">
+                  <div className="text-xs font-medium text-muted-foreground">Total Site Visits</div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums">
+                    {(analyticsSummary?.totalVisits ?? 0).toLocaleString()}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {analyticsSummary?.todayVisits ?? 0} today · {analyticsSummary?.uniqueVisitors ?? 0} unique IPs
                   </div>
                 </div>
-                <div className="bento-tile p-4">
-                  <div className="text-[11px] font-semibold text-muted-foreground">Matches Loaded</div>
-                  <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums">
+
+                <div className="rounded-xl border border-border/80 bg-surface p-5">
+                  <div className="text-xs font-medium text-muted-foreground">Registered Accounts</div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums">
+                    {(analyticsSummary?.registeredUsersCount ?? 0).toLocaleString()}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    +{analyticsSummary?.todaySignups ?? 0} today · {analyticsSummary?.guestIpProfilesCount ?? 0} guest IPs
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/80 bg-surface p-5">
+                  <div className="text-xs font-medium text-muted-foreground">Football Matchday</div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums">
                     {overview?.football.totalMatches ?? '—'}
                   </div>
+                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {overview?.football.liveCount ?? 0} live now · {overview?.football.totalLeagues ?? 0} leagues
+                  </div>
                 </div>
-                <div className="bento-tile p-4">
-                  <div className="text-[11px] font-semibold text-muted-foreground">Live TV Channels</div>
-                  <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums text-primary">
+
+                <div className="rounded-xl border border-border/80 bg-surface p-5">
+                  <div className="text-xs font-medium text-muted-foreground">Live TV Channels</div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight text-primary tabular-nums">
                     {overview?.iptv.totalChannels ?? '—'}
                   </div>
-                </div>
-                <div className="bento-tile p-4">
-                  <div className="text-[11px] font-semibold text-muted-foreground">Mobile APK Status</div>
-                  <div className="mt-1 font-heading text-sm font-extrabold">
-                    {overview?.publicRelease.hasDirectApk
-                      ? `Live (v${overview.publicRelease.version})`
-                      : `Source Kit (v${overview?.release.version || '1.0.0'})`}
+                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {overview?.iptv.packs.filter((p) => p.status === 'ready').length || 0} active playlists · {analyticsSummary?.totalActiveAlerts ?? 0} alerts
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="bento-tile space-y-3 p-5">
-                  <div className="flex items-center gap-2">
-                    <Radio className="h-4 w-4 text-live" />
-                    <h2 className="font-heading text-base font-extrabold">Live Football Matchday Feed</h2>
+              {/* Operations + Quick Tracking Summary Split */}
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="rounded-xl border border-border/80 bg-surface p-5 lg:col-span-7">
+                  <div className="mb-4 flex items-center justify-between">
+                    <div>
+                      <h2 className="font-heading text-sm font-bold text-foreground">Top Visited Pages &amp; Posts</h2>
+                      <p className="text-xs text-muted-foreground">Highest traffic routes across matches, TV &amp; leagues</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('tracking')}
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      Open Full Tracking →
+                    </button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Live right now: <strong>{overview?.football.liveCount ?? 0}</strong> matches · Last sync:{' '}
-                    {overview?.football.syncedAt ? new Date(overview.football.syncedAt).toLocaleTimeString() : '—'}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void refreshFootball()}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-primary px-4 font-heading text-xs font-extrabold text-primary-foreground"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
-                    Force Refresh Football Data
-                  </button>
+
+                  {overview?.analytics?.topPages?.length ? (
+                    <div className="divide-y divide-border/50">
+                      {overview.analytics.topPages.slice(0, 6).map((p) => (
+                        <div key={p.path} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-foreground">{p.title}</div>
+                            <div className="truncate font-mono text-[11px] text-muted-foreground">{p.path}</div>
+                          </div>
+                          <div className="shrink-0 text-right font-mono tabular-nums">
+                            <div className="font-semibold text-foreground">{p.visits.toLocaleString()}</div>
+                            <div className="text-[10px] text-muted-foreground">{p.uniqueVisitors} unique</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="py-6 text-center text-xs text-muted-foreground">
+                      Visit metrics appear automatically as visitors browse pages, matches, and Live TV channels.
+                    </p>
+                  )}
                 </div>
 
-                <div className="bento-tile space-y-3 p-5">
-                  <div className="flex items-center gap-2">
-                    <Tv className="h-4 w-4 text-primary" />
-                    <h2 className="font-heading text-base font-extrabold">Live TV &amp; Remote IPTV Feeds</h2>
+                <div className="space-y-4 lg:col-span-5">
+                  <div className="rounded-xl border border-border/80 bg-surface p-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-heading text-sm font-bold text-foreground">Live Score Engine</h2>
+                      <Radio className="h-4 w-4 text-live" />
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      Live now: <strong className="text-foreground tabular-nums">{overview?.football.liveCount ?? 0}</strong> matches · Last sync:{' '}
+                      <span className="font-mono tabular-nums">
+                        {overview?.football.syncedAt ? new Date(overview.football.syncedAt).toLocaleTimeString() : '—'}
+                      </span>
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void refreshFootball()}
+                      className="mt-4 inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
+                      Refresh Football Feeds
+                    </button>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {overview?.iptv.packs.filter((p) => p.status === 'ready').length || 0} active playlists ·{' '}
-                    {overview?.iptv.totalChannels || 0} total channels
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void syncAllIptv()}
-                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-primary/50 bg-primary/15 px-4 font-heading text-xs font-extrabold text-primary hover:bg-primary hover:text-primary-foreground"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
-                    Sync All IPTV Sources
-                  </button>
+
+                  <div className="rounded-xl border border-border/80 bg-surface p-5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="font-heading text-sm font-bold text-foreground">Live TV &amp; IPTV Aggregation</h2>
+                      <Tv className="h-4 w-4 text-primary" />
+                    </div>
+                    <p className="mt-1.5 text-xs text-muted-foreground">
+                      <strong className="text-foreground tabular-nums">
+                        {overview?.iptv.packs.filter((p) => p.status === 'ready').length || 0}
+                      </strong>{' '}
+                      ready packs · <strong className="text-foreground tabular-nums">{overview?.iptv.totalChannels || 0}</strong> total streams
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void syncAllIptv()}
+                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3.5 text-xs font-semibold text-foreground hover:border-primary/60"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
+                        Sync IPTV Packs
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('broadcasts')}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3.5 text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground"
+                      >
+                        <Tv className="h-3.5 w-3.5" />
+                        Assign Match TV Channels
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('tracking')}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3.5 text-xs font-semibold text-foreground hover:border-primary/60"
+                      >
+                        <Users className="h-3.5 w-3.5 text-primary" />
+                        User Analytics
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
-
             </div>
           )}
 
+          {/* TAB 2: DETAILED USER & VISITOR TRACKING */}
+          {activeTab === 'tracking' && (
+            <AdminTrackingPanel
+              analytics={overview?.analytics || null}
+              busy={busy}
+              onRefresh={refreshAllControlData}
+            />
+          )}
+
+          {/* TAB 2B: ADMIN USER ACCOUNTS, SUBSCRIPTIONS & MODERATION */}
+          {activeTab === 'users' && adminToken && (
+            <AdminUsersManagementPanel
+              adminToken={adminToken}
+              onNotice={(m) => {
+                setError(null);
+                setNotice(m);
+              }}
+              onError={(m) => {
+                setNotice(null);
+                setError(m);
+              }}
+            />
+          )}
+
+          {/* TAB 3: BRAND & WEEKLY THEMES */}
           {activeTab === 'brand' && adminToken && overview?.brandOverview && (
             <AdminBrandStudioPanel
               adminToken={adminToken}
@@ -681,6 +1047,7 @@ export const AdminConsolePage: React.FC = () => {
             />
           )}
 
+          {/* TAB 4: SITE DESIGN & CONTROLS */}
           {activeTab === 'site' && adminToken && overview?.siteSettings && (
             <AdminSiteControlPanel
               adminToken={adminToken}
@@ -697,6 +1064,22 @@ export const AdminConsolePage: React.FC = () => {
             />
           )}
 
+          {/* TAB 4B: EDITORIAL NEWS, TRANSFERS & TV GUIDE */}
+          {activeTab === 'editorial' && adminToken && (
+            <AdminContentHubPanel
+              adminToken={adminToken}
+              onNotice={(m) => {
+                setError(null);
+                setNotice(m);
+              }}
+              onError={(m) => {
+                setNotice(null);
+                setError(m);
+              }}
+            />
+          )}
+
+          {/* TAB 5: FOOTBALL, MATCHES & APIS */}
           {activeTab === 'football' && adminToken && (
             <div className="space-y-6">
               {overview?.siteSettings && (
@@ -717,60 +1100,73 @@ export const AdminConsolePage: React.FC = () => {
                 />
               )}
 
-              <div className="bento-tile flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-surface p-4">
                 <div>
-                  <h2 className="font-heading text-base font-extrabold">Upstream Football Score &amp; Data Providers</h2>
+                  <h2 className="font-heading text-sm font-bold">Multi-Source Live Football Chain ({overview?.footballSources?.length || 0} Connectors)</h2>
                   <p className="text-xs text-muted-foreground">
-                    Configure, enable/disable, or sync ESPN Soccer Scoreboard, OpenLigaDB, TheSportsDB, OpenFootball &amp; livescoreFootball.
+                    Automatic failover &amp; consensus verification across SportScore, ESPN Soccer, OpenLigaDB, TheSportsDB, Football-Data.org, API-Football, ScoreBat, Highlightly &amp; GitHub datasets.
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void refreshFootball()}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-primary px-4 font-heading text-xs font-extrabold text-primary-foreground"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
-                  Sync All 5 Live Sources
+                  Sync All Sources
                 </button>
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {(overview?.footballSources || []).map((src) => {
-                  const edit = sourceEdits[src.id] || { apiKey: '', customBaseUrl: '' };
+                  const edit = sourceEdits[src.id] || { apiKey: src.apiKey || '', customBaseUrl: src.customBaseUrl || '' };
+                  const keyCapable = ['thesportsdb', 'football-data-org', 'api-football', 'scorebat', 'highlightly'].includes(src.id);
+                  const urlCapable = ['sportscore', 'livescorefootball'].includes(src.id);
                   return (
-                    <div key={src.id} className="bento-tile flex flex-col justify-between gap-3 p-4">
+                    <div key={src.id} className="flex flex-col justify-between gap-3 rounded-xl border border-border/80 bg-surface p-4">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="font-heading text-sm font-extrabold">{src.name}</h3>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <h3 className="truncate font-heading text-sm font-bold">{src.name}</h3>
+                            <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted-foreground">
+                              {src.category}
+                            </span>
+                          </div>
                           <span
-                            className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`shrink-0 text-xs font-semibold capitalize ${
                               src.status === 'ready'
-                                ? 'bg-emerald-500/15 text-emerald-400'
+                                ? 'text-emerald-500'
                                 : src.status === 'syncing'
-                                ? 'bg-primary/15 text-primary'
+                                ? 'text-primary'
                                 : src.status === 'disabled'
-                                ? 'bg-surface-2 text-muted-foreground'
-                                : 'bg-live/15 text-live'
+                                ? 'text-muted-foreground'
+                                : 'text-live'
                             }`}
                           >
                             {src.status}
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground">{src.description}</p>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold">
-                          <span>Matches: <strong className="text-foreground tabular-nums">{src.matchesFetched}</strong></span>
-                          <span>Tables: <strong className="text-foreground tabular-nums">{src.tablesFetched}</strong></span>
-                          <span className="text-muted-foreground">
-                            {src.lastSyncAt ? `Synced ${new Date(src.lastSyncAt).toLocaleTimeString()}` : 'Pending sync'}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                          <span>Items: <strong className="text-foreground">{src.matchesFetched}</strong></span>
+                          <span aria-hidden="true">·</span>
+                          <span>Tables: <strong className="text-foreground">{src.tablesFetched}</strong></span>
+                          {typeof src.latencyMs === 'number' && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{src.latencyMs}ms</span>
+                            </>
+                          )}
+                          <span aria-hidden="true">·</span>
+                          <span>{src.lastSyncAt ? `Synced ${new Date(src.lastSyncAt).toLocaleTimeString()}` : 'Pending sync'}</span>
                         </div>
-                        {src.lastError && <p className="text-[11px] text-live">{src.lastError}</p>}
+                        {src.lastError && <p className="text-xs text-live">{src.lastError}</p>}
 
-                        {src.id === 'thesportsdb' && (
+                        {keyCapable && (
                           <div className="flex gap-2 pt-1">
                             <input
-                              type="text"
+                              type="password"
                               value={edit.apiKey}
                               onChange={(e) =>
                                 setSourceEdits((prev) => ({
@@ -778,21 +1174,25 @@ export const AdminConsolePage: React.FC = () => {
                                   [src.id]: { ...edit, apiKey: e.target.value },
                                 }))
                               }
-                              placeholder="TheSportsDB API Key (default 123)"
-                              className="min-h-[36px] flex-1 rounded-lg border border-border bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
+                              placeholder={
+                                src.id === 'thesportsdb'
+                                  ? 'TheSportsDB API Key (default 123)'
+                                  : `Optional ${src.name} API key / token`
+                              }
+                              className="h-9 flex-1 rounded-lg border border-border bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
                             />
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => void saveFootballSourceConfig(src)}
-                              className="min-h-[36px] rounded-lg bg-surface-2 px-3 text-xs font-bold hover:text-primary"
+                              className="h-9 rounded-lg bg-surface-2 px-3 text-xs font-semibold hover:text-primary"
                             >
                               Save Key
                             </button>
                           </div>
                         )}
 
-                        {src.id === 'livescorefootball' && (
+                        {urlCapable && (
                           <div className="flex gap-2 pt-1">
                             <input
                               type="url"
@@ -803,14 +1203,14 @@ export const AdminConsolePage: React.FC = () => {
                                   [src.id]: { ...edit, customBaseUrl: e.target.value },
                                 }))
                               }
-                              placeholder="Optional custom livescoreFootball server URL"
-                              className="min-h-[36px] flex-1 rounded-lg border border-border bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
+                              placeholder={`Custom ${src.name} endpoint URL`}
+                              className="h-9 flex-1 rounded-lg border border-border bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
                             />
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => void saveFootballSourceConfig(src)}
-                              className="min-h-[36px] rounded-lg bg-surface-2 px-3 text-xs font-bold hover:text-primary"
+                              className="h-9 rounded-lg bg-surface-2 px-3 text-xs font-semibold hover:text-primary"
                             >
                               Save URL
                             </button>
@@ -818,22 +1218,32 @@ export const AdminConsolePage: React.FC = () => {
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void toggleFootballSource(src)}
-                          className={`min-h-[34px] rounded-lg px-3 text-xs font-bold ${
-                            src.enabled ? 'bg-primary/15 text-primary' : 'bg-surface-2 text-muted-foreground'
-                          }`}
-                        >
-                          {src.enabled ? 'Enabled' : 'Disabled'}
-                        </button>
+                      <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void toggleFootballSource(src)}
+                            className={`h-8 rounded-lg px-3 text-xs font-semibold ${
+                              src.enabled ? 'bg-primary/15 text-primary' : 'bg-surface-2 text-muted-foreground'
+                            }`}
+                          >
+                            {src.enabled ? 'Enabled' : 'Disabled'}
+                          </button>
+                          <a
+                            href={src.website}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/70 px-2.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                          >
+                            Site <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </div>
                         <button
                           type="button"
                           disabled={busy || !src.enabled}
                           onClick={() => void syncFootballSourceNow(src)}
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-surface-2 px-3 text-xs font-semibold hover:text-primary disabled:opacity-50"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface-2 px-3 text-xs font-semibold hover:text-primary disabled:opacity-50"
                         >
                           <RefreshCw className="h-3 w-3" />
                           Sync Now
@@ -843,9 +1253,87 @@ export const AdminConsolePage: React.FC = () => {
                   );
                 })}
               </div>
+
+              {/* Complete 5-Category Football Data, GitHub & Live Score Reference Directory */}
+              {overview?.footballDirectory && overview.footballDirectory.length > 0 && (
+                <div className="space-y-4 rounded-xl border border-border/80 bg-surface p-5">
+                  <div>
+                    <h2 className="font-heading text-sm font-bold">
+                      Complete Football APIs, GitHub Repositories &amp; Live Data Directory ({overview.footballDirectory.length} Sources)
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      All integrated APIs, open GitHub datasets, statistics hubs, live score portals &amp; API discovery links.
+                    </p>
+                  </div>
+
+                  {(
+                    [
+                      'Free Football APIs',
+                      'Free GitHub Repositories',
+                      'Free Football Data & Statistics',
+                      'Free Football Live Score Websites',
+                      'Free API Discovery Websites',
+                    ] as const
+                  ).map((groupName) => {
+                    const items = overview.footballDirectory?.filter((d) => d.group === groupName) || [];
+                    if (!items.length) return null;
+                    return (
+                      <div key={groupName} className="space-y-2">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-primary">{groupName}</h3>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                          {items.map((item) => (
+                            <a
+                              key={`${groupName}-${item.name}`}
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-start justify-between gap-2 rounded-lg border border-border/70 bg-surface-2 p-3 text-xs transition hover:border-primary/50"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate font-heading font-bold text-foreground">{item.name}</span>
+                                  {item.mode !== 'reference' && (
+                                    <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
+                                      {item.mode === 'live_api'
+                                        ? 'Live'
+                                        : item.mode === 'github_feed'
+                                        ? 'GitHub'
+                                        : item.mode === 'highlights_api'
+                                        ? 'Video'
+                                        : 'API'}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{item.note}</p>
+                              </div>
+                              <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
+          {/* TAB 5B: PER-MATCH TV CHANNELS & BROADCAST SCHEDULE */}
+          {activeTab === 'broadcasts' && adminToken && (
+            <AdminMatchBroadcastPanel
+              adminToken={adminToken}
+              onNotice={(m) => {
+                setError(null);
+                setNotice(m);
+              }}
+              onError={(m) => {
+                setNotice(null);
+                setError(m);
+              }}
+            />
+          )}
+
+          {/* TAB 6: LIVE TV & IPTV ENGINE */}
           {activeTab === 'iptv' && adminToken && (
             <AdminIptvAggregatorPanel
               adminToken={adminToken}
@@ -855,14 +1343,15 @@ export const AdminConsolePage: React.FC = () => {
             />
           )}
 
+          {/* TAB 7: APPS (APK, APPLE & TV) */}
           {activeTab === 'apk' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <form onSubmit={saveApkAndStoreConfig} className="bento-tile space-y-4 p-5 lg:col-span-7">
+              <form onSubmit={saveApkAndStoreConfig} className="space-y-4 rounded-xl border border-border/80 bg-surface p-5 lg:col-span-7">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-heading text-base font-extrabold">
+                  <h2 className="font-heading text-sm font-bold">
                     Android APK, Apple App Store &amp; Smart TV Releases
                   </h2>
-                  <Link to="/app-download" className="text-xs font-bold text-primary hover:underline">
+                  <Link to="/app-download" className="text-xs font-semibold text-primary hover:underline">
                     View Download Hub →
                   </Link>
                 </div>
@@ -874,7 +1363,7 @@ export const AdminConsolePage: React.FC = () => {
                       type="text"
                       value={appDisplayName}
                       onChange={(e) => setAppDisplayName(e.target.value)}
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -883,7 +1372,7 @@ export const AdminConsolePage: React.FC = () => {
                       type="text"
                       value={version}
                       onChange={(e) => setVersion(e.target.value)}
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -892,7 +1381,7 @@ export const AdminConsolePage: React.FC = () => {
                       type="text"
                       value={buildNumber}
                       onChange={(e) => setBuildNumber(e.target.value)}
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                 </div>
@@ -907,7 +1396,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={apkMirrorUrl}
                       onChange={(e) => setApkMirrorUrl(e.target.value)}
                       placeholder="https://.../GoalLive.apk"
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -919,7 +1408,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={androidPlayStoreUrl}
                       onChange={(e) => setAndroidPlayStoreUrl(e.target.value)}
                       placeholder="https://play.google.com/store/apps/details?id=com.goallive.app"
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -931,7 +1420,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={iosAppStoreUrl}
                       onChange={(e) => setIosAppStoreUrl(e.target.value)}
                       placeholder="https://apps.apple.com/app/id..."
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -943,7 +1432,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={iosTestFlightUrl}
                       onChange={(e) => setIosTestFlightUrl(e.target.value)}
                       placeholder="https://testflight.apple.com/join/..."
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -955,7 +1444,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={androidTvApkUrl}
                       onChange={(e) => setAndroidTvApkUrl(e.target.value)}
                       placeholder="https://.../GoalLive-TV.apk"
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -964,7 +1453,7 @@ export const AdminConsolePage: React.FC = () => {
                       type="email"
                       value={supportEmail}
                       onChange={(e) => setSupportEmail(e.target.value)}
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                 </div>
@@ -979,7 +1468,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={appleTeamId}
                       onChange={(e) => setAppleTeamId(e.target.value)}
                       placeholder="TEAMID0000"
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 font-mono text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div>
@@ -991,7 +1480,7 @@ export const AdminConsolePage: React.FC = () => {
                       value={androidSha256Fingerprint}
                       onChange={(e) => setAndroidSha256Fingerprint(e.target.value)}
                       placeholder="AA:BB:CC:..."
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 font-mono text-xs focus:border-primary focus:outline-none"
+                      className="h-10 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs focus:border-primary focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1002,7 +1491,7 @@ export const AdminConsolePage: React.FC = () => {
                     rows={3}
                     value={releaseNotes}
                     onChange={(e) => setReleaseNotes(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:border-primary focus:outline-none"
+                    className="w-full rounded-lg border border-border bg-background p-3 text-xs focus:border-primary focus:outline-none"
                   />
                 </div>
 
@@ -1011,30 +1500,30 @@ export const AdminConsolePage: React.FC = () => {
                     type="checkbox"
                     checked={showMobileApkBanner}
                     onChange={(e) => setShowMobileApkBanner(e.target.checked)}
-                    className="h-4 w-4 accent-lime-400"
+                    className="h-4 w-4 accent-rose-500"
                   />
-                  Show &quot;Get App / APK&quot; strip on phones &amp; tablets
+                  Enable mobile app banner metadata in release config
                 </label>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="min-h-[42px] w-full rounded-xl bg-primary font-heading text-xs font-extrabold text-primary-foreground"
+                  className="h-10 w-full rounded-lg bg-primary font-heading text-xs font-bold text-primary-foreground"
                 >
-                  Save &amp; Publish All Platform Releases
+                  Save &amp; Publish Platform Releases
                 </button>
               </form>
 
               <div className="space-y-4 lg:col-span-5">
-                <div className="bento-tile space-y-3 p-5">
-                  <h3 className="font-heading text-base font-extrabold">Upload Signed Android `.apk`</h3>
+                <div className="space-y-3 rounded-xl border border-border/80 bg-surface p-5">
+                  <h3 className="font-heading text-sm font-bold">Upload Signed Android `.apk`</h3>
                   <p className="text-xs text-muted-foreground">
-                    Upload your compiled signed <code>GoalLive.apk</code> directly to host 1-tap mobile APK downloads from this server.
+                    Upload your compiled signed <code>GoalLive.apk</code> directly to host 1-tap mobile downloads.
                   </p>
 
                   {overview?.release.uploadedApkFile ? (
-                    <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
-                      <div className="font-bold text-emerald-400">
+                    <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs">
+                      <div className="font-semibold text-emerald-400">
                         Active Hosted APK: {overview.release.uploadedApkFile} (
                         {(overview.release.uploadedApkSize / (1024 * 1024)).toFixed(2)} MB)
                       </div>
@@ -1045,7 +1534,7 @@ export const AdminConsolePage: React.FC = () => {
                         <a
                           href="/api/app/download/goallive.apk"
                           download
-                          className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-extrabold text-primary-foreground"
+                          className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-[11px] font-bold text-primary-foreground"
                         >
                           <Download className="h-3 w-3" />
                           Test APK Download
@@ -1053,7 +1542,7 @@ export const AdminConsolePage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void removeUploadedApk()}
-                          className="inline-flex items-center gap-1 rounded-lg bg-destructive/15 px-3 py-1.5 text-[11px] font-bold text-destructive"
+                          className="inline-flex items-center gap-1 rounded-lg bg-destructive/15 px-3 py-1.5 text-[11px] font-semibold text-destructive"
                         >
                           <Trash2 className="h-3 w-3" />
                           Remove Binary
@@ -1061,29 +1550,27 @@ export const AdminConsolePage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
-                      No `.apk` binary uploaded yet. Users can download the Universal APK Build Kit (.zip) or install on iPhone/Desktop/TV.
+                    <div className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">
+                      No `.apk` binary uploaded yet. Users can download the Universal APK Build Kit (.zip) or install as PWA.
                     </div>
                   )}
 
-                  <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/15 px-4 font-heading text-xs font-extrabold text-primary hover:bg-primary hover:text-primary-foreground">
+                  <label className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-4 text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground">
                     <Upload className="h-4 w-4" />
                     <span>{busy ? 'Uploading...' : 'Select & Upload .apk File'}</span>
                     <input type="file" accept=".apk,application/vnd.android.package-archive" onChange={uploadApkFile} className="hidden" />
                   </label>
                 </div>
 
-                <div className="bento-tile space-y-2.5 p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-heading text-sm font-extrabold">Universal Native &amp; Store Kits</h3>
-                    <span className="rounded bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">
-                      Android + TV + iOS
-                    </span>
+                <div className="space-y-2 rounded-xl border border-border/80 bg-surface p-5">
+                  <div className="flex items-center justify-between gap-2 pb-1">
+                    <h3 className="font-heading text-sm font-bold">Universal Native &amp; Store Kits</h3>
+                    <span className="text-[11px] text-muted-foreground">Android · TV · iOS</span>
                   </div>
                   <a
                     href="/api/app/download/android-apk-kit.zip"
                     download
-                    className="flex min-h-[42px] items-center justify-between rounded-xl bg-surface-2 px-3.5 text-xs font-bold hover:text-primary"
+                    className="flex h-10 items-center justify-between rounded-lg bg-surface-2 px-3.5 text-xs font-semibold hover:text-primary"
                   >
                     <span>Universal Android Gradle + Cloud Workflow (.zip)</span>
                     <Download className="h-4 w-4 text-primary" />
@@ -1100,7 +1587,7 @@ export const AdminConsolePage: React.FC = () => {
                       key={file}
                       href={`/api/store-kit/download/${encodeURIComponent(file)}`}
                       download={file}
-                      className="flex min-h-[38px] items-center justify-between rounded-xl border border-border/60 bg-background px-3 text-xs font-semibold hover:border-primary/50"
+                      className="flex h-9 items-center justify-between rounded-lg border border-border/60 bg-background px-3 text-xs font-medium hover:border-primary/50"
                     >
                       <span>{file}</span>
                       <Download className="h-3.5 w-3.5 text-primary" />
@@ -1111,59 +1598,76 @@ export const AdminConsolePage: React.FC = () => {
             </div>
           )}
 
+          {/* TAB 8: SECURITY & BACKUPS */}
           {activeTab === 'system' && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <form onSubmit={handlePasscodeChange} className="bento-tile space-y-3 p-5">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <form onSubmit={handlePasscodeChange} className="space-y-3.5 rounded-xl border border-border/80 bg-surface p-5">
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-4 w-4 text-primary" />
-                  <h2 className="font-heading text-base font-extrabold">Admin Passcode Rotation</h2>
+                  <h2 className="font-heading text-sm font-bold">Administrator Credentials</h2>
                 </div>
                 {status?.hasEnvPasscode ? (
                   <p className="text-xs text-muted-foreground">
-                    <code>ADMIN_PASSCODE</code> is managed via environment Secrets. Update it in Settings → Secrets to rotate.
+                    <code>ADMIN_PASSCODE</code> is managed via server Secrets. Update it in Settings → Secrets to rotate.
                   </p>
                 ) : (
                   <>
                     <p className="text-xs text-muted-foreground">
-                      Change the admin passcode stored on the server. Rotating revokes previous admin sessions.
+                      Update the administrator email or rotate your password. Rotating revokes all other admin sessions.
                     </p>
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={currentPasscode}
-                      onChange={(e) => setCurrentPasscode(e.target.value)}
-                      placeholder="Current passcode"
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
-                    />
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={newPasscode}
-                      onChange={(e) => setNewPasscode(e.target.value)}
-                      placeholder="New passcode (min 6 characters)"
-                      className="min-h-[40px] w-full rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
-                    />
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-muted-foreground">Admin Email</label>
+                      <input
+                        type="email"
+                        required
+                        value={newAdminEmail}
+                        onChange={(e) => setNewAdminEmail(e.target.value)}
+                        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-muted-foreground">Current Password</label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={currentPasscode}
+                        onChange={(e) => setCurrentPasscode(e.target.value)}
+                        placeholder="Enter current password"
+                        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-muted-foreground">New Password</label>
+                      <input
+                        type="password"
+                        required
+                        minLength={6}
+                        value={newPasscode}
+                        onChange={(e) => setNewPasscode(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        className="h-10 w-full rounded-lg border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                      />
+                    </div>
                     <button
                       type="submit"
                       disabled={busy}
-                      className="min-h-[40px] w-full rounded-xl bg-primary font-heading text-xs font-extrabold text-primary-foreground"
+                      className="h-10 w-full rounded-lg bg-primary font-heading text-xs font-bold text-primary-foreground"
                     >
-                      Rotate Admin Passcode
+                      Save New Admin Credentials
                     </button>
                   </>
                 )}
               </form>
 
-              <div className="bento-tile space-y-3 p-5">
-                <h2 className="font-heading text-base font-extrabold">Caches, Backups &amp; Verification</h2>
+              <div className="space-y-3.5 rounded-xl border border-border/80 bg-surface p-5">
+                <h2 className="font-heading text-sm font-bold">Caches, Backups &amp; Endpoints</h2>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleFlushCaches()}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/15 px-3 text-xs font-extrabold text-primary hover:bg-primary hover:text-primary-foreground"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
                     Flush &amp; Re-Sync Caches
@@ -1171,7 +1675,7 @@ export const AdminConsolePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void downloadBackupJson()}
-                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 px-3 text-xs font-bold hover:border-primary/50"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 px-3 text-xs font-semibold hover:border-primary/50"
                   >
                     <Download className="h-3.5 w-3.5 text-primary" />
                     Export Config Backup
@@ -1191,7 +1695,7 @@ export const AdminConsolePage: React.FC = () => {
                       href={ep.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex min-h-[38px] items-center justify-between rounded-xl border border-border bg-surface-2 px-3.5 text-xs font-semibold hover:border-primary/50"
+                      className="flex h-9 items-center justify-between rounded-lg border border-border/70 bg-background px-3.5 text-xs font-medium hover:border-primary/50"
                     >
                       <span>{ep.label}</span>
                       <ExternalLink className="h-3.5 w-3.5 text-primary" />
@@ -1201,8 +1705,8 @@ export const AdminConsolePage: React.FC = () => {
               </div>
             </div>
           )}
-        </>
-      )}
+        </main>
+      </div>
     </div>
   );
 };

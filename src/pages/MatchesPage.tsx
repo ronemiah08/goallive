@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Radio, Search } from 'lucide-react';
+import { HorizontalScroller } from '../components/HorizontalScroller';
 import { MatchCard } from '../components/MatchCard';
 import type { LeagueItem, MatchItem } from '../types';
 
@@ -57,20 +58,20 @@ export const MatchesPage: React.FC<MatchesPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {status === 'live' && <Radio className="h-5 w-5 text-live" />}
-          <h1 className="font-heading text-2xl font-extrabold">{title}</h1>
+          <h1 className="font-heading text-xl font-extrabold sm:text-2xl">{title}</h1>
         </div>
         <span className="text-xs font-semibold text-muted-foreground tabular-nums">{matches.length} fixtures</span>
       </div>
 
       {/* Filters */}
-      <div className="bento-tile flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+      <div className="bento-tile flex flex-col gap-3 p-3 sm:p-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <HorizontalScroller ariaLabel="Match status filters" innerClassName="flex items-center gap-1.5 pb-1">
           {(['all', 'live', 'upcoming', 'finished'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setStatus(tab)}
-              className={`min-h-[38px] rounded-xl px-3.5 font-heading text-xs font-bold capitalize transition ${
+              className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3.5 font-heading text-xs font-bold capitalize transition ${
                 status === tab
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-surface-2 text-muted-foreground hover:text-foreground'
@@ -79,10 +80,10 @@ export const MatchesPage: React.FC<MatchesPageProps> = ({
               {tab}
             </button>
           ))}
-        </div>
+        </HorizontalScroller>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-52">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1 sm:w-56">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="search"
@@ -96,7 +97,7 @@ export const MatchesPage: React.FC<MatchesPageProps> = ({
             value={league}
             onChange={(e) => setLeague(e.target.value)}
             aria-label="Filter by competition"
-            className="min-h-[38px] rounded-xl border border-border bg-background px-3 text-xs font-semibold focus:border-primary focus:outline-none"
+            className="min-h-[38px] w-full rounded-xl border border-border bg-background px-3 text-xs font-semibold focus:border-primary focus:outline-none sm:w-auto"
           >
             <option value="all">All Competitions</option>
             {leagues.map((l) => (

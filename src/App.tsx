@@ -1,6 +1,7 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Shell } from './components/Shell';
-import { AppProvider } from './context/AppContext';
+import { AppProvider, useApp } from './context/AppContext';
 import { TvPlayerProvider } from './context/TvPlayerContext';
 import {
   AccountPage,
@@ -16,14 +17,54 @@ import { LeaguesPage } from './pages/LeaguesPage';
 import { LiveTvPage } from './pages/LiveTvPage';
 import { MatchDetailPage } from './pages/MatchDetailPage';
 import { MatchesPage } from './pages/MatchesPage';
+import { MultiMatchPage } from './pages/MultiMatchPage';
+import { NewsTransfersPage } from './pages/NewsTransfersPage';
+import { PlayerComparePage } from './pages/PlayerComparePage';
+import { PublicProfilePage } from './pages/PublicProfilePage';
 import { FavoritesPage, SearchPage } from './pages/SearchFavoritesPage';
 import { StandingsPage } from './pages/StandingsPage';
 import { PlayersPage, TeamsPage } from './pages/TeamsPlayersPage';
+
+function RouteVisitTracker() {
+  const location = useLocation();
+  const { userToken } = useApp();
+  const lastTrackedRef = useRef<{ path: string; ts: number }>({ path: '', ts: 0 });
+
+  useEffect(() => {
+    const cleanPath = location.pathname || '/';
+    if (cleanPath.startsWith('/admin')) return;
+    const now = Date.now();
+    if (lastTrackedRef.current.path === cleanPath && now - lastTrackedRef.current.ts < 3000) {
+      return;
+    }
+    lastTrackedRef.current = { path: cleanPath, ts: now };
+
+    const timer = window.setTimeout(() => {
+      void fetch('/api/track/visit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(userToken ? { Authorization: `Bearer ${userToken}` } : {}),
+        },
+        body: JSON.stringify({
+          path: cleanPath,
+          title: document.title,
+          referrer: document.referrer || undefined,
+        }),
+      }).catch(() => {});
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, userToken]);
+
+  return null;
+}
 
 export default function App() {
   return (
     <AppProvider>
       <BrowserRouter>
+        <RouteVisitTracker />
         <TvPlayerProvider>
           <Shell>
             <Routes>
@@ -33,6 +74,7 @@ export default function App() {
               <Route path="/matches" element={<MatchesPage defaultStatus="all" title="Fixtures & Scores" />} />
               <Route path="/matches/:matchId" element={<MatchDetailPage />} />
               <Route path="/matches/:matchId/:tab" element={<MatchDetailPage />} />
+              <Route path="/multi-match" element={<MultiMatchPage />} />
 
               <Route path="/leagues" element={<LeaguesPage />} />
               <Route path="/leagues/:slug" element={<LeaguesPage />} />
@@ -42,8 +84,13 @@ export default function App() {
               <Route path="/teams/:teamId" element={<TeamsPage />} />
               <Route path="/players" element={<PlayersPage />} />
               <Route path="/players/:playerId" element={<PlayersPage />} />
+              <Route path="/compare" element={<PlayerComparePage />} />
+
+              <Route path="/news" element={<NewsTransfersPage />} />
+              <Route path="/transfers" element={<NewsTransfersPage />} />
 
               <Route path="/tv" element={<LiveTvPage />} />
+              <Route path="/tv-guide" element={<LiveTvPage />} />
               <Route path="/tv/sports" element={<LiveTvPage initialCategory="sports" />} />
               <Route path="/tv/middle-east" element={<LiveTvPage initialCategory="middle-east" />} />
               <Route path="/tv/channel/:channelId" element={<LiveTvPage />} />
@@ -55,8 +102,11 @@ export default function App() {
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/account" element={<AccountPage mode="account" />} />
               <Route path="/profile" element={<AccountPage mode="account" />} />
+              <Route path="/u/:username" element={<PublicProfilePage />} />
               <Route path="/login" element={<AccountPage mode="login" />} />
               <Route path="/register" element={<AccountPage mode="register" />} />
+              <Route path="/signup" element={<AccountPage mode="register" />} />
+              <Route path="/reset-password" element={<AccountPage mode="reset" />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/app-download" element={<AppDownloadPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

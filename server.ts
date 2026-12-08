@@ -18,12 +18,24 @@ import {
   assertSafePublicHttpUrl,
   bootstrapAdminPasscode,
   changeAdminPasscode,
+  extractClientIp,
   getAdminAuthStatus,
+  getAdminSessionInfo,
   isValidAdminToken,
   revokeAdminToken,
-  verifyAdminPasscode,
+  verifyAdminCredentials,
 } from './server/security.ts';
+import { editorialService } from './server/editorialService.ts';
 import { siteSettingsService } from './server/siteSettingsService.ts';
+import { trackingService } from './server/trackingService.ts';
+import { mountUserAccountRoutes } from './server/userAccountRoutes.ts';
+import { matchTvAssignmentService } from './server/matchTvAssignmentService.ts';
+import {
+  clearPersistentSessionCookie,
+  extractAuthTokenFromRequest,
+  setPersistentSessionCookie,
+  userAuthService,
+} from './server/userAuthService.ts';
 
 const PORT = 3000;
 const app = express();
@@ -216,6 +228,83 @@ app.get('/api/matches', (req, res) => {
   res.json({ matches: goalLiveService.getMatches({ status, league, q, limit }) });
 });
 
+app.get('/api/matches/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const matchIdFilter = typeof req.query.matchId === 'string' ? req.query.matchId : null;
+
+  const sendEvent = (eventName: string, data: unknown) => {
+    try {
+      res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {
+      // Client disconnected
+    }
+  };
+
+  // Send immediate live snapshot upon connection
+  const initialLive = goalLiveService.getMatches({ status: 'live', limit: 24 });
+  const targetMatch = matchIdFilter
+    ? goalLiveService.getMatches({ status: 'all', limit: 250 }).find((m) => m.id === matchIdFilter) || null
+    : null;
+
+  sendEvent('snapshot', {
+    timestamp: new Date().toISOString(),
+    liveCount: initialLive.length,
+    liveMatches: initialLive,
+    targetMatch,
+    recentEvents: goalLiveService.getRecentLiveEvents().slice(0, 10),
+  });
+
+  const onLiveUpdate = (payload: any) => {
+    const filteredEvents = matchIdFilter
+      ? (payload.events || []).filter((e: any) => e.matchId === matchIdFilter)
+      : payload.events || [];
+    const updatedTarget = matchIdFilter
+      ? goalLiveService.getMatches({ status: 'all', limit: 250 }).find((m) => m.id === matchIdFilter) || null
+      : null;
+
+    sendEvent('update', {
+      timestamp: payload.timestamp,
+      liveCount: payload.liveCount,
+      liveMatches: payload.liveMatches,
+      targetMatch: updatedTarget,
+      events: filteredEvents,
+      sourcesActive: payload.sourcesActive,
+    });
+  };
+
+  goalLiveService.liveEvents.on('live-update', onLiveUpdate);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(`: ping ${Date.now()}\n\n`);
+    } catch {
+      // Ignore write error on closing socket
+    }
+  }, 20_000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    goalLiveService.liveEvents.off('live-update', onLiveUpdate);
+  });
+});
+
+app.get('/api/football/sources-catalog', (_req, res) => {
+  const sources = footballSourcesService.getSources().map(({ apiKey: _k, ...rest }) => ({
+    ...rest,
+    hasKey: Boolean(_k),
+  }));
+  res.json({
+    sources,
+    directory: footballSourcesService.getDirectory(),
+    highlightsCount: footballSourcesService.getHighlights().length,
+  });
+});
+
 app.get('/api/matches/:id', async (req, res) => {
   const data = await goalLiveService.getMatchById(req.params.id);
   if (!data) {
@@ -270,7 +359,78 @@ app.get('/api/players/:id', (req, res) => {
 
 app.get('/api/search', (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : '';
-  res.json(goalLiveService.searchAll(q));
+  const base = goalLiveService.searchAll(q);
+  const needle = q.trim().toLowerCase();
+  const hub = editorialService.getHub();
+  const articles = needle
+    ? hub.articles.filter((a) => `${a.title} ${a.league} ${a.category} ${a.author}`.toLowerCase().includes(needle)).slice(0, 6)
+    : hub.articles.slice(0, 4);
+  const tv = iptvService.queryChannels({ q: needle || undefined, limit: 8 });
+  res.json({ ...base, articles, channels: tv.channels });
+});
+
+// Editorial News, Transfers, Team of the Week, Tactical Match Center, Polls, EPG, Watch Party, Brackets & Comparison
+app.get('/api/editorial/hub', (_req, res) => {
+  const hub = editorialService.getHub();
+  res.json({
+    ...hub,
+    highlights: footballSourcesService.getHighlights().slice(0, 12),
+  });
+});
+
+app.get('/api/matches/:id/tactical', async (req, res) => {
+  const detail = await goalLiveService.getMatchById(req.params.id);
+  if (!detail?.match) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  const pack = editorialService.getTacticalPack(detail.match, detail.table || []);
+  res.json(pack);
+});
+
+app.post('/api/matches/:id/poll', (req, res) => {
+  const { pick, exactScore } = req.body || {};
+  const validPick = pick === 'home' || pick === 'draw' || pick === 'away' ? pick : undefined;
+  const scoreStr = typeof exactScore === 'string' ? exactScore.trim() : undefined;
+  if (!validPick && !scoreStr) {
+    res.status(400).json({ error: 'Provide pick (home/draw/away) or exactScore (e.g. 2-1)' });
+    return;
+  }
+  const poll = editorialService.votePoll(req.params.id, validPick, scoreStr);
+  res.json({ poll });
+});
+
+app.get('/api/tv/epg', (req, res) => {
+  const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+  const tv = iptvService.queryChannels({ category, limit: 24 });
+  res.json(editorialService.buildEpgGuide(tv.channels));
+});
+
+app.get('/api/tv/watch-party/:channelId', (req, res) => {
+  res.json({ messages: editorialService.getWatchPartyMessages(req.params.channelId) });
+});
+
+app.post('/api/tv/watch-party/:channelId', (req, res) => {
+  const { author, text, reaction } = req.body || {};
+  if (!text && !reaction) {
+    res.status(400).json({ error: 'Message text or reaction is required' });
+    return;
+  }
+  const msg = editorialService.addWatchPartyMessage(
+    req.params.channelId,
+    typeof author === 'string' ? author : 'Fan',
+    typeof text === 'string' ? text : '',
+    typeof reaction === 'string' ? reaction : undefined
+  );
+  res.status(201).json({ message: msg, messages: editorialService.getWatchPartyMessages(req.params.channelId) });
+});
+
+app.get('/api/compare/players', (_req, res) => {
+  res.json({ players: editorialService.getComparisonPlayers() });
+});
+
+app.get('/api/competitions/:slug/bracket', (req, res) => {
+  res.json(editorialService.getKnockoutBracket(req.params.slug));
 });
 
 // Live TV & Multi-Source IPTV APIs
@@ -564,6 +724,244 @@ app.get('/api/tv/proxy', async (req, res) => {
   }
 });
 
+// User Authentication (Email + Password, Persistent HttpOnly Sessions, Instant Sync)
+app.post('/api/auth/signup', (req, res) => {
+  try {
+    const ip = extractClientIp(req);
+    const { name, username, email, password } = req.body || {};
+    const result = userAuthService.signup({ name, username, email, password, ip, userAgent: req.headers['user-agent'] });
+    setPersistentSessionCookie(res, result.token);
+    const mergedProfile = trackingService.mergeGuestIpIntoUser({
+      ip,
+      userId: result.user.id,
+      userEmail: result.user.email,
+      userName: result.user.name,
+      userAgent: req.headers['user-agent'],
+    });
+    trackingService.recordAuthEvent({
+      type: 'user_signup',
+      ip,
+      userAgent: req.headers['user-agent'],
+      userId: result.user.id,
+      userEmail: result.user.email,
+      userName: result.user.name,
+    });
+    res.status(201).json({
+      token: result.token,
+      user: result.user,
+      verificationCode: result.verificationToken,
+      profile: {
+        profileType: mergedProfile.profileType,
+        favorites: mergedProfile.favorites,
+        matchAlerts: mergedProfile.matchAlerts,
+        notifPrefs: mergedProfile.notifPrefs,
+      },
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Signup failed' });
+  }
+});
+
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const ip = extractClientIp(req);
+    const { email, password } = req.body || {};
+    const result = userAuthService.login({ email, password, ip, userAgent: req.headers['user-agent'] });
+    if (!result) {
+      res.status(401).json({ error: 'Invalid email or password' });
+      return;
+    }
+    if (!result.user.isAdmin) {
+      setPersistentSessionCookie(res, result.token);
+    }
+    const profile = !result.user.isAdmin
+      ? trackingService.mergeGuestIpIntoUser({
+          ip,
+          userId: result.user.id,
+          userEmail: result.user.email,
+          userName: result.user.name,
+          userAgent: req.headers['user-agent'],
+        })
+      : trackingService.getVisitorProfile({
+          ip,
+          userAgent: req.headers['user-agent'],
+        });
+    trackingService.recordAuthEvent({
+      type: 'user_login',
+      ip,
+      userAgent: req.headers['user-agent'],
+      userId: result.user.id,
+      userEmail: result.user.email,
+      userName: result.user.name,
+    });
+    res.json({
+      token: result.token,
+      adminToken: result.adminToken || null,
+      user: result.user,
+      profile: {
+        profileType: profile.profileType,
+        favorites: profile.favorites,
+        matchAlerts: profile.matchAlerts,
+        notifPrefs: profile.notifPrefs,
+      },
+    });
+  } catch (err) {
+    res.status(403).json({ error: err instanceof Error ? err.message : 'Unable to sign in' });
+  }
+});
+
+app.post('/api/auth/reset-password', (req, res) => {
+  try {
+    const ip = extractClientIp(req);
+    const { email, newPassword, resetToken } = req.body || {};
+    const result = userAuthService.resetPassword({ email, newPassword, resetToken, ip });
+    trackingService.recordAuthEvent({
+      type: 'password_reset',
+      ip,
+      userAgent: req.headers['user-agent'],
+      userEmail: result.email,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Password reset failed' });
+  }
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const resolved = userAuthService.getUserFromRequest(req);
+  if (!resolved) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return;
+  }
+  const tok = extractAuthTokenFromRequest(req);
+  res.json({ user: resolved.user, token: tok || undefined });
+});
+
+app.put('/api/auth/profile', (req, res) => {
+  try {
+    const { name } = req.body || {};
+    const tok = extractAuthTokenFromRequest(req);
+    const user = userAuthService.updateProfile(tok ? `Bearer ${tok}` : undefined, String(name || ''));
+    res.json({ user });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to update profile' });
+  }
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const tok = extractAuthTokenFromRequest(req);
+  userAuthService.revokeToken(tok);
+  revokeAdminToken(req.headers.authorization);
+  clearPersistentSessionCookie(res);
+  res.json({ loggedOut: true });
+});
+
+// Guest IP & User Visitor Profile, Favorites Sync, Page Tracking & Mobile Match Alert Routes
+function resolveVisitorContext(req: express.Request) {
+  const ip = extractClientIp(req);
+  const resolved = userAuthService.getUserFromRequest(req);
+  const user = resolved?.user || null;
+  return {
+    ip,
+    userAgent: req.headers['user-agent'],
+    userId: user && !user.isAdmin ? user.id : undefined,
+    userEmail: user?.email,
+    userName: user?.name,
+  };
+}
+
+app.post('/api/track/visit', (req, res) => {
+  const ctx = resolveVisitorContext(req);
+  const { path: visitPath, title, referrer } = req.body || {};
+  trackingService.recordVisit({
+    ...ctx,
+    path: typeof visitPath === 'string' ? visitPath : '/',
+    title: typeof title === 'string' ? title : undefined,
+    referrer: typeof referrer === 'string' ? referrer : undefined,
+  });
+  res.json({ ok: true });
+});
+
+app.get('/api/visitor/profile', (req, res) => {
+  const ctx = resolveVisitorContext(req);
+  const profile = trackingService.getVisitorProfile(ctx);
+  res.json({
+    profileType: profile.profileType,
+    ip: profile.ip,
+    favorites: profile.favorites,
+    matchAlerts: profile.matchAlerts,
+    notifPrefs: profile.notifPrefs,
+    visitCount: profile.visitCount,
+  });
+});
+
+app.put('/api/visitor/favorites', (req, res) => {
+  const ctx = resolveVisitorContext(req);
+  const { favorites, toggledKind, toggledId, toggledLabel, added } = req.body || {};
+  const profile = trackingService.saveFavorites({
+    ...ctx,
+    favorites: favorites || {},
+    toggledKind,
+    toggledId: typeof toggledId === 'string' ? toggledId : undefined,
+    toggledLabel: typeof toggledLabel === 'string' ? toggledLabel : undefined,
+    added: typeof added === 'boolean' ? added : undefined,
+  });
+  res.json({
+    profileType: profile.profileType,
+    ip: profile.ip,
+    favorites: profile.favorites,
+  });
+});
+
+app.put('/api/visitor/notif-prefs', (req, res) => {
+  const ctx = resolveVisitorContext(req);
+  const profile = trackingService.saveNotifPrefs({
+    ...ctx,
+    notifPrefs: req.body || {},
+  });
+  res.json({
+    profileType: profile.profileType,
+    notifPrefs: profile.notifPrefs,
+  });
+});
+
+app.post('/api/visitor/match-alerts/:matchId', async (req, res) => {
+  const ctx = resolveVisitorContext(req);
+  const detail = await goalLiveService.getMatchById(req.params.matchId);
+  if (!detail?.match) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  const forceEnable = req.body?.forceEnable === true;
+  const result = trackingService.toggleMatchAlert({
+    ...ctx,
+    match: detail.match,
+    forceEnable,
+  });
+  res.json({
+    subscribed: result.subscribed,
+    matchAlerts: result.matchAlerts,
+    favorites: result.profile.favorites,
+    instantNotification: result.instantNotification,
+    profileType: result.profile.profileType,
+    ip: result.profile.ip,
+  });
+});
+
+app.get('/api/visitor/alerts-poll', (req, res) => {
+  const ctx = resolveVisitorContext(req);
+  const allMatches = goalLiveService.getMatches({ status: 'all', limit: 300 });
+  const result = trackingService.pollMatchAlerts({
+    ...ctx,
+    allMatches,
+  });
+  res.json({
+    ...result,
+    ip: ctx.ip,
+    profileType: ctx.userId ? 'account' : 'guest_ip',
+  });
+});
+
 // Admin Authentication & Full-Access Control Center Routes
 function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction): void {
   if (!isValidAdminToken(req.headers.authorization)) {
@@ -575,28 +973,41 @@ function requireAdmin(req: express.Request, res: express.Response, next: express
 
 app.get('/api/admin/status', (req, res) => {
   const status = getAdminAuthStatus();
-  const authenticated = isValidAdminToken(req.headers.authorization);
-  res.json({ ...status, authenticated });
+  const session = getAdminSessionInfo(req.headers.authorization);
+  res.json({
+    ...status,
+    authenticated: Boolean(session),
+    adminEmail: session ? session.email : undefined,
+  });
 });
 
 app.post('/api/admin/bootstrap', (req, res) => {
   try {
-    const { passcode } = req.body || {};
-    const token = bootstrapAdminPasscode(passcode);
-    res.json({ token });
+    const { email, passcode } = req.body || {};
+    const result = bootstrapAdminPasscode(passcode, email);
+    res.json({ token: result.token, email: result.email });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to configure passcode' });
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to configure admin credentials' });
   }
 });
 
 app.post('/api/admin/login', (req, res) => {
-  const { passcode } = req.body || {};
-  const token = verifyAdminPasscode(passcode);
-  if (!token) {
-    res.status(401).json({ error: 'Invalid admin passcode' });
+  const { email, passcode } = req.body || {};
+  const result = verifyAdminCredentials(email, passcode);
+  if (!result) {
+    res.status(401).json({ error: 'Invalid admin email or password' });
     return;
   }
-  res.json({ token });
+  const ip = extractClientIp(req);
+  trackingService.recordAuthEvent({
+    type: 'user_login',
+    ip,
+    userAgent: req.headers['user-agent'],
+    userId: 'admin',
+    userEmail: result.email,
+    userName: 'Administrator',
+  });
+  res.json({ token: result.token, email: result.email });
 });
 
 app.post('/api/admin/logout', (req, res) => {
@@ -604,9 +1015,14 @@ app.post('/api/admin/logout', (req, res) => {
   res.json({ loggedOut: true });
 });
 
+app.get('/api/admin/analytics', requireAdmin, (_req, res) => {
+  res.json(trackingService.getAdminAnalytics());
+});
+
 app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
   const home = await goalLiveService.getHomeBundle();
   const tv = iptvService.queryChannels({ limit: 1 });
+  const analytics = trackingService.getAdminAnalytics();
   res.json({
     football: {
       totalMatches: home.totalMatches,
@@ -615,6 +1031,7 @@ app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
       syncedAt: home.syncedAt,
     },
     footballSources: footballSourcesService.getSources(),
+    footballDirectory: footballSourcesService.getDirectory(),
     allLeagues: goalLiveService.getLeagues(true),
     matchesPreview: goalLiveService.getAdminMatchesSummary(60),
     iptv: {
@@ -626,6 +1043,7 @@ app.get('/api/admin/overview', requireAdmin, async (_req, res) => {
     publicRelease: appReleaseService.getPublicReleaseInfo(),
     siteSettings: siteSettingsService.getSettings(),
     brandOverview: brandIdentityService.getAdminBrandOverview(),
+    analytics,
   });
 });
 
@@ -774,11 +1192,11 @@ app.put('/api/admin/matches/:id/override', requireAdmin, (req, res) => {
 
 app.post('/api/admin/passcode', requireAdmin, (req, res) => {
   try {
-    const { currentPasscode, newPasscode } = req.body || {};
-    const token = changeAdminPasscode(currentPasscode, newPasscode);
-    res.json({ token, updated: true });
+    const { currentPasscode, newPasscode, newEmail } = req.body || {};
+    const result = changeAdminPasscode(currentPasscode, newPasscode, newEmail);
+    res.json({ token: result.token, email: result.email, updated: true });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to change admin passcode' });
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to change admin credentials' });
   }
 });
 
@@ -1071,6 +1489,112 @@ app.delete('/api/admin/apk', requireAdmin, (_req, res) => {
   const updated = appReleaseService.removeUploadedApk();
   res.json({ release: updated, publicRelease: appReleaseService.getPublicReleaseInfo() });
 });
+
+// Admin Editorial News, Transfer Tracker & Broadcast TV Guide CRUD
+app.get('/api/admin/editorial/overview', requireAdmin, (_req, res) => {
+  res.json(editorialService.getHub());
+});
+
+app.post('/api/admin/editorial/news', requireAdmin, (req, res) => {
+  try {
+    const article = editorialService.upsertArticle(req.body || {});
+    res.status(201).json({ article, hub: editorialService.getHub() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save article' });
+  }
+});
+
+app.delete('/api/admin/editorial/news/:id', requireAdmin, (req, res) => {
+  const removed = editorialService.deleteArticle(req.params.id);
+  if (!removed) {
+    res.status(404).json({ error: 'Article not found' });
+    return;
+  }
+  res.json({ removed: true, hub: editorialService.getHub() });
+});
+
+app.post('/api/admin/editorial/transfers', requireAdmin, (req, res) => {
+  try {
+    const transfer = editorialService.upsertTransfer(req.body || {});
+    res.status(201).json({ transfer, hub: editorialService.getHub() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save transfer' });
+  }
+});
+
+app.delete('/api/admin/editorial/transfers/:id', requireAdmin, (req, res) => {
+  const removed = editorialService.deleteTransfer(req.params.id);
+  if (!removed) {
+    res.status(404).json({ error: 'Transfer not found' });
+    return;
+  }
+  res.json({ removed: true, hub: editorialService.getHub() });
+});
+
+app.post('/api/admin/editorial/broadcasts', requireAdmin, (req, res) => {
+  try {
+    const broadcast = editorialService.upsertBroadcast(req.body || {});
+    res.status(201).json({ broadcast, hub: editorialService.getHub() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save broadcast' });
+  }
+});
+
+app.delete('/api/admin/editorial/broadcasts/:id', requireAdmin, (req, res) => {
+  const removed = editorialService.deleteBroadcast(req.params.id);
+  if (!removed) {
+    res.status(404).json({ error: 'Broadcast not found' });
+    return;
+  }
+  res.json({ removed: true, hub: editorialService.getHub() });
+});
+
+// Public Country / Region Directory Explorer (flag, leagues, live/upcoming/finished matches)
+app.get('/api/countries/:country', (req, res) => {
+  res.json(goalLiveService.getCountryDetail(req.params.country));
+});
+
+// Admin Per-Match TV Channel & Broadcast Manager (real-time search, date/schedule filter, multi-channel selection)
+app.get('/api/admin/match-broadcasts', requireAdmin, (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q : '';
+  const scope = typeof req.query.scope === 'string' ? req.query.scope : 'all';
+  const date = typeof req.query.date === 'string' ? req.query.date : '';
+  const limit = Number(req.query.limit || 140);
+  const channelQ = typeof req.query.channelQ === 'string' ? req.query.channelQ : '';
+  const result = goalLiveService.getAdminBroadcastMatches({ q, scope, date, limit });
+  const catalog = iptvService.queryChannels({ q: channelQ || undefined, limit: 80 }).channels.map((ch) => ({
+    id: ch.id,
+    name: ch.name,
+    logo: ch.logo || '',
+    url: ch.stream_url || '',
+    category: ch.category || 'Sports',
+    country: ch.country || 'International',
+    quality: ch.active_quality || (ch.is_uhd ? '4K' : 'HD'),
+    isFreeStream: true,
+  }));
+  res.json({ ...result, channelCatalog: catalog });
+});
+
+app.put('/api/admin/match-broadcasts/:matchId', requireAdmin, (req, res) => {
+  try {
+    const matchId = decodeURIComponent(req.params.matchId || '');
+    const channels = Array.isArray(req.body?.channels) ? req.body.channels : [];
+    const saved = matchTvAssignmentService.setMatchChannels(matchId, channels, 'admin');
+    goalLiveService.emitBroadcastRefresh();
+    res.json({ ok: true, matchId, assignedChannels: saved });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save match TV channels' });
+  }
+});
+
+app.delete('/api/admin/match-broadcasts/:matchId', requireAdmin, (req, res) => {
+  const matchId = decodeURIComponent(req.params.matchId || '');
+  matchTvAssignmentService.clearMatchChannels(matchId);
+  goalLiveService.emitBroadcastRefresh();
+  res.json({ ok: true, matchId, assignedChannels: [] });
+});
+
+mountUserAccountRoutes(app);
 
 // Unmatched API routes return clean JSON 404 instead of SPA HTML
 app.use('/api', (_req, res) => {

@@ -1,0 +1,73 @@
+{
+  "ip:127.0.0.1": {
+    "key": "ip:127.0.0.1",
+    "profileType": "guest_ip",
+    "ip": "127.0.0.1",
+    "favorites": {
+      "matches": [],
+      "teams": [],
+      "leagues": [
+        "premier-league",
+        "champions-league"
+      ],
+      "channels": []
+    },
+    "matchAlerts": [],
+    "notifPrefs": {
+      "goalAlerts": true,
+      "kickoffReminders": true,
+      "channelHealthAlerts": false,
+      "favoriteOnly": false
+    },
+    "device": "Desktop",
+    "browser": "Browser",
+    "os": "Unknown OS",
+    "visitCount": 0,
+    "firstSeenAt": "2026-12-08T21:48:15.017Z",
+    "lastSeenAt": "2026-12-08T21:48:15.017Z",
+    "lastPath": "/"
+  },
+  "ip:165.101.215.16": {
+    "key": "ip:165.101.215.16",
+    "profileType": "guest_ip",
+    "ip": "165.101.215.16",
+    "userEmail": "ronemiah.contact@gmail.com",
+    "userName": "Administrator",
+    "favorites": {
+      "matches": [],
+      "teams": [],
+      "leagues": [
+        "premier-league",
+        "champions-league"
+      ],
+      "channels": [
+        "cf6d90111291",
+        "62fa15d54483",
+        "49881f18f4eb",
+        "571c85cfb423",
+        "bf3c624c6cbc",
+        "00d841ed207a",
+        "cf987d96e65f",
+        "e5a70dfda5cc",
+        "3f05e02932ec",
+        "d0e06c944b9e",
+        "5f59decd852d",
+        "eb14319b6b7c"
+      ]
+    },
+    "matchAlerts": [],
+    "notifPrefs": {
+      "goalAlerts": true,
+      "kickoffReminders": true,
+      "channelHealthAlerts": false,
+      "favoriteOnly": false
+    },
+    "device": "Desktop",
+    "browser": "Chrome",
+    "os": "Windows",
+    "visitCount": 88,
+    "firstSeenAt": "2026-12-08T21:48:40.726Z",
+    "lastSeenAt": "2026-12-08T22:45:55.773Z",
+    "lastPath": "/tv/channel/59024c055975"
+  }
+}
