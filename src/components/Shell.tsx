@@ -330,7 +330,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               </button>
             )}
 
-            {!account.signedIn ? (
+            {!account.signedIn || isAdminUser ? (
               <Link
                 to="/register"
                 className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3 text-xs font-extrabold text-primary-foreground shadow-sm shadow-primary/25 transition-all hover:opacity-95 active:scale-[0.98] sm:h-10 sm:px-4"
@@ -340,15 +340,6 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               </Link>
             ) : (
               <div className="flex items-center gap-1 sm:gap-1.5">
-                {isAdminUser && (
-                  <Link
-                    to="/admin"
-                    className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-2.5 text-[11px] font-bold text-primary-foreground transition-opacity hover:opacity-90 sm:h-10 sm:px-3 sm:text-xs"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>Admin</span>
-                  </Link>
-                )}
                 <Link
                   to="/account"
                   className="inline-flex h-9 max-w-[110px] shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-surface px-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 sm:h-10 sm:max-w-[160px] sm:px-3"

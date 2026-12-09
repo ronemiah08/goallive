@@ -15,6 +15,7 @@ import {
   Star,
   Tv,
 } from 'lucide-react';
+import { ChannelLogoBadge } from '../components/ChannelLogoBadge';
 import { SectionLoader } from '../components/GlobalLoader';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { LiveEventAnimationBanner, LiveMatchClock, UpcomingCountdown } from '../components/MatchLiveVisuals';
@@ -26,7 +27,6 @@ import {
   FilteredCommentaryTab,
   H2HAndTimingTab,
   LiveInPlayStandingsTab,
-  OddsMarketTab,
 } from '../components/match-center/TacticalExtraTabs';
 import { MatchCommunityTab } from '../components/match-center/MatchCommunityTab';
 import { TacticalLineupsTab } from '../components/match-center/TacticalLineupsTab';
@@ -34,6 +34,11 @@ import { TacticalOverviewTab, type TacticalPackData } from '../components/match-
 import { useApp } from '../context/AppContext';
 import { useTvPlayer } from '../context/TvPlayerContext';
 import { apiFetch } from '../lib/apiClient';
+import {
+  getAllCountryBroadcasters,
+  resolveWatchChannelForMatch,
+  useBroadcasterCountry,
+} from '../lib/broadcasters';
 import type {
   LeagueItem,
   LiveAnimationEventType,
@@ -80,7 +85,8 @@ function matchEventToAlert(ev: MatchEvent, match: MatchItem, index: number): Liv
 }
 
 export const MatchDetailPage: React.FC = () => {
-  const { matchId, tab = 'overview' } = useParams();
+  const { matchId, tab: rawTab = 'overview' } = useParams();
+  const tab = rawTab === 'odds' ? 'overview' : rawTab;
   const navigate = useNavigate();
   const {
     account,
@@ -95,6 +101,8 @@ export const MatchDetailPage: React.FC = () => {
     spoilerFree,
   } = useApp();
   const { playChannel } = useTvPlayer();
+  const [countryCode, setCountryCode] = useBroadcasterCountry();
+  const [tuningWatch, setTuningWatch] = useState(false);
 
   const [match, setMatch] = useState<MatchItem | null>(null);
   const [league, setLeague] = useState<LeagueItem | null>(null);
@@ -207,6 +215,23 @@ export const MatchDetailPage: React.FC = () => {
   const channels = match.recommended_channels || [];
   const highlights = match.highlights || [];
   const matchLabel = `${match.home_name} vs ${match.away_name}`;
+  const countryBroadcasters = getAllCountryBroadcasters(match.league_slug, match.broadcasts);
+
+  const handleWatchLiveMatch = async () => {
+    if (tuningWatch) return;
+    setTuningWatch(true);
+    try {
+      const ch = await resolveWatchChannelForMatch(match, countryCode);
+      if (ch) {
+        playChannel(ch);
+        navigate(`/tv/channel/${ch.id}`);
+      } else {
+        navigate('/tv/category/sports');
+      }
+    } finally {
+      setTuningWatch(false);
+    }
+  };
 
   const tabs = [
     { key: 'overview', label: '1. Summary & Momentum', path: `/matches/${match.id}` },
@@ -215,8 +240,7 @@ export const MatchDetailPage: React.FC = () => {
     { key: 'commentary', label: '4. Commentary', path: `/matches/${match.id}/commentary` },
     { key: 'h2h', label: '5. H2H & Timing', path: `/matches/${match.id}/h2h` },
     { key: 'standings', label: '6. Live Standings', path: `/matches/${match.id}/standings` },
-    { key: 'odds', label: '7. Odds & Markets', path: `/matches/${match.id}/odds` },
-    { key: 'fanzone', label: '8. Fan Zone', path: `/matches/${match.id}/fanzone` },
+    { key: 'fanzone', label: '7. Fan Zone', path: `/matches/${match.id}/fanzone` },
     ...(highlights.length > 0 ? [{ key: 'highlights', label: `Highlights (${highlights.length})`, path: `/matches/${match.id}/highlights` }] : []),
   ];
 
@@ -487,18 +511,33 @@ export const MatchDetailPage: React.FC = () => {
         )}
       </div>
 
-      {/* Where to Watch — Strictly Admin-Assigned TV Channels (Hidden if Admin hasn't assigned any) */}
-      {channels.length > 0 && (
-        <div className="bento-tile space-y-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Tv className="h-4 w-4 text-primary" />
-              <h2 className="font-heading text-sm font-extrabold">Official Match Broadcast Channels</h2>
-            </div>
+      {/* Where to Watch — Country-by-Country TV Broadcasters + Admin Official Channels */}
+      <div className="bento-tile space-y-3.5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Tv className="h-4 w-4 text-primary" />
+            <h2 className="font-heading text-sm font-extrabold">Where to Watch · Country-by-Country TV</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {!finished && (
+              <button
+                type="button"
+                onClick={() => void handleWatchLiveMatch()}
+                disabled={tuningWatch}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-extrabold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                {tuningWatch ? 'Tuning...' : 'Watch Live Now'}
+              </button>
+            )}
             <Link to="/tv" className="text-xs font-semibold text-primary hover:underline">
-              Open Live TV Hub →
+              Live TV Hub →
             </Link>
           </div>
+        </div>
+
+        {/* Official Admin-Assigned Playable Streams */}
+        {channels.length > 0 && (
           <HorizontalScroller ariaLabel="Match broadcast channels">
             <div className="flex w-max gap-2 pb-1.5 pr-4">
               {channels.map((ch, idx) => (
@@ -517,16 +556,7 @@ export const MatchDetailPage: React.FC = () => {
                       : 'border-border bg-surface-2 text-foreground hover:border-primary/60'
                   }`}
                 >
-                  {ch.logo ? (
-                    <img
-                      src={ch.logo}
-                      alt={ch.name}
-                      referrerPolicy="no-referrer"
-                      className="h-5 w-5 rounded-sm object-contain bg-black/20"
-                    />
-                  ) : (
-                    <Play className="h-3.5 w-3.5 text-primary" />
-                  )}
+                  <ChannelLogoBadge name={ch.name} logo={ch.logo} size="sm" />
                   <span>{ch.name.replace(' p13', '')}</span>
                   {idx === 0 && (
                     <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-extrabold text-primary">
@@ -538,8 +568,53 @@ export const MatchDetailPage: React.FC = () => {
               ))}
             </div>
           </HorizontalScroller>
+        )}
+
+        {/* ESPN Live Broadcast Metadata (if reported) */}
+        {match.broadcasts && match.broadcasts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-heading text-[11px] font-bold uppercase tracking-wider text-foreground">
+              Reported Networks:
+            </span>
+            <span>{match.broadcasts.join(' · ')}</span>
+          </div>
+        )}
+
+        {/* Country-by-Country Broadcaster Directory */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {countryBroadcasters.map((entry) => {
+            const isSelected = entry.code === countryCode;
+            return (
+              <button
+                key={entry.code}
+                type="button"
+                onClick={() => setCountryCode(entry.code)}
+                className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition ${
+                  isSelected
+                    ? 'border-primary/60 bg-primary/10'
+                    : 'border-border/70 bg-surface-2/60 hover:border-primary/40'
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="font-heading text-xs font-extrabold text-foreground">
+                    {entry.label}
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] font-bold ${
+                      isSelected ? 'text-primary' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {entry.shortLabel}
+                  </span>
+                </div>
+                <span className="text-[11px] leading-snug text-muted-foreground">
+                  {entry.broadcasters.join(' · ')}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      )}
+      </div>
 
       {/* 8-Tab Deep Tactical Navigation Bar (Drag & Touch Scrollable) */}
       <div className="border-b border-border/70 pb-2">
@@ -588,8 +663,6 @@ export const MatchDetailPage: React.FC = () => {
         ) : (
           <StandingsTable rows={table} />
         ))}
-
-      {tab === 'odds' && tactical && <OddsMarketTab match={match} tactical={tactical} />}
 
       {tab === 'fanzone' && (
         <div className="space-y-5">

@@ -88,6 +88,10 @@ function isPrivateOrBlockedIp(ip: string): boolean {
   return true;
 }
 
+const SAFE_DNS_CACHE = new Map<string, { safe: boolean; expiresAt: number }>();
+const SAFE_DNS_CACHE_TTL_MS = 5 * 60_000;
+const SAFE_DNS_CACHE_MAX = 1000;
+
 export async function assertSafePublicHttpUrl(rawUrl: string): Promise<URL> {
   if (!rawUrl || typeof rawUrl !== 'string' || rawUrl.length > 2048) {
     throw new Error('Invalid URL length');
@@ -118,6 +122,15 @@ export async function assertSafePublicHttpUrl(rawUrl: string): Promise<URL> {
     return parsed;
   }
 
+  const now = Date.now();
+  const cachedDns = SAFE_DNS_CACHE.get(host);
+  if (cachedDns && cachedDns.expiresAt > now) {
+    if (!cachedDns.safe) {
+      throw new Error('Resolved IP address is private or reserved');
+    }
+    return parsed;
+  }
+
   try {
     const records = await dns.lookup(host, { all: true });
     if (!records.length) {
@@ -125,9 +138,15 @@ export async function assertSafePublicHttpUrl(rawUrl: string): Promise<URL> {
     }
     for (const rec of records) {
       if (isPrivateOrBlockedIp(rec.address)) {
+        SAFE_DNS_CACHE.set(host, { safe: false, expiresAt: now + SAFE_DNS_CACHE_TTL_MS });
         throw new Error('Resolved IP address is private or reserved');
       }
     }
+    if (SAFE_DNS_CACHE.size >= SAFE_DNS_CACHE_MAX) {
+      const oldest = SAFE_DNS_CACHE.keys().next().value;
+      if (oldest) SAFE_DNS_CACHE.delete(oldest);
+    }
+    SAFE_DNS_CACHE.set(host, { safe: true, expiresAt: now + SAFE_DNS_CACHE_TTL_MS });
   } catch (err) {
     if (err instanceof Error && err.message.includes('private')) {
       throw err;

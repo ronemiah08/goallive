@@ -1,4 +1,12 @@
 export const CUSTOM_PLAYZTV_ISCREEN_M3U = `#EXTM3U
+#EXTINF:-1 tvg-id="TSports.bd" tvg-country="BD" tvg-logo="https://i.imgur.com/2JzlorD.png" group-title="Sports",T Sports
+https://tvsen5.aynaott.com/asdfadsf/index.m3u8
+#EXTINF:-1 tvg-id="TSports.bd" tvg-country="BD" tvg-logo="https://i.imgur.com/2JzlorD.png" group-title="Sports",T Sports HD
+https://live-us1.thaimomo.com/live-as/chtsport-1/playlist.m3u8
+#EXTINF:-1 tvg-id="TSports.bd" tvg-country="BD" tvg-logo="https://i.imgur.com/2JzlorD.png" group-title="Sports",T Sports HD Bangladesh
+http://205.235.6.29:8000/play/a104/index.m3u8
+#EXTINF:-1 tvg-id="TSports.bd" tvg-country="BD" tvg-logo="https://i.imgur.com/2JzlorD.png" group-title="Sports",T Sports
+http://27.124.71.27/T-Sports/index.m3u8
 #EXTINF:-1 tvg-id="WillowTV.us" tvg-country="US" group-title="Sports",Willow TV
 https://playztv-apps.pages.dev/willow-tv/index.m3u8
 #EXTINF:-1 tvg-id="ASports.pk" tvg-country="PK" group-title="Sports",A Sports

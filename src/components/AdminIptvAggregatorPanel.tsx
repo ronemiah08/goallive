@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpToLine,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -20,6 +23,7 @@ import {
   Search,
   Settings2,
   ShieldAlert,
+  ShieldCheck,
   Split,
   Star,
   Trash2,
@@ -27,6 +31,18 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTvPlayer } from '../context/TvPlayerContext';
+
+const CHANNEL_CATEGORIES = [
+  'Sports 4K',
+  'Sports',
+  'Bangladesh',
+  'Middle East',
+  'India / JioTV',
+  'News',
+  'Entertainment',
+  'Documentary',
+  'Public TV',
+] as const;
 
 type SubTab = 'repositories' | 'references' | 'channels' | 'duplicates' | 'health';
 
@@ -83,6 +99,8 @@ interface AdminUnifiedChannel {
   activeSourceId: string | null;
   sourceIds: string[];
   lastHealthCheckAt: string | null;
+  isUhd?: boolean;
+  manualOrder?: number | null;
   sources: AdminStreamSource[];
 }
 
@@ -131,6 +149,11 @@ interface MonitorConfig {
 
 interface IptvEngineOverview {
   totalUnifiedChannels: number;
+  workableChannelsCount?: number;
+  verifiedWorkingChannelsCount?: number;
+  offlineOnlyChannelsCount?: number;
+  adultBlockedCount?: number;
+  deletedChannelsCount?: number;
   totalRawSources: number;
   deduplicatedSavedCount: number;
   multiSourceChannelsCount: number;
@@ -229,14 +252,28 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
 
   const [chName, setChName] = useState('');
   const [chUrl, setChUrl] = useState('');
+  const [chBackupUrls, setChBackupUrls] = useState('');
+  const [chLogo, setChLogo] = useState('');
   const [chGroup, setChGroup] = useState('Sports');
   const [chCountry, setChCountry] = useState('');
+  const [chIsUhd, setChIsUhd] = useState(false);
 
   // Channels & Sources Inspector
   const [searchQ, setSearchQ] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [multiSourceOnly, setMultiSourceOnly] = useState(false);
+  const [workableOnly, setWorkableOnly] = useState(true);
+  const [showAddChannelBox, setShowAddChannelBox] = useState(false);
   const [channels, setChannels] = useState<AdminUnifiedChannel[]>([]);
   const [expandedChannelId, setExpandedChannelId] = useState<string | null>(null);
+  const [editingChannelId, setEditingChannelId] = useState<string | null>(null);
+  const [channelDraft, setChannelDraft] = useState<{
+    name: string;
+    category: string;
+    country: string;
+    logo: string;
+    is_uhd: boolean;
+  }>({ name: '', category: 'Sports', country: '', logo: '', is_uhd: false });
   const [priorityDrafts, setPriorityDrafts] = useState<Record<string, number>>({});
 
   // Duplicates & Merge
@@ -275,10 +312,17 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
   }, [authHeaders]);
 
   const loadAdminChannels = useCallback(
-    async (q = searchQ, onlyMulti = multiSourceOnly) => {
-      const params = new URLSearchParams({ limit: '80' });
+    async (
+      q = searchQ,
+      onlyMulti = multiSourceOnly,
+      cat = categoryFilter,
+      onlyWorkable = workableOnly
+    ) => {
+      const params = new URLSearchParams({ limit: '100' });
       if (q.trim()) params.set('q', q.trim());
       if (onlyMulti) params.set('multiSourceOnly', 'true');
+      if (cat && cat !== 'all') params.set('category', cat);
+      if (onlyWorkable) params.set('workableOnly', 'true');
       const res = await fetch(`/api/admin/iptv/channels?${params.toString()}`, {
         headers: authHeaders(),
       });
@@ -293,10 +337,10 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
           }
         }
         setPriorityDrafts(pMap);
-        setExpandedChannelId((prev) => (prev && list.some((c) => c.id === prev) ? prev : list[0]?.id || null));
+        setExpandedChannelId((prev) => (prev && list.some((c) => c.id === prev) ? prev : null));
       }
     },
-    [authHeaders, searchQ, multiSourceOnly]
+    [authHeaders, searchQ, multiSourceOnly, categoryFilter, workableOnly]
   );
 
   const loadDuplicates = useCallback(async () => {
@@ -310,16 +354,16 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
 
   useEffect(() => {
     void loadEngineOverview();
-    void loadAdminChannels('', false);
+    void loadAdminChannels('', false, 'all', true);
     void loadDuplicates();
   }, [adminToken]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadAdminChannels(searchQ, multiSourceOnly);
+      void loadAdminChannels(searchQ, multiSourceOnly, categoryFilter, workableOnly);
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [searchQ, multiSourceOnly, loadAdminChannels]);
+  }, [searchQ, multiSourceOnly, categoryFilter, workableOnly, loadAdminChannels]);
 
   const refreshAll = async () => {
     await Promise.all([
@@ -607,25 +651,156 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
     onError(null);
     onNotice(null);
     try {
-      const res = await fetch('/api/tv/channels', {
+      const backups = chBackupUrls
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const res = await fetch('/api/admin/iptv/channels', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(true),
         body: JSON.stringify({
           name: chName.trim(),
           stream_url: chUrl.trim(),
+          backup_urls: backups.length ? backups : undefined,
+          logo: chLogo.trim() || undefined,
+          category: chGroup.trim() || 'Sports',
           group: chGroup.trim() || 'Sports',
           country: chCountry.trim() || undefined,
+          is_uhd: chIsUhd,
         }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Failed to add channel');
       setChName('');
       setChUrl('');
+      setChBackupUrls('');
+      setChLogo('');
       setChCountry('');
+      setChIsUhd(false);
+      setShowAddChannelBox(false);
       await refreshAll();
-      onNotice(`Added stream to unified channel "${d.channel.name}".`);
+      onNotice(
+        `Added "${d.channel.name}" (${d.channel.source_count || 1} merged server${(d.channel.source_count || 1) === 1 ? '' : 's'}) and started auto-working stream verification.`
+      );
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Unable to add channel');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const beginEditChannel = (ch: AdminUnifiedChannel) => {
+    setEditingChannelId(ch.id);
+    setChannelDraft({
+      name: ch.canonicalName,
+      category: ch.category,
+      country: ch.country || '',
+      logo: ch.logo || '',
+      is_uhd: Boolean(ch.isUhd),
+    });
+  };
+
+  const handleSaveChannelEdit = async (channelId: string) => {
+    setBusy(true);
+    onError(null);
+    onNotice(null);
+    try {
+      const res = await fetch(`/api/admin/iptv/channels/${encodeURIComponent(channelId)}`, {
+        method: 'PUT',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          name: channelDraft.name.trim(),
+          category: channelDraft.category,
+          group: channelDraft.category,
+          country: channelDraft.country.trim(),
+          logo: channelDraft.logo.trim(),
+          is_uhd: channelDraft.is_uhd,
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Failed to update channel');
+      setEditingChannelId(null);
+      await refreshAll();
+      onNotice(`Updated channel "${d.channel.canonicalName}".`);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Channel update failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleMoveChannel = async (
+    channelId: string,
+    opts: { direction?: 'up' | 'down' | 'top'; targetCategory?: string }
+  ) => {
+    setBusy(true);
+    onError(null);
+    onNotice(null);
+    try {
+      const res = await fetch(`/api/admin/iptv/channels/${encodeURIComponent(channelId)}/move`, {
+        method: 'POST',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          ...opts,
+          orderedVisibleIds: channels.map((c) => c.id),
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Failed to move channel');
+      await refreshAll();
+      onNotice(
+        opts.targetCategory
+          ? `Moved "${d.channel.canonicalName}" to ${opts.targetCategory}.`
+          : `Moved "${d.channel.canonicalName}" ${opts.direction === 'top' ? 'to top' : opts.direction}.`
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Move channel failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleProbeChannel = async (channelId: string, name: string) => {
+    setBusy(true);
+    onError(null);
+    onNotice(null);
+    try {
+      const res = await fetch(`/api/admin/iptv/channels/${encodeURIComponent(channelId)}/probe`, {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Stream probe failed');
+      await Promise.all([loadAdminChannels(), loadEngineOverview()]);
+      onNotice(
+        `Checked "${name}": status ${String(d.channel?.status || 'checked').toUpperCase()} (${d.channel?.healthy_source_count ?? 0}/${d.channel?.source_count ?? 0} working servers).`
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Channel probe failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePurgeAdults = async () => {
+    setBusy(true);
+    onError(null);
+    onNotice(null);
+    try {
+      const res = await fetch('/api/admin/iptv/purge-adults', {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Adult purge failed');
+      await refreshAll();
+      onNotice(
+        d.removedChannels > 0
+          ? `Removed ${d.removedChannels} adult/18+ channels (${d.removedSources} streams).`
+          : 'Clean scan complete — 0 adult/18+ channels present.'
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Adult purge failed');
     } finally {
       setBusy(false);
     }
@@ -740,10 +915,14 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
     setBusy(true);
     onError(null);
     try {
-      const res = await fetch(`/api/tv/channels/${encodeURIComponent(channelId)}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to remove channel');
+      const res = await fetch(`/api/admin/iptv/channels/${encodeURIComponent(channelId)}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Failed to remove channel');
       await refreshAll();
-      onNotice(`Removed unified channel "${name}".`);
+      onNotice(`Permanently removed channel "${name}".`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Delete failed');
     } finally {
@@ -786,20 +965,20 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
     }
   };
 
-  const handleRunHealthSweep = async () => {
+  const handleRunHealthSweep = async (maxChannels = 30) => {
     setBusy(true);
     onError(null);
     try {
       const res = await fetch('/api/admin/iptv/health-sweep', {
         method: 'POST',
         headers: authHeaders(true),
-        body: JSON.stringify({ maxChannels: 20 }),
+        body: JSON.stringify({ maxChannels }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error('Health sweep failed');
       await Promise.all([loadEngineOverview(), loadAdminChannels()]);
       onNotice(
-        `Health sweep finished: checked ${d.summary.checkedSources} streams (${d.summary.healthy} healthy, ${d.summary.offline} offline).`
+        `Health sweep finished: checked ${d.summary.checkedSources} streams (${d.summary.healthy} working, ${d.summary.offline} offline).`
       );
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Health sweep failed');
@@ -813,37 +992,42 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="bento-tile p-4">
-          <div className="text-[11px] font-semibold text-muted-foreground">Unified Channels</div>
-          <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums">
-            {overview?.totalUnifiedChannels ?? '—'}
+          <div className="text-[11px] font-semibold text-muted-foreground">Total Workable Channels</div>
+          <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums text-emerald-400">
+            {overview?.workableChannelsCount ?? overview?.totalUnifiedChannels ?? '—'}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">Single display per identity</div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+            of {overview?.totalUnifiedChannels ?? '—'} unified · {overview?.verifiedWorkingChannelsCount ?? 0} verified live
+          </div>
         </div>
         <div className="bento-tile p-4">
-          <div className="text-[11px] font-semibold text-muted-foreground">Backend Stream URLs</div>
+          <div className="text-[11px] font-semibold text-muted-foreground">Merged Stream Servers</div>
           <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums text-primary">
             {overview?.totalRawSources ?? '—'}
           </div>
           <div className="mt-0.5 text-[11px] text-emerald-400 tabular-nums">
-            {overview ? `${overview.deduplicatedSavedCount} duplicates merged` : '—'}
+            {overview ? `${overview.deduplicatedSavedCount} duplicates auto-merged` : '—'}
           </div>
         </div>
         <div className="bento-tile p-4">
-          <div className="text-[11px] font-semibold text-muted-foreground">Multi-Source Failover</div>
+          <div className="text-[11px] font-semibold text-muted-foreground">Multi-Server Auto-Failover</div>
           <div className="mt-1 font-heading text-2xl font-extrabold tabular-nums">
             {overview?.multiSourceChannelsCount ?? '—'}
           </div>
-          <div className="mt-0.5 text-[11px] text-muted-foreground">Channels with 2+ backups</div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">Auto-picks working backup</div>
         </div>
         <div className="bento-tile p-4">
-          <div className="text-[11px] font-semibold text-muted-foreground">Live Health Matrix</div>
+          <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+            <span>Adult Filter &amp; Health</span>
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+          </div>
           <div className="mt-1 flex flex-wrap items-center gap-2 font-heading text-xs font-extrabold tabular-nums">
             <span className="text-emerald-400">{overview?.healthBreakdown.healthy ?? 0} OK</span>
             <span className="text-amber-300">{overview?.healthBreakdown.degraded ?? 0} Slow</span>
             <span className="text-live">{overview?.healthBreakdown.offline ?? 0} Off</span>
           </div>
           <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-            {overview?.healthBreakdown.unchecked ?? 0} queued · {overview?.healthBreakdown.disabled ?? 0} disabled
+            0 Adult · {overview?.adultBlockedCount ?? 0} blocked · {overview?.offlineOnlyChannelsCount ?? 0} dead
           </div>
         </div>
       </div>
@@ -941,10 +1125,10 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
             <form onSubmit={handleAddSingleChannel} className="bento-tile space-y-3 p-4">
               <div className="flex items-center gap-2">
                 <Plus className="h-4 w-4 text-primary" />
-                <h3 className="font-heading text-sm font-extrabold">Add Single Stream URL</h3>
+                <h3 className="font-heading text-sm font-extrabold">Add Live TV Channel (Multi-Server Supported)</h3>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Automatically attaches to an existing unified channel if matched, or creates a new unified channel.
+                Add a channel with primary + optional backup stream URLs. Adult/18+ channels are automatically rejected.
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <input
@@ -970,23 +1154,52 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
                   required
                   value={chUrl}
                   onChange={(e) => setChUrl(e.target.value)}
-                  placeholder="https://.../stream.m3u8"
+                  placeholder="Primary URL (https://.../stream.m3u8)"
                   className="col-span-2 min-h-[38px] rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                 />
-                <input
-                  type="text"
+                <select
                   value={chGroup}
                   onChange={(e) => setChGroup(e.target.value)}
-                  placeholder="Category (Sports)"
-                  className="min-h-[38px] rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
+                  className="min-h-[38px] rounded-xl border border-border bg-background px-2.5 text-xs focus:border-primary focus:outline-none"
+                >
+                  {CHANNEL_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                rows={2}
+                value={chBackupUrls}
+                onChange={(e) => setChBackupUrls(e.target.value)}
+                placeholder="Backup server URLs (optional, one per line — auto-merged for failover)"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-[11px] focus:border-primary focus:outline-none"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="url"
+                  value={chLogo}
+                  onChange={(e) => setChLogo(e.target.value)}
+                  placeholder="Logo image URL (optional)"
+                  className="min-h-[36px] flex-1 rounded-xl border border-border bg-background px-3 text-xs focus:border-primary focus:outline-none"
                 />
+                <label className="flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={chIsUhd}
+                    onChange={(e) => setChIsUhd(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-primary"
+                  />
+                  4K / UHD
+                </label>
               </div>
               <button
                 type="submit"
                 disabled={busy}
                 className="min-h-[40px] w-full rounded-xl border border-primary/50 bg-primary/15 font-heading text-xs font-extrabold text-primary hover:bg-primary hover:text-primary-foreground"
               >
-                Add &amp; Auto-Merge Stream
+                Add &amp; Auto-Merge Channel
               </button>
             </form>
           </div>
@@ -1498,33 +1711,168 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
       {/* TAB 2: UNIFIED CHANNELS & MULTI-SOURCE INSPECTOR */}
       {subTab === 'channels' && (
         <div className="bento-tile space-y-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="font-heading text-sm font-extrabold">Unified Channel Directory &amp; Stream Pool</h3>
+              <h3 className="font-heading text-sm font-extrabold">
+                Full Live TV Channel Manager ({overview?.workableChannelsCount ?? channels.length} Workable Channels)
+              </h3>
               <p className="text-[11px] text-muted-foreground">
-                Inspect all deduplicated streams attached to each unified channel, override preferred sources, or test/disable feeds.
+                Add channels with backup servers, reorder (Move Top/Up/Down), move categories, edit details, auto-probe working servers, or permanently delete channels.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setShowAddChannelBox((v) => !v)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-extrabold text-primary-foreground"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {showAddChannelBox ? 'Close Add Form' : 'Add Channel'}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleRunHealthSweep(40)}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold hover:border-primary/50"
+              >
+                <Zap className="h-3.5 w-3.5 text-primary" />
+                Probe 40 Streams
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handlePurgeAdults()}
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Purge Adult
+              </button>
+            </div>
+          </div>
+
+          {showAddChannelBox && (
+            <form
+              onSubmit={handleAddSingleChannel}
+              className="space-y-2.5 rounded-xl border border-primary/40 bg-background/80 p-3.5"
+            >
+              <div className="font-heading text-xs font-extrabold text-primary">
+                Add New Live TV Channel (Primary + Optional Backup Servers)
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
                 <input
-                  type="checkbox"
-                  checked={multiSourceOnly}
-                  onChange={(e) => setMultiSourceOnly(e.target.checked)}
-                  className="h-3.5 w-3.5 accent-primary"
+                  type="text"
+                  required
+                  value={chName}
+                  onChange={(e) => setChName(e.target.value)}
+                  placeholder="Channel name (e.g. T-Sports HD)"
+                  className="min-h-[36px] rounded-xl border border-border bg-surface px-3 text-xs focus:border-primary focus:outline-none sm:col-span-2"
                 />
-                Multi-source only
-              </label>
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <select
+                  value={chGroup}
+                  onChange={(e) => setChGroup(e.target.value)}
+                  className="min-h-[36px] rounded-xl border border-border bg-surface px-2.5 text-xs focus:border-primary focus:outline-none"
+                >
+                  {CHANNEL_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
                 <input
-                  type="search"
-                  value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
-                  placeholder="Search T-Sports, Sky, Star..."
-                  className="min-h-[36px] w-full rounded-xl border border-border bg-background pl-9 pr-3 text-xs focus:border-primary focus:outline-none"
+                  type="text"
+                  maxLength={2}
+                  value={chCountry}
+                  onChange={(e) => setChCountry(e.target.value.toUpperCase())}
+                  placeholder="Country (BD, UK, IN)"
+                  className="min-h-[36px] rounded-xl border border-border bg-surface px-3 text-xs uppercase focus:border-primary focus:outline-none"
                 />
               </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <input
+                  type="url"
+                  required
+                  value={chUrl}
+                  onChange={(e) => setChUrl(e.target.value)}
+                  placeholder="Primary stream URL (https://.../index.m3u8)"
+                  className="min-h-[36px] rounded-xl border border-border bg-surface px-3 font-mono text-[11px] focus:border-primary focus:outline-none"
+                />
+                <input
+                  type="url"
+                  value={chLogo}
+                  onChange={(e) => setChLogo(e.target.value)}
+                  placeholder="Logo URL (optional)"
+                  className="min-h-[36px] rounded-xl border border-border bg-surface px-3 text-xs focus:border-primary focus:outline-none"
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={chBackupUrls}
+                onChange={(e) => setChBackupUrls(e.target.value)}
+                placeholder="Optional backup stream URLs (one per line — automatically merged into failover pool)"
+                className="w-full rounded-xl border border-border bg-surface px-3 py-2 font-mono text-[11px] focus:border-primary focus:outline-none"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={chIsUhd}
+                    onChange={(e) => setChIsUhd(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-primary"
+                  />
+                  Mark as 4K / UHD
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="min-h-[36px] rounded-xl bg-primary px-4 font-heading text-xs font-extrabold text-primary-foreground"
+                >
+                  Save Channel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Filters Row */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="min-h-[36px] rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold focus:border-primary focus:outline-none"
+            >
+              <option value="all">All Categories</option>
+              {CHANNEL_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={workableOnly}
+                onChange={(e) => setWorkableOnly(e.target.checked)}
+                className="h-3.5 w-3.5 accent-primary"
+              />
+              Workable only
+            </label>
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface-2 px-3 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={multiSourceOnly}
+                onChange={(e) => setMultiSourceOnly(e.target.checked)}
+                className="h-3.5 w-3.5 accent-primary"
+              />
+              Multi-server only
+            </label>
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="Search T-Sports, Sky, beIN, Star..."
+                className="min-h-[36px] w-full rounded-xl border border-border bg-background pl-9 pr-3 text-xs focus:border-primary focus:outline-none"
+              />
             </div>
           </div>
 
@@ -1534,8 +1882,9 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
                 No unified channels matched the current filter.
               </div>
             ) : (
-              channels.map((ch) => {
+              channels.map((ch, rowIdx) => {
                 const isOpen = expandedChannelId === ch.id;
+                const isEditing = editingChannelId === ch.id;
                 const activeSrc = ch.sources.find((s) => s.id === ch.activeSourceId) || ch.sources[0];
 
                 return (
@@ -1556,8 +1905,13 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate font-heading text-xs font-extrabold">{ch.canonicalName}</span>
+                            {typeof ch.manualOrder === 'number' && (
+                              <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary tabular-nums">
+                                #{rowIdx + 1}
+                              </span>
+                            )}
                             <span className="rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary tabular-nums">
-                              {ch.sources.length} {ch.sources.length === 1 ? 'source' : 'sources'}
+                              {ch.sources.length} {ch.sources.length === 1 ? 'server' : 'servers'}
                             </span>
                             {ch.preferredSourceId && (
                               <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
@@ -1583,7 +1937,70 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
                         </div>
                       </button>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      <div className="flex flex-wrap shrink-0 items-center gap-1">
+                        {/* Move Position Controls */}
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title="Move to Top"
+                          onClick={() => void handleMoveChannel(ch.id, { direction: 'top' })}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-primary"
+                        >
+                          <ArrowUpToLine className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy || rowIdx === 0}
+                          title="Move Up"
+                          onClick={() => void handleMoveChannel(ch.id, { direction: 'up' })}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-primary disabled:opacity-40"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy || rowIdx === channels.length - 1}
+                          title="Move Down"
+                          onClick={() => void handleMoveChannel(ch.id, { direction: 'down' })}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-primary disabled:opacity-40"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+
+                        {/* Quick Move to Category */}
+                        <select
+                          aria-label={`Move ${ch.canonicalName} category`}
+                          disabled={busy}
+                          value={ch.category}
+                          onChange={(e) => void handleMoveChannel(ch.id, { targetCategory: e.target.value })}
+                          className="h-8 rounded-lg border border-border bg-background px-2 text-[11px] font-semibold focus:border-primary focus:outline-none"
+                        >
+                          {CHANNEL_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => (isEditing ? setEditingChannelId(null) : beginEditChannel(ch))}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-border bg-background px-2 text-[11px] font-semibold hover:border-primary/50"
+                        >
+                          <Edit3 className="h-3 w-3" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          title="Test merged servers and auto-select working server"
+                          onClick={() => void handleProbeChannel(ch.id, ch.canonicalName)}
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-border bg-background px-2 text-[11px] font-semibold hover:border-primary/50"
+                        >
+                          <Zap className="h-3 w-3 text-primary" />
+                          Auto-Check
+                        </button>
                         <button
                           type="button"
                           onClick={() => void handlePlayChannel(ch.id)}
@@ -1598,10 +2015,11 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
                           className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-border bg-background px-2 text-[11px] font-semibold hover:border-primary/50"
                         >
                           {isOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                          Sources
+                          Servers
                         </button>
                         <button
                           type="button"
+                          disabled={busy}
                           onClick={() => void handleDeleteChannel(ch.id, ch.canonicalName)}
                           aria-label={`Delete ${ch.canonicalName}`}
                           className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-lg bg-destructive/15 text-destructive hover:bg-destructive hover:text-white"
@@ -1610,6 +2028,73 @@ export const AdminIptvAggregatorPanel: React.FC<AdminIptvAggregatorPanelProps> =
                         </button>
                       </div>
                     </div>
+
+                    {isEditing && (
+                      <div className="space-y-2.5 border-t border-border/60 bg-background/85 p-3">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                          <input
+                            type="text"
+                            value={channelDraft.name}
+                            onChange={(e) => setChannelDraft({ ...channelDraft, name: e.target.value })}
+                            placeholder="Channel display name"
+                            className="min-h-[34px] rounded-lg border border-border bg-surface px-2.5 text-xs focus:border-primary focus:outline-none sm:col-span-2"
+                          />
+                          <select
+                            value={channelDraft.category}
+                            onChange={(e) => setChannelDraft({ ...channelDraft, category: e.target.value })}
+                            className="min-h-[34px] rounded-lg border border-border bg-surface px-2 text-xs focus:border-primary focus:outline-none"
+                          >
+                            {CHANNEL_CATEGORIES.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            maxLength={2}
+                            value={channelDraft.country}
+                            onChange={(e) => setChannelDraft({ ...channelDraft, country: e.target.value.toUpperCase() })}
+                            placeholder="Country (BD)"
+                            className="min-h-[34px] rounded-lg border border-border bg-surface px-2.5 text-xs uppercase focus:border-primary focus:outline-none"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="url"
+                            value={channelDraft.logo}
+                            onChange={(e) => setChannelDraft({ ...channelDraft, logo: e.target.value })}
+                            placeholder="Logo image URL"
+                            className="min-h-[34px] flex-1 rounded-lg border border-border bg-surface px-2.5 text-xs focus:border-primary focus:outline-none"
+                          />
+                          <label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold">
+                            <input
+                              type="checkbox"
+                              checked={channelDraft.is_uhd}
+                              onChange={(e) => setChannelDraft({ ...channelDraft, is_uhd: e.target.checked })}
+                              className="h-3.5 w-3.5 accent-primary"
+                            />
+                            4K UHD
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setEditingChannelId(null)}
+                            className="min-h-[32px] rounded-lg border border-border px-3 text-xs font-semibold"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleSaveChannelEdit(ch.id)}
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-primary px-3 text-xs font-extrabold text-primary-foreground"
+                          >
+                            <Save className="h-3 w-3" />
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {isOpen && (
                       <div className="space-y-2 border-t border-border/60 bg-background/70 p-3">

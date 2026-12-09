@@ -164,7 +164,17 @@ export function detectStreamProtocol(url: string): StreamProtocol {
   if (lower.includes('youtube.com/') || lower.includes('youtu.be/')) return 'youtube';
   if (lower.includes('twitch.tv/')) return 'twitch';
   if (lower.includes('.mpd')) return 'dash';
-  if (lower.includes('.m3u8') || lower.includes('.livx') || lower.includes('manifest')) return 'hls';
+  if (
+    lower.includes('.m3u8') ||
+    lower.includes('.m3u') ||
+    lower.includes('.livx') ||
+    lower.includes('manifest') ||
+    lower.includes('chunklist') ||
+    lower.includes('/hls/') ||
+    lower.includes('playlist')
+  ) {
+    return 'hls';
+  }
   return 'direct';
 }
 

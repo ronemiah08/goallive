@@ -1,9 +1,13 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { createServer as createViteServer } from 'vite';
+import { consensusEngine } from './src/services/consensusEngine.ts';
+import { streamHealthProber } from './src/services/streamHealthProber.ts';
+import { realtimeScheduler } from './src/workers/realtimeScheduler.ts';
 import { appReleaseService } from './server/appReleaseService.ts';
 import {
   BRAND_ASSET_SLOTS,
@@ -13,6 +17,7 @@ import {
 import { footballSourcesService, type FootballSourceId } from './server/footballSourcesService.ts';
 import { goalLiveService } from './server/goalliveService.ts';
 import { channelAggregator } from './server/iptv/channelAggregator.ts';
+import { getIptvOrgMetadata } from './server/iptv/sourceParsers.ts';
 import { iptvService } from './server/iptvService.ts';
 import {
   assertSafePublicHttpUrl,
@@ -37,7 +42,7 @@ import {
   userAuthService,
 } from './server/userAuthService.ts';
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 
 app.set('trust proxy', 1);
@@ -220,7 +225,7 @@ app.get('/api/home', async (_req, res) => {
   }
 });
 
-app.get('/api/matches', (req, res) => {
+app.get('/api/matches', async (req, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const league = typeof req.query.league === 'string' ? req.query.league : undefined;
   const q = typeof req.query.q === 'string' ? req.query.q : undefined;
@@ -228,7 +233,31 @@ app.get('/api/matches', (req, res) => {
   const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
   const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    await goalLiveService.ensureDateSynced(date).catch(() => {});
+  }
   res.json({ matches: goalLiveService.getMatches({ status, league, q, date, fromDate, toDate, limit }) });
+});
+
+app.get('/api/realtime/health', (_req, res) => {
+  const football = goalLiveService.getRealtimeHealth();
+  const tvOverview = channelAggregator.getAdminOverview();
+  res.json({
+    ...football,
+    iptv: {
+      totalChannels: tvOverview.totalUnifiedChannels,
+      totalSources: tvOverview.totalRawSources,
+      healthySources: tvOverview.healthBreakdown.healthy,
+      repositories: tvOverview.repositories.map((r) => ({
+        id: r.id,
+        name: r.name,
+        status: r.status,
+        channelCount: r.channelCount,
+        sourceCount: r.sourceCount,
+        lastSynced: r.lastSynced,
+      })),
+    },
+  });
 });
 
 app.get('/api/matches/stream', (req, res) => {
@@ -431,6 +460,18 @@ app.get('/api/competitions/:slug/bracket', (req, res) => {
 });
 
 // Live TV & Multi-Source IPTV APIs
+app.get('/api/tv/metadata', (_req, res) => {
+  const meta = getIptvOrgMetadata();
+  const sample = iptvService.queryChannels({ limit: 1 });
+  res.json({
+    categories: meta.categories,
+    countries: meta.countries,
+    syncedAt: meta.syncedAt,
+    totalChannels: sample.total,
+    availableCategories: sample.categories,
+  });
+});
+
 app.get('/api/tv/channels', (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : undefined;
   const category = typeof req.query.category === 'string' ? req.query.category : undefined;
@@ -451,8 +492,10 @@ app.get('/api/tv/channels/:id', (req, res) => {
   res.json({ channel: ch });
 });
 
-app.post('/api/tv/channels/:id/session', (req, res) => {
-  const session = channelAggregator.startPlaybackSession(req.params.id);
+app.post('/api/tv/channels/:id/session', async (req, res) => {
+  const forceRecheck = req.body?.forceRecheck === true;
+  const channelName = typeof req.body?.channelName === 'string' ? req.body.channelName : undefined;
+  const session = await channelAggregator.startPlaybackSession(req.params.id, { forceRecheck, channelName });
   if (!session) {
     res.status(404).json({ error: 'Channel not found' });
     return;
@@ -460,16 +503,35 @@ app.post('/api/tv/channels/:id/session', (req, res) => {
   res.json(session);
 });
 
-app.post('/api/tv/channels/:id/failover', (req, res) => {
-  const { failedSourceId, reason, excludeSourceIds } = req.body || {};
+app.post('/api/tv/channels/:id/select-source', async (req, res) => {
+  const { sourceId, channelName } = req.body || {};
+  if (typeof sourceId !== 'string' || !sourceId.trim()) {
+    res.status(400).json({ error: 'sourceId is required' });
+    return;
+  }
+  const session = await channelAggregator.selectPlaybackSource(
+    req.params.id,
+    sourceId.trim(),
+    typeof channelName === 'string' ? channelName : undefined
+  );
+  if (!session) {
+    res.status(404).json({ error: 'Channel or server source not found' });
+    return;
+  }
+  res.json(session);
+});
+
+app.post('/api/tv/channels/:id/failover', async (req, res) => {
+  const { failedSourceId, reason, excludeSourceIds, channelName } = req.body || {};
   const allowedReasons = ['fatal_error', 'segment_error', 'timeout', 'buffering', 'manual_next'] as const;
   const safeReason = allowedReasons.includes(reason) ? reason : 'fatal_error';
   const safeExcludes = Array.isArray(excludeSourceIds)
     ? excludeSourceIds.filter((x): x is string => typeof x === 'string').slice(0, 50)
     : [];
 
-  const next = channelAggregator.failoverPlayback({
+  const next = await channelAggregator.failoverPlayback({
     channelId: req.params.id,
+    channelName: typeof channelName === 'string' ? channelName : undefined,
     failedSourceId: typeof failedSourceId === 'string' ? failedSourceId : undefined,
     reason: safeReason,
     excludeSourceIds: safeExcludes,
@@ -532,7 +594,7 @@ app.post('/api/tv/check/:id', async (req, res) => {
   res.json({ channel: ch });
 });
 
-app.post('/api/tv/import-url', async (req, res) => {
+app.post('/api/tv/import-url', requireAdmin, async (req, res) => {
   try {
     const { url, label } = req.body || {};
     if (typeof url !== 'string' || !url.trim()) {
@@ -546,21 +608,30 @@ app.post('/api/tv/import-url', async (req, res) => {
   }
 });
 
-app.post('/api/tv/channels', async (req, res) => {
+app.post('/api/tv/channels', requireAdmin, async (req, res) => {
   try {
-    const { name, stream_url, logo, country, group } = req.body || {};
+    const { name, stream_url, backup_urls, logo, country, group, category, is_uhd } = req.body || {};
     if (typeof name !== 'string' || typeof stream_url !== 'string') {
       res.status(400).json({ error: 'Channel name and stream_url are required' });
       return;
     }
-    const channel = await iptvService.addSingleChannel({ name, stream_url, logo, country, group });
+    const channel = await channelAggregator.addSingleChannel({
+      name,
+      stream_url,
+      backup_urls: Array.isArray(backup_urls) ? backup_urls : undefined,
+      logo: typeof logo === 'string' ? logo : undefined,
+      country: typeof country === 'string' ? country : undefined,
+      group: typeof group === 'string' ? group : undefined,
+      category,
+      is_uhd: typeof is_uhd === 'boolean' ? is_uhd : undefined,
+    });
     res.status(201).json({ channel });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to add channel' });
   }
 });
 
-app.delete('/api/tv/channels/:id', (req, res) => {
+app.delete('/api/tv/channels/:id', requireAdmin, (req, res) => {
   const ok = iptvService.removeChannel(req.params.id);
   if (!ok) {
     res.status(404).json({ error: 'Channel not found' });
@@ -569,8 +640,172 @@ app.delete('/api/tv/channels/:id', (req, res) => {
   res.json({ removed: true });
 });
 
-function rewriteM3u8Manifest(text: string, base: string, safeReferer?: string): string {
+const PROXY_UA_PROFILES: Record<string, string> = {
+  chrome:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+  exo: 'ExoPlayerLib/2.19.1 (Linux;Android 14) ExoPlayerLib/2.19.1',
+  vlc: 'VLC/3.0.18 LibVLC/3.0.18',
+};
+
+interface GeoProfileConfig {
+  ip: string;
+  acceptLanguage: string;
+  countryCode: string;
+}
+
+const GEO_UNBLOCK_PROFILES: Record<string, GeoProfileConfig> = {
+  MENA: { ip: '94.200.145.12', acceptLanguage: 'ar-AE,ar;q=0.9,en-US;q=0.8,en;q=0.7', countryCode: 'AE' },
+  AE: { ip: '94.200.145.12', acceptLanguage: 'ar-AE,ar;q=0.9,en;q=0.8', countryCode: 'AE' },
+  QA: { ip: '37.210.128.10', acceptLanguage: 'ar-QA,ar;q=0.9,en;q=0.8', countryCode: 'QA' },
+  SA: { ip: '212.138.64.10', acceptLanguage: 'ar-SA,ar;q=0.9,en;q=0.8', countryCode: 'SA' },
+  EG: { ip: '41.33.128.10', acceptLanguage: 'ar-EG,ar;q=0.9,en;q=0.8', countryCode: 'EG' },
+  KW: { ip: '37.36.128.10', acceptLanguage: 'ar-KW,ar;q=0.9,en;q=0.8', countryCode: 'KW' },
+  OM: { ip: '85.154.128.10', acceptLanguage: 'ar-OM,ar;q=0.9,en;q=0.8', countryCode: 'OM' },
+  BH: { ip: '80.95.128.10', acceptLanguage: 'ar-BH,ar;q=0.9,en;q=0.8', countryCode: 'BH' },
+  JO: { ip: '176.29.128.10', acceptLanguage: 'ar-JO,ar;q=0.9,en;q=0.8', countryCode: 'JO' },
+  MA: { ip: '41.140.128.10', acceptLanguage: 'ar-MA,fr-MA;q=0.9,en;q=0.8', countryCode: 'MA' },
+  BD: { ip: '103.108.140.10', acceptLanguage: 'bn-BD,bn;q=0.9,en;q=0.8', countryCode: 'BD' },
+  IN: { ip: '49.36.128.10', acceptLanguage: 'en-IN,hi;q=0.9,en;q=0.8', countryCode: 'IN' },
+  GB: { ip: '81.2.69.142', acceptLanguage: 'en-GB,en;q=0.9', countryCode: 'GB' },
+  US: { ip: '104.16.132.229', acceptLanguage: 'en-US,en;q=0.9', countryCode: 'US' },
+  EU: { ip: '185.60.216.35', acceptLanguage: 'en-GB,de;q=0.8,fr;q=0.7', countryCode: 'DE' },
+};
+
+// Bounded per-host upstream cookie jar (15-min TTL) so CDN session tokens persist across 10s+ live playlist refreshes
+const UPSTREAM_COOKIE_JAR = new Map<string, { cookies: Map<string, string>; expiresAt: number }>();
+const COOKIE_JAR_TTL_MS = 15 * 60_000;
+const COOKIE_JAR_MAX_HOSTS = 500;
+
+function storeUpstreamCookies(hostname: string, headers: Headers): void {
+  const hostKey = hostname.toLowerCase();
+  const rawList: string[] = [];
+  const getSetCookie = (headers as unknown as { getSetCookie?: () => string[] }).getSetCookie;
+  if (typeof getSetCookie === 'function') {
+    rawList.push(...getSetCookie.call(headers));
+  } else {
+    const single = headers.get('set-cookie');
+    if (single) rawList.push(single);
+  }
+  if (!rawList.length) return;
+
+  const now = Date.now();
+  let bucket = UPSTREAM_COOKIE_JAR.get(hostKey);
+  if (!bucket || bucket.expiresAt < now) {
+    if (UPSTREAM_COOKIE_JAR.size >= COOKIE_JAR_MAX_HOSTS) {
+      const oldestKey = UPSTREAM_COOKIE_JAR.keys().next().value;
+      if (oldestKey) UPSTREAM_COOKIE_JAR.delete(oldestKey);
+    }
+    bucket = { cookies: new Map<string, string>(), expiresAt: now + COOKIE_JAR_TTL_MS };
+    UPSTREAM_COOKIE_JAR.set(hostKey, bucket);
+  } else {
+    bucket.expiresAt = now + COOKIE_JAR_TTL_MS;
+  }
+
+  for (const raw of rawList) {
+    const pair = raw.split(';')[0]?.trim();
+    if (!pair) continue;
+    const eq = pair.indexOf('=');
+    if (eq <= 0) continue;
+    const name = pair.slice(0, eq).trim();
+    const val = pair.slice(eq + 1).trim();
+    if (name && val && bucket.cookies.size < 30) {
+      bucket.cookies.set(name, val);
+    }
+  }
+}
+
+function getUpstreamCookieHeader(hostname: string): string | undefined {
+  const bucket = UPSTREAM_COOKIE_JAR.get(hostname.toLowerCase());
+  if (!bucket) return undefined;
+  if (bucket.expiresAt < Date.now()) {
+    UPSTREAM_COOKIE_JAR.delete(hostname.toLowerCase());
+    return undefined;
+  }
+  if (!bucket.cookies.size) return undefined;
+  return Array.from(bucket.cookies.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; ');
+}
+
+interface BroadcasterHostHint {
+  geo: string;
+  referer?: string;
+  noReferer?: boolean;
+  preferUa?: 'chrome' | 'exo' | 'vlc';
+}
+
+function inferBroadcasterHostHint(url: URL): BroadcasterHostHint | null {
+  const host = url.hostname.toLowerCase();
+  if (host.includes('edgenextcdn.net') || host.includes('shahid.net')) {
+    // EdgeNext / MBC / SBC / Al Saudiya reject arbitrary Referer on child chunklists
+    return { geo: 'MENA', noReferer: true, preferUa: 'chrome' };
+  }
+  if (host.includes('mangomolo.com') || host.includes('mgmlcdn.com')) {
+    return { geo: 'MENA', preferUa: 'chrome' };
+  }
+  if (host.includes('streamlock.net') || host.includes('ercdn.net') || host.includes('livemediama.com')) {
+    return { geo: 'MENA', preferUa: 'chrome' };
+  }
+  if (host.includes('getaj.net') || host.includes('aljazeera')) {
+    return { geo: 'QA', referer: 'https://www.aljazeera.net/', preferUa: 'chrome' };
+  }
+  if (host.includes('alarabiya.net') || host.includes('asharq.com')) {
+    return { geo: 'SA', preferUa: 'chrome' };
+  }
+  if (host.includes('skynewsarabia.com')) {
+    return { geo: 'AE', preferUa: 'chrome' };
+  }
+  if (host.includes('alkassdigital.net')) {
+    return { geo: 'QA', referer: 'https://www.alkass.net/', preferUa: 'chrome' };
+  }
+  if (host.includes('itworkscdn.net')) {
+    return { geo: 'AE', referer: 'https://maraya.sba.net.ae/', preferUa: 'chrome' };
+  }
+  if (host.includes('rotana.hibridcdn.net')) {
+    return { geo: 'SA', referer: 'https://rotana.net/', preferUa: 'chrome' };
+  }
+  if (host.includes('starzplayarabia.com')) {
+    return { geo: 'AE', referer: 'https://adtv.ae/', preferUa: 'chrome' };
+  }
+  if (host.includes('kwikmotion.com') || host.includes('alrayyancdn')) {
+    return { geo: 'QA', preferUa: 'chrome' };
+  }
+  if (host.includes('aynaott.com') || host.includes('toffeelive.com') || host.includes('tsports')) {
+    return { geo: 'BD', preferUa: 'chrome' };
+  }
+  if (host.includes('jiotv') || host.includes('jio.com') || host.includes('sonyliv')) {
+    return { geo: 'IN', preferUa: 'exo' };
+  }
+  return null;
+}
+
+function buildGeoHeaders(geoKey?: string): Record<string, string> {
+  if (!geoKey) return {};
+  const prof = GEO_UNBLOCK_PROFILES[geoKey.toUpperCase()];
+  if (!prof) return {};
+  return {
+    'X-Forwarded-For': prof.ip,
+    'X-Real-IP': prof.ip,
+    'True-Client-IP': prof.ip,
+    'Accept-Language': prof.acceptLanguage,
+  };
+}
+
+function rewriteM3u8Manifest(
+  text: string,
+  base: string,
+  proxyPrefix: string,
+  safeReferer?: string,
+  uaProfile?: string,
+  geoKey?: string,
+  safeRelayUrl?: string
+): string {
   const refSuffix = safeReferer ? `&referer=${encodeURIComponent(safeReferer)}` : '';
+  const uaSuffix = uaProfile && PROXY_UA_PROFILES[uaProfile] ? `&ua=${encodeURIComponent(uaProfile)}` : '';
+  const geoSuffix = geoKey && GEO_UNBLOCK_PROFILES[geoKey] ? `&geo=${encodeURIComponent(geoKey)}` : '';
+  const relaySuffix = safeRelayUrl ? `&relay=${encodeURIComponent(safeRelayUrl)}` : '';
+  const extra = `${refSuffix}${uaSuffix}${geoSuffix}${relaySuffix}`;
+
   return text
     .split(/\r?\n/)
     .map((line) => {
@@ -580,7 +815,7 @@ function rewriteM3u8Manifest(text: string, base: string, safeReferer?: string): 
           return trimmed.replace(/URI="([^"]+)"/g, (_m, uri) => {
             try {
               const abs = new URL(uri, base).toString();
-              return `URI="/api/tv/proxy?url=${encodeURIComponent(abs)}${refSuffix}"`;
+              return `URI="${proxyPrefix}?url=${encodeURIComponent(abs)}${extra}"`;
             } catch {
               return `URI="${uri}"`;
             }
@@ -590,7 +825,7 @@ function rewriteM3u8Manifest(text: string, base: string, safeReferer?: string): 
       }
       try {
         const abs = new URL(trimmed, base).toString();
-        return `/api/tv/proxy?url=${encodeURIComponent(abs)}${refSuffix}`;
+        return `${proxyPrefix}?url=${encodeURIComponent(abs)}${extra}`;
       } catch {
         return line;
       }
@@ -598,8 +833,43 @@ function rewriteM3u8Manifest(text: string, base: string, safeReferer?: string): 
     .join('\n');
 }
 
-// Safe HTTPS Stream & HLS Manifest Proxy (prevents mixed-content & CORS blocks on http:// IPTV streams)
-app.get('/api/tv/proxy', async (req, res) => {
+// Cache the winning UA/Geo/Referer profile per upstream hostname (30-min TTL) so every subsequent manifest refresh & .ts segment succeeds on Attempt #1 with zero stall!
+interface CachedHostProfile {
+  uaKey: 'chrome' | 'exo' | 'vlc';
+  geoKey?: string;
+  referer?: string;
+  viaRelay?: boolean;
+  expiresAt: number;
+}
+const HOST_WINNING_PROFILE_CACHE = new Map<string, CachedHostProfile>();
+const HOST_PROFILE_TTL_MS = 30 * 60_000;
+const HOST_PROFILE_MAX = 600;
+
+function rememberWinningHostProfile(hostname: string, profile: Omit<CachedHostProfile, 'expiresAt'>): void {
+  const key = hostname.toLowerCase();
+  if (HOST_WINNING_PROFILE_CACHE.size >= HOST_PROFILE_MAX && !HOST_WINNING_PROFILE_CACHE.has(key)) {
+    const oldest = HOST_WINNING_PROFILE_CACHE.keys().next().value;
+    if (oldest) HOST_WINNING_PROFILE_CACHE.delete(oldest);
+  }
+  HOST_WINNING_PROFILE_CACHE.set(key, { ...profile, expiresAt: Date.now() + HOST_PROFILE_TTL_MS });
+}
+
+function getCachedHostProfile(hostname: string): CachedHostProfile | undefined {
+  const key = hostname.toLowerCase();
+  const entry = HOST_WINNING_PROFILE_CACHE.get(key);
+  if (!entry) return undefined;
+  if (entry.expiresAt < Date.now()) {
+    HOST_WINNING_PROFILE_CACHE.delete(key);
+    return undefined;
+  }
+  return entry;
+}
+
+const MENA_COUNTRY_SET = new Set(['AE', 'QA', 'SA', 'EG', 'KW', 'BH', 'OM', 'JO', 'LB', 'MA', 'DZ', 'TN', 'IQ', 'SY']);
+
+// Safe HTTPS Stream & HLS Manifest Proxy (100% Automatic Backend Geo-Unblock, Per-Host Winning Profile Cache, Cookie Jar persistence, Range/206 support)
+const handleStreamProxy: express.RequestHandler = async (req, res) => {
+  const proxyPrefix = req.path === '/api/proxy' ? '/api/proxy' : '/api/tv/proxy';
   const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
   let safeUrl: URL;
   try {
@@ -609,13 +879,16 @@ app.get('/api/tv/proxy', async (req, res) => {
     return;
   }
 
+  const hostHint = inferBroadcasterHostHint(safeUrl);
+  const cachedProfile = getCachedHostProfile(safeUrl.hostname);
   const storedHeaders = channelAggregator.getStreamHeadersForUrl(safeUrl.toString());
   const rawReferer =
     (typeof req.query.referer === 'string' && req.query.referer.trim()) ||
     storedHeaders?.referer ||
+    cachedProfile?.referer ||
     '';
   let safeRefererStr: string | undefined;
-  if (rawReferer) {
+  if (rawReferer && !hostHint?.noReferer) {
     try {
       const safeRefUrl = await assertSafePublicHttpUrl(rawReferer);
       safeRefererStr = safeRefUrl.toString();
@@ -624,49 +897,336 @@ app.get('/api/tv/proxy', async (req, res) => {
     }
   }
 
+  // Anti-leech HMAC-SHA256 expiring stream token verification when sig/exp are provided
+  const rawExp = typeof req.query.exp === 'string' ? req.query.exp.trim() : '';
+  const rawSig = typeof req.query.sig === 'string' ? req.query.sig.trim() : '';
+  if (rawExp || rawSig) {
+    const validToken = streamHealthProber.verifySignedStreamToken(safeUrl.toString(), rawExp, rawSig);
+    if (!validToken) {
+      res.status(403).json({ error: 'Invalid or expired stream playback token' });
+      return;
+    }
+  }
+
+  const requestedUaKey =
+    typeof req.query.ua === 'string' && PROXY_UA_PROFILES[req.query.ua]
+      ? (req.query.ua as 'chrome' | 'exo' | 'vlc')
+      : undefined;
+
+  // Automatic backend Geo detection: explicit query (from rewritten manifest) -> cached winning profile -> broadcaster host rule -> channel country lookup!
+  const rawGeo = typeof req.query.geo === 'string' ? req.query.geo.trim().toUpperCase() : '';
+  const channelCountry = channelAggregator.getChannelCountryForUrl(safeUrl.toString());
+  const inferredCountryGeo = channelCountry
+    ? GEO_UNBLOCK_PROFILES[channelCountry]
+      ? channelCountry
+      : MENA_COUNTRY_SET.has(channelCountry)
+      ? 'MENA'
+      : undefined
+    : undefined;
+
+  const effectiveGeoKey =
+    rawGeo && rawGeo !== 'AUTO' && rawGeo !== 'NONE' && GEO_UNBLOCK_PROFILES[rawGeo]
+      ? rawGeo
+      : cachedProfile?.geoKey || hostHint?.geo || inferredCountryGeo;
+
+  // Optional server-configured regional Edge Relay Worker URL (validated for SSRF safety)
+  const rawRelay =
+    (typeof req.query.relay === 'string' && req.query.relay.trim()) ||
+    (process.env.GEO_RELAY_URL || '').trim();
+  let safeRelayStr: string | undefined;
+  if (rawRelay) {
+    try {
+      const parsedRelay = await assertSafePublicHttpUrl(rawRelay);
+      safeRelayStr = parsedRelay.toString();
+    } catch {
+      safeRelayStr = undefined;
+    }
+  }
+
   const connectController = new AbortController();
-  const connectTimer = setTimeout(() => connectController.abort(new Error('Upstream connection timeout')), 12000);
-  req.on('close', () => {
-    clearTimeout(connectTimer);
-    connectController.abort();
+  const overallTimer = setTimeout(() => connectController.abort(new Error('Upstream connection timeout')), 22000);
+  // Use res.on('close') with !res.writableEnded guard (Node 22 safe: req.on('close') can fire early on GET requests!)
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clearTimeout(overallTimer);
+      connectController.abort();
+    }
   });
 
   try {
-    const upstreamHeaders: Record<string, string> = {
-      'User-Agent': storedHeaders?.userAgent || 'VLC/3.0.18 LibVLC/3.0.18',
+    const baseHeaders: Record<string, string> = {
       Accept: '*/*',
+      'Accept-Language': 'en-US,en;q=0.9',
+      ...buildGeoHeaders(effectiveGeoKey),
     };
-    if (safeRefererStr) {
-      upstreamHeaders.Referer = safeRefererStr;
+    const storedCookie = getUpstreamCookieHeader(safeUrl.hostname);
+    if (storedCookie) {
+      baseHeaders.Cookie = storedCookie;
+    }
+    if (typeof req.headers.range === 'string' && /^bytes=\d*-\d*$/i.test(req.headers.range.trim())) {
+      baseHeaders.Range = req.headers.range.trim();
     }
 
-    const upstream = await fetch(safeUrl.toString(), {
-      headers: upstreamHeaders,
-      redirect: 'follow',
-      signal: connectController.signal,
-    });
-    clearTimeout(connectTimer);
+    const attempts: Array<{
+      uaKey: 'chrome' | 'exo' | 'vlc';
+      headers: Record<string, string>;
+      ref?: string;
+      geoKey?: string;
+      viaRelay?: boolean;
+    }> = [];
 
-    if (!upstream.ok || !upstream.body) {
-      res.status(502).json({ error: `Upstream stream returned HTTP ${upstream.status}` });
+    const primaryUaKey: 'chrome' | 'exo' | 'vlc' =
+      requestedUaKey || cachedProfile?.uaKey || hostHint?.preferUa || 'chrome';
+
+    // If this host previously required the Edge Relay, try relay immediately first!
+    if (cachedProfile?.viaRelay && safeRelayStr) {
+      attempts.push({
+        uaKey: primaryUaKey,
+        ref: safeRefererStr,
+        geoKey: effectiveGeoKey,
+        viaRelay: true,
+        headers: { ...baseHeaders, 'User-Agent': PROXY_UA_PROFILES[primaryUaKey] },
+      });
+    }
+
+    if (storedHeaders?.userAgent && !requestedUaKey) {
+      const h: Record<string, string> = { ...baseHeaders, 'User-Agent': storedHeaders.userAgent };
+      if (safeRefererStr) h.Referer = safeRefererStr;
+      attempts.push({ uaKey: primaryUaKey, headers: h, ref: safeRefererStr, geoKey: effectiveGeoKey });
+    } else {
+      const hPrimary: Record<string, string> = { ...baseHeaders, 'User-Agent': PROXY_UA_PROFILES[primaryUaKey] };
+      if (safeRefererStr) {
+        hPrimary.Referer = safeRefererStr;
+        try {
+          hPrimary.Origin = new URL(safeRefererStr).origin;
+        } catch {
+          // ignore
+        }
+      }
+      attempts.push({ uaKey: primaryUaKey, headers: hPrimary, ref: safeRefererStr, geoKey: effectiveGeoKey });
+    }
+
+    // Attempt 2: Automatic Geo-Unblock + Broadcaster Referer/Origin (when CDN enforces Referer or Geo-IP header)
+    if (!hostHint?.noReferer) {
+      const autoGeo = effectiveGeoKey || 'MENA';
+      const geoRef = safeRefererStr || hostHint?.referer || `${safeUrl.origin}/`;
+      const hGeoChrome: Record<string, string> = {
+        ...baseHeaders,
+        ...buildGeoHeaders(autoGeo),
+        'User-Agent': PROXY_UA_PROFILES.chrome,
+        Referer: geoRef,
+      };
+      try {
+        hGeoChrome.Origin = new URL(geoRef).origin;
+      } catch {
+        // ignore
+      }
+      attempts.push({ uaKey: 'chrome', ref: geoRef, geoKey: autoGeo, headers: hGeoChrome });
+    }
+
+    // Attempt 3: Android TV ExoPlayer + Automatic Regional Geo-Unblock headers (clean, no Referer)
+    if (primaryUaKey !== 'exo') {
+      const autoGeo = effectiveGeoKey || 'MENA';
+      attempts.push({
+        uaKey: 'exo',
+        ref: safeRefererStr,
+        geoKey: autoGeo,
+        headers: {
+          ...baseHeaders,
+          ...buildGeoHeaders(autoGeo),
+          'User-Agent': PROXY_UA_PROFILES.exo,
+          ...(safeRefererStr ? { Referer: safeRefererStr } : {}),
+        },
+      });
+    }
+
+    // Attempt 4: LibVLC fallback for legacy Xtream/MPEG-TS panels
+    if (primaryUaKey !== 'vlc') {
+      attempts.push({
+        uaKey: 'vlc',
+        ref: safeRefererStr,
+        geoKey: effectiveGeoKey,
+        headers: {
+          ...baseHeaders,
+          'User-Agent': PROXY_UA_PROFILES.vlc,
+          ...(safeRefererStr ? { Referer: safeRefererStr } : {}),
+        },
+      });
+    }
+
+    // Attempt 5: Optional server-side regional Edge Relay Worker
+    if (safeRelayStr && !cachedProfile?.viaRelay) {
+      attempts.push({
+        uaKey: 'chrome',
+        ref: safeRefererStr,
+        geoKey: effectiveGeoKey,
+        viaRelay: true,
+        headers: {
+          ...baseHeaders,
+          'User-Agent': PROXY_UA_PROFILES.chrome,
+        },
+      });
+    }
+
+    let upstream: Response | null = null;
+    let winningUaKey: 'chrome' | 'exo' | 'vlc' = primaryUaKey;
+    let winningRef: string | undefined = safeRefererStr;
+    let winningGeoKey: string | undefined = effectiveGeoKey;
+    let lastFetchErr: unknown = null;
+
+    for (let i = 0; i < attempts.length; i++) {
+      const att = attempts[i];
+      const attemptTimeoutMs = i === 0 ? 7500 : 6000;
+      const attemptCtrl = new AbortController();
+      const attemptTimer = setTimeout(() => attemptCtrl.abort(new Error('Attempt timeout')), attemptTimeoutMs);
+      const onParentAbort = () => attemptCtrl.abort();
+      connectController.signal.addEventListener('abort', onParentAbort, { once: true });
+
+      try {
+        const targetFetchUrl =
+          att.viaRelay && safeRelayStr
+            ? `${safeRelayStr}${safeRelayStr.includes('?') ? '&' : '?'}url=${encodeURIComponent(safeUrl.toString())}`
+            : safeUrl.toString();
+
+        const resp = await fetch(targetFetchUrl, {
+          headers: att.headers,
+          redirect: 'follow',
+          signal: attemptCtrl.signal,
+        });
+        clearTimeout(attemptTimer);
+        connectController.signal.removeEventListener('abort', onParentAbort);
+
+        // Capture any upstream session cookies immediately so subsequent refreshes stay authorized
+        storeUpstreamCookies(safeUrl.hostname, resp.headers);
+        if (resp.url) {
+          try {
+            storeUpstreamCookies(new URL(resp.url).hostname, resp.headers);
+          } catch {
+            // ignore
+          }
+        }
+
+        upstream = resp;
+        winningUaKey = att.uaKey;
+        winningRef = att.ref;
+        winningGeoKey = att.geoKey;
+        if (resp.ok) {
+          rememberWinningHostProfile(safeUrl.hostname, {
+            uaKey: att.uaKey,
+            geoKey: att.geoKey,
+            referer: hostHint?.noReferer ? undefined : att.ref,
+            viaRelay: att.viaRelay,
+          });
+          break;
+        }
+        const retryableBlock =
+          resp.status === 401 || resp.status === 403 || resp.status === 406 || resp.status === 451;
+        if (!retryableBlock) break;
+        void resp.body?.cancel().catch(() => {});
+      } catch (err) {
+        clearTimeout(attemptTimer);
+        connectController.signal.removeEventListener('abort', onParentAbort);
+        lastFetchErr = err;
+        if (connectController.signal.aborted) break;
+      }
+    }
+
+    clearTimeout(overallTimer);
+
+    if (!upstream || !upstream.ok || !upstream.body) {
+      if (!upstream && lastFetchErr) {
+        res.status(504).json({ error: lastFetchErr instanceof Error ? lastFetchErr.message : 'Upstream connection failed' });
+        return;
+      }
+      const upstreamStatus = upstream?.status ?? 502;
+      const isGeoBlock = upstreamStatus === 403 || upstreamStatus === 451;
+      res.status(isGeoBlock ? 451 : 502).json({
+        error: isGeoBlock
+          ? `Stream restricted in this region (HTTP ${upstreamStatus}). Switching to backup server.`
+          : `Upstream stream returned HTTP ${upstreamStatus}`,
+        geoBlocked: isGeoBlock,
+      });
       return;
     }
 
     const contentType = upstream.headers.get('content-type') || 'application/octet-stream';
+    const lowerPath = safeUrl.pathname.toLowerCase();
     const declaredPlaylist =
       contentType.includes('mpegurl') ||
-      safeUrl.pathname.toLowerCase().endsWith('.m3u8') ||
-      safeUrl.pathname.toLowerCase().endsWith('.m3u');
+      lowerPath.endsWith('.m3u8') ||
+      lowerPath.endsWith('.m3u');
+    const isDashManifest = contentType.includes('dash+xml') || lowerPath.endsWith('.mpd');
+    const isKnownBinaryMedia =
+      !declaredPlaylist &&
+      !isDashManifest &&
+      (/\.(ts|m4s|mp4|m4a|m4v|aac|webm|key|cmfv|cmfa)$/i.test(lowerPath) ||
+        contentType.includes('video/') ||
+        contentType.includes('audio/') ||
+        contentType.includes('mp2t'));
 
-    res.setHeader('Cache-Control', 'no-store');
+    if (isKnownBinaryMedia) {
+      res.setHeader('Cache-Control', 'public, max-age=15');
+    } else {
+      // Live HLS/DASH playlists MUST never be cached by browser/CDN or playback freezes after 10-12 seconds
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
     res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Expose-Headers', '*');
+    res.setHeader('X-Accel-Buffering', 'no');
 
     const base = upstream.url || safeUrl.toString();
 
     if (declaredPlaylist) {
       const text = await upstream.text();
       res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
-      res.send(rewriteM3u8Manifest(text, base, safeRefererStr));
+      res.send(
+        rewriteM3u8Manifest(
+          text,
+          base,
+          proxyPrefix,
+          hostHint?.noReferer ? undefined : winningRef,
+          winningUaKey,
+          winningGeoKey,
+          safeRelayStr
+        )
+      );
+      return;
+    }
+
+    if (isDashManifest) {
+      const xml = await upstream.text();
+      res.setHeader('Content-Type', 'application/dash+xml; charset=utf-8');
+      res.send(xml);
+      return;
+    }
+
+    // Fast-path binary video/audio segments (.ts, .m4s, .mp4) directly with zero text-sniffing overhead to prevent live lag
+    if (isKnownBinaryMedia) {
+      if (upstream.status === 206) {
+        res.status(206);
+        const cr = upstream.headers.get('content-range');
+        if (cr) res.setHeader('Content-Range', cr);
+      }
+      const ar = upstream.headers.get('accept-ranges');
+      if (ar) res.setHeader('Accept-Ranges', ar);
+      const cl = upstream.headers.get('content-length');
+      if (cl) res.setHeader('Content-Length', cl);
+      res.setHeader('Content-Type', contentType);
+
+      const webStream = upstream.body as unknown as import('node:stream/web').ReadableStream;
+      const directStream = Readable.fromWeb(webStream);
+      directStream.on('error', () => {
+        if (!res.headersSent) res.status(502).end();
+        else res.end();
+      });
+      res.on('close', () => {
+        if (!res.writableEnded) {
+          directStream.destroy();
+        }
+      });
+      directStream.pipe(res);
       return;
     }
 
@@ -690,9 +1250,29 @@ app.get('/api/tv/proxy', async (req, res) => {
       }
       const text = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
       res.setHeader('Content-Type', 'application/vnd.apple.mpegurl; charset=utf-8');
-      res.send(rewriteM3u8Manifest(text, base, safeRefererStr));
+      res.send(
+        rewriteM3u8Manifest(
+          text,
+          base,
+          proxyPrefix,
+          hostHint?.noReferer ? undefined : winningRef,
+          winningUaKey,
+          winningGeoKey,
+          safeRelayStr
+        )
+      );
       return;
     }
+
+    if (upstream.status === 206) {
+      res.status(206);
+      const cr = upstream.headers.get('content-range');
+      if (cr) res.setHeader('Content-Range', cr);
+    }
+    const ar = upstream.headers.get('accept-ranges');
+    if (ar) res.setHeader('Accept-Ranges', ar);
+    const cl = upstream.headers.get('content-length');
+    if (cl) res.setHeader('Content-Length', cl);
 
     res.setHeader('Content-Type', contentType);
     const nodeStream = Readable.from(
@@ -709,17 +1289,22 @@ app.get('/api/tv/proxy', async (req, res) => {
       if (!res.headersSent) res.status(502).end();
       else res.end();
     });
-    req.on('close', () => {
-      void reader.cancel().catch(() => {});
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        void reader.cancel().catch(() => {});
+      }
     });
     nodeStream.pipe(res);
   } catch (err) {
-    clearTimeout(connectTimer);
+    clearTimeout(overallTimer);
     if (!res.headersSent) {
       res.status(504).json({ error: err instanceof Error ? err.message : 'Stream proxy timeout' });
     }
   }
-});
+};
+
+app.get('/api/tv/proxy', handleStreamProxy);
+app.get('/api/proxy', handleStreamProxy);
 
 // User Authentication (Email + Password, Persistent HttpOnly Sessions, Instant Sync)
 app.post('/api/auth/signup', (req, res) => {
@@ -1381,9 +1966,95 @@ app.delete('/api/admin/iptv/references/:id', requireAdmin, (req, res) => {
 
 app.get('/api/admin/iptv/channels', requireAdmin, (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+  const category = typeof req.query.category === 'string' ? req.query.category : undefined;
   const multiSourceOnly = req.query.multiSourceOnly === 'true';
-  const limit = req.query.limit ? Number(req.query.limit) : 50;
-  res.json({ channels: channelAggregator.getAdminChannels({ q, multiSourceOnly, limit }) });
+  const workableOnly = req.query.workableOnly === 'true';
+  const limit = req.query.limit ? Number(req.query.limit) : 60;
+  res.json({ channels: channelAggregator.getAdminChannels({ q, category, multiSourceOnly, workableOnly, limit }) });
+});
+
+app.post('/api/admin/iptv/channels', requireAdmin, async (req, res) => {
+  try {
+    const { name, stream_url, backup_urls, logo, country, group, category, is_uhd } = req.body || {};
+    if (typeof name !== 'string' || typeof stream_url !== 'string' || !name.trim() || !stream_url.trim()) {
+      res.status(400).json({ error: 'Channel name and primary stream URL are required' });
+      return;
+    }
+    const channel = await channelAggregator.addSingleChannel({
+      name,
+      stream_url,
+      backup_urls: Array.isArray(backup_urls) ? backup_urls.filter((x): x is string => typeof x === 'string') : undefined,
+      logo: typeof logo === 'string' ? logo : undefined,
+      country: typeof country === 'string' ? country : undefined,
+      group: typeof group === 'string' ? group : undefined,
+      category,
+      is_uhd: typeof is_uhd === 'boolean' ? is_uhd : undefined,
+    });
+    res.status(201).json({ channel, overview: channelAggregator.getAdminOverview() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to add channel' });
+  }
+});
+
+app.put('/api/admin/iptv/channels/:id', requireAdmin, async (req, res) => {
+  try {
+    const { name, category, country, group, logo, is_uhd } = req.body || {};
+    const channel = await channelAggregator.updateChannel(req.params.id, {
+      name: typeof name === 'string' ? name : undefined,
+      category,
+      country: typeof country === 'string' ? country : undefined,
+      group: typeof group === 'string' ? group : undefined,
+      logo: typeof logo === 'string' ? logo : undefined,
+      is_uhd: typeof is_uhd === 'boolean' ? is_uhd : undefined,
+    });
+    res.json({ channel, overview: channelAggregator.getAdminOverview() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to update channel' });
+  }
+});
+
+app.post('/api/admin/iptv/channels/:id/move', requireAdmin, (req, res) => {
+  try {
+    const { direction, targetCategory, position, orderedVisibleIds } = req.body || {};
+    const channel = channelAggregator.moveChannel(req.params.id, {
+      direction: direction === 'up' || direction === 'down' || direction === 'top' ? direction : undefined,
+      targetCategory,
+      position: typeof position === 'number' ? position : undefined,
+      orderedVisibleIds: Array.isArray(orderedVisibleIds)
+        ? orderedVisibleIds.filter((x): x is string => typeof x === 'string')
+        : undefined,
+    });
+    res.json({ channel, overview: channelAggregator.getAdminOverview() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to move channel' });
+  }
+});
+
+app.delete('/api/admin/iptv/channels/:id', requireAdmin, (req, res) => {
+  const removed = channelAggregator.removeChannel(req.params.id);
+  if (!removed) {
+    res.status(404).json({ error: 'Channel not found' });
+    return;
+  }
+  res.json({ removed: true, overview: channelAggregator.getAdminOverview() });
+});
+
+app.post('/api/admin/iptv/channels/:id/probe', requireAdmin, async (req, res) => {
+  try {
+    const channel = await channelAggregator.checkChannelHealth(req.params.id);
+    if (!channel) {
+      res.status(404).json({ error: 'Channel not found' });
+      return;
+    }
+    res.json({ channel, overview: channelAggregator.getAdminOverview() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Channel stream probe failed' });
+  }
+});
+
+app.post('/api/admin/iptv/purge-adults', requireAdmin, (_req, res) => {
+  const result = channelAggregator.purgeAdultChannels(true);
+  res.json({ ...result, overview: channelAggregator.getAdminOverview() });
 });
 
 app.get('/api/admin/iptv/duplicates', requireAdmin, (_req, res) => {
@@ -1643,6 +2314,177 @@ app.put('/api/admin/hero-config', requireAdmin, async (req, res) => {
 
 mountUserAccountRoutes(app);
 
+// ============================================================================
+// Autonomous 24/7 Verification Engine, Watch Party & Admin Command Center APIs
+// ============================================================================
+app.get('/api/platform/matches', (_req, res) => {
+  const cached = realtimeScheduler.cache.get('platform:matches');
+  const matches = Array.isArray(cached) ? cached : consensusEngine.getMatches();
+  res.json({
+    matches,
+    reports: consensusEngine.getConsensusReports(),
+    serverTime: new Date().toISOString(),
+  });
+});
+
+app.get('/api/platform/matches/:matchId', (req, res) => {
+  const matchId = decodeURIComponent(req.params.matchId || '');
+  const match = consensusEngine.getMatchById(matchId) || consensusEngine.getMatches()[0];
+  if (!match) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  res.json({ match });
+});
+
+app.get('/api/platform/streams', (req, res) => {
+  const includeAll = req.query.all === '1';
+  const channels = streamHealthProber.getChannels(!includeAll);
+  const enriched = channels.map((ch) => {
+    const active = ch.sources[ch.activeSourceIndex] || ch.sources[0];
+    const token = active
+      ? streamHealthProber.createSignedStreamToken(ch.id, active.id, active.url, 600)
+      : null;
+    return {
+      ...ch,
+      signedActiveUrl: active?.requiresProxy ? token?.proxiedUrl || active.url : active?.url || '',
+      tokenExpiresAt: token?.exp || null,
+    };
+  });
+  res.json({
+    channels: enriched,
+    serverTime: new Date().toISOString(),
+  });
+});
+
+app.post('/api/platform/token', (req, res) => {
+  const { channelId, sourceId } = req.body || {};
+  const channel = streamHealthProber.getChannelById(String(channelId || ''));
+  if (!channel) {
+    res.status(404).json({ error: 'Channel not found' });
+    return;
+  }
+  const source =
+    (sourceId ? channel.sources.find((s) => s.id === String(sourceId)) : null) ||
+    channel.sources[channel.activeSourceIndex] ||
+    channel.sources[0];
+  if (!source) {
+    res.status(404).json({ error: 'No active source available' });
+    return;
+  }
+  const signed = streamHealthProber.createSignedStreamToken(channel.id, source.id, source.url, 300);
+  res.json({
+    ...signed,
+    playbackUrl: source.requiresProxy ? signed.proxiedUrl : source.url,
+    protocol: source.protocol,
+    cdnName: source.cdnName,
+  });
+});
+
+app.get('/api/platform/watch-party/:roomId', (req, res) => {
+  const roomId = decodeURIComponent(req.params.roomId || 'global-match');
+  res.json(realtimeScheduler.getPartySnapshot(roomId));
+});
+
+app.get('/api/admin/command-center', requireAdmin, (_req, res) => {
+  res.json({
+    matches: consensusEngine.getMatches(),
+    reports: consensusEngine.getConsensusReports(),
+    channels: streamHealthProber.getChannels(false),
+    auditLogs: realtimeScheduler.getAuditLogs(80),
+    telemetry: realtimeScheduler.getTelemetrySnapshot(),
+    serverTime: new Date().toISOString(),
+  });
+});
+
+app.post('/api/admin/consensus/override', requireAdmin, (req, res) => {
+  const { matchId, homeScore, awayScore, minute, status } = req.body || {};
+  if (!matchId || typeof homeScore !== 'number' || typeof awayScore !== 'number') {
+    res.status(400).json({ error: 'matchId, homeScore, and awayScore are required' });
+    return;
+  }
+  const updated = consensusEngine.applyManualOverride({
+    matchId: String(matchId),
+    homeScore,
+    awayScore,
+    minute: typeof minute === 'number' ? minute : 0,
+    status,
+    actor: 'Admin Operator',
+  });
+  if (!updated) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  realtimeScheduler.broadcastToChannel('scores', {
+    type: 'scores:update',
+    matches: consensusEngine.getMatches(),
+    reports: consensusEngine.getConsensusReports(),
+  });
+  res.json({ ok: true, match: updated });
+});
+
+app.post('/api/admin/consensus/resync', requireAdmin, async (req, res) => {
+  const { matchId } = req.body || {};
+  if (!matchId) {
+    const result = await consensusEngine.runConsensusCycle();
+    realtimeScheduler.broadcastToChannel('scores', {
+      type: 'scores:update',
+      matches: result.matches,
+      reports: result.reports,
+    });
+    res.json({ ok: true, reports: result.reports });
+    return;
+  }
+  const report = await consensusEngine.forceResyncMatch(String(matchId), 'Admin Operator');
+  if (!report) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  realtimeScheduler.broadcastToChannel('scores', {
+    type: 'scores:update',
+    matches: consensusEngine.getMatches(),
+    reports: consensusEngine.getConsensusReports(),
+  });
+  res.json({ ok: true, report });
+});
+
+app.post('/api/admin/streams/switch', requireAdmin, (req, res) => {
+  const { channelId, sourceId } = req.body || {};
+  if (!channelId || !sourceId) {
+    res.status(400).json({ error: 'channelId and sourceId are required' });
+    return;
+  }
+  const updated = streamHealthProber.manualSwitchSource(String(channelId), String(sourceId), 'Admin Operator');
+  if (!updated) {
+    res.status(404).json({ error: 'Channel or source not found' });
+    return;
+  }
+  res.json({ ok: true, channel: updated });
+});
+
+app.post('/api/admin/streams/import', requireAdmin, async (req, res) => {
+  const { rawText } = req.body || {};
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    res.status(400).json({ error: 'Provide .m3u or JSON stream payload' });
+    return;
+  }
+  const summary = await streamHealthProber.importSources(rawText, 'Admin Operator');
+  realtimeScheduler.broadcastToChannel('streams', {
+    type: 'streams:snapshot',
+    channels: streamHealthProber.getChannels(true),
+  });
+  res.json({ ok: true, ...summary, channels: streamHealthProber.getChannels(false) });
+});
+
+app.post('/api/admin/streams/scan-dead', requireAdmin, async (_req, res) => {
+  const summary = await streamHealthProber.runDeadLinkCleanerBot('Admin Operator');
+  realtimeScheduler.broadcastToChannel('streams', {
+    type: 'streams:snapshot',
+    channels: streamHealthProber.getChannels(true),
+  });
+  res.json({ ok: true, ...summary, channels: streamHealthProber.getChannels(false) });
+});
+
 // Unmatched API routes return clean JSON 404 instead of SPA HTML
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });
@@ -1714,6 +2556,34 @@ export class ErrorOverlay extends HTMLElement {}
   });
 }
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`GoalLive server listening on http://0.0.0.0:${PORT}`);
+// Connect GoalLive live fixtures feed into the 24/7 Multi-Source Consensus Engine
+consensusEngine.registerExternalFeedProvider(() => {
+  try {
+    const live = goalLiveService.getMatches({ status: 'live' });
+    return live.slice(0, 6).map((m) => ({
+      id: m.id,
+      league: m.league_name || 'Live Football',
+      leagueCountry: 'International',
+      venue: m.venue || 'Stadium',
+      kickoffIso: m.kickoff || new Date().toISOString(),
+      status: m.status || 'LIVE',
+      minute: Number(m.minute || 0),
+      homeName: m.home_name,
+      awayName: m.away_name,
+      homeScore: Number(m.home_score ?? 0),
+      awayScore: Number(m.away_score ?? 0),
+      homeLogo: m.home_logo,
+      awayLogo: m.away_logo,
+    }));
+  } catch {
+    return [];
+  }
+});
+
+const httpServer = http.createServer(app);
+realtimeScheduler.attachWebSocketServer(httpServer);
+realtimeScheduler.start();
+
+httpServer.listen(PORT, '0.0.0.0', () => {
+  console.log(`GoalLive server + Realtime WS listening on http://0.0.0.0:${PORT}`);
 });

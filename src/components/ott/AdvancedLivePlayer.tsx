@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Activity,
   Airplay,
@@ -7,6 +8,7 @@ import {
   Headphones,
   Lock,
   Maximize,
+  Maximize2,
   Minimize,
   Pause,
   Play,
@@ -16,11 +18,13 @@ import {
   Server,
   Shield,
   SlidersHorizontal,
+  Sparkles,
   Subtitles,
   Sun,
   Unlock,
   Volume2,
   VolumeX,
+  Zap,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useTvPlayer } from '../../context/TvPlayerContext';
@@ -41,15 +45,34 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
   const {
     activeChannel,
     activeSourceInfo,
+    channelSources,
     connectionStatus,
+    isScanningServers,
+    catchStatusText,
+    activeEngine,
+    preferredEngine,
+    setPreferredEngine,
+    autoplayMuted,
+    mode,
+    setMode,
     isPlaying,
     isMuted,
     useProxy,
     errorMsg,
+    hlsLevels,
+    selectedHlsLevel,
+    setHlsLevel,
+    audioTracks,
+    selectAudioTrack,
+    textTracks,
+    selectedTextTrackId,
+    selectTextTrack,
     toggleMute,
+    unmuteFromAutoplay,
     retryWithProxy,
     retryPlaybackSession,
     switchToNextSource,
+    selectServer,
     attachInlineContainer,
   } = useTvPlayer();
 
@@ -66,12 +89,13 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
   const [audioTrack, setAudioTrack] = useState<'Stadium English' | 'Spanish' | 'Crowd Ambient'>('Stadium English');
   const [captionMode, setCaptionMode] = useState<'Off' | 'English CC' | 'Spanish CC'>('Off');
   const [showStats, setShowStats] = useState(false);
+  const [showAllServers, setShowAllServers] = useState(false);
   const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [dvrOffsetSec, setDvrOffsetSec] = useState(0); // 0 = LIVE edge, negative = time-shift back
   const [gestureHud, setGestureHud] = useState<{ kind: 'brightness' | 'volume' | 'seek'; text: string } | null>(null);
   const [castNotice, setCastNotice] = useState<string | null>(null);
-  const [telemetry, setTelemetry] = useState({ fps: 60, bitrateMbps: 8.4, bufferSec: 12.4, latencyMs: 420 });
+  const [telemetry, setTelemetry] = useState({ resolution: 'Auto', bitrateMbps: 0, bufferSec: 0, latencyMs: 0 });
 
   const touchStartRef = useRef<{ x: number; y: number; startBrightness: number; startVolume: number } | null>(null);
   const lastTapRef = useRef<{ time: number; side: 'left' | 'right' } | null>(null);
@@ -105,23 +129,26 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
     v.style.transform = aspectMode === 'cinema' ? 'scale(1.14)' : 'none';
   }, [volume, aspectMode, activeChannel, getActiveVideo]);
 
-  // Real-time Stats for Nerds telemetry ticker
+  // Real-time Stats for Nerds telemetry ticker (reads real video element & source metrics)
   useEffect(() => {
     if (!showStats) return;
-    const id = window.setInterval(() => {
+    const sample = () => {
       const v = getActiveVideo();
-      let bufSec = 10.5;
+      let bufSec = 0;
       if (v && v.buffered.length > 0) {
         bufSec = Math.max(0, v.buffered.end(v.buffered.length - 1) - v.currentTime);
       }
-      const bw = activeSourceInfo?.bandwidthBps ? activeSourceInfo.bandwidthBps / 1_000_000 : 7.8 + Math.random() * 1.4;
+      const dims = v && v.videoWidth > 0 && v.videoHeight > 0 ? `${v.videoWidth}x${v.videoHeight}` : activeSourceInfo?.quality || qualityPreset;
+      const bw = activeSourceInfo?.bandwidthBps ? activeSourceInfo.bandwidthBps / 1_000_000 : 0;
       setTelemetry({
-        fps: qualityPreset === '480p' ? 30 : 60,
+        resolution: dims,
         bitrateMbps: Number(bw.toFixed(1)),
         bufferSec: Number(bufSec.toFixed(1)),
-        latencyMs: activeSourceInfo?.latencyMs || Math.round(310 + Math.random() * 140),
+        latencyMs: activeSourceInfo?.latencyMs || 0,
       });
-    }, 1000);
+    };
+    sample();
+    const id = window.setInterval(sample, 1000);
     return () => window.clearInterval(id);
   }, [showStats, activeSourceInfo, qualityPreset, getActiveVideo]);
 
@@ -303,6 +330,9 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
                 {dvrOffsetSec < -5 ? `DVR ${dvrOffsetSec}s` : 'LIVE'}
               </span>
               <span className="truncate font-heading font-bold">{activeChannel.name}</span>
+              <span className="hidden rounded bg-[#3B82F6]/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#93C5FD] sm:inline">
+                {activeEngine}
+              </span>
               <span className="hidden rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[#22C55E] sm:inline">
                 {activeSourceInfo?.quality || qualityPreset}
               </span>
@@ -351,39 +381,66 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
           </div>
         )}
 
+        {/* Smart Auto-Catch Scanning HUD */}
+        {activeChannel && isScanningServers && !isPlaying && !errorMsg && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-black/55 px-4 text-center backdrop-blur-[2px]">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#22C55E]/50 bg-[#0B1220]/90 shadow-lg">
+              <RefreshCw className="h-5 w-5 animate-spin text-[#22C55E]" />
+            </div>
+            <p className="font-heading text-xs font-extrabold tracking-wide text-white sm:text-sm">
+              {catchStatusText || `Connecting to ${activeChannel.name}...`}
+            </p>
+            <p className="font-mono text-[10px] text-slate-300">
+              Smart Auto-Catch · Testing fastest working server
+            </p>
+          </div>
+        )}
+
+        {/* Mobile Autoplay Unmute Prompt */}
+        {activeChannel && autoplayMuted && isMuted && isPlaying && !errorMsg && (
+          <button
+            type="button"
+            onClick={unmuteFromAutoplay}
+            className="absolute right-3 bottom-14 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#22C55E]/60 bg-[#0B1220]/90 px-3.5 py-1.5 text-xs font-bold text-white shadow-xl backdrop-blur hover:bg-[#22C55E] hover:text-[#052e16]"
+          >
+            <Volume2 className="h-3.5 w-3.5" />
+            <span>Tap to Unmute</span>
+          </button>
+        )}
+
         {/* Toggleable Stats for Nerds Telemetry HUD */}
         {showStats && activeChannel && (
-          <div className="absolute left-3 top-12 z-20 w-60 rounded-xl border border-white/15 bg-black/85 p-3 font-mono text-[10px] text-slate-200 backdrop-blur">
+          <div className="absolute left-3 top-12 z-20 w-64 rounded-xl border border-white/15 bg-black/85 p-3 font-mono text-[10px] text-slate-200 backdrop-blur">
             <div className="mb-1.5 flex items-center justify-between font-bold text-[#22C55E]">
-              <span>STATS FOR NERDS</span>
+              <span>STREAM TELEMETRY</span>
               <button type="button" onClick={() => setShowStats(false)} className="text-slate-400 hover:text-white">
                 ✕
               </button>
             </div>
             <div className="space-y-1 tabular-nums">
               <div className="flex justify-between">
-                <span className="text-slate-400">Resolution:</span>
-                <span>{activeSourceInfo?.quality || qualityPreset}</span>
+                <span className="text-slate-400">Decoder:</span>
+                <span>{activeEngine}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Frame Rate:</span>
-                <span>{telemetry.fps} fps</span>
+                <span className="text-slate-400">Resolution:</span>
+                <span>{telemetry.resolution}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Bitrate:</span>
-                <span>{telemetry.bitrateMbps} Mbps</span>
+                <span>{telemetry.bitrateMbps > 0 ? `${telemetry.bitrateMbps} Mbps` : 'Adaptive'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Buffer Health:</span>
+                <span className="text-slate-400">Buffer:</span>
                 <span>{telemetry.bufferSec} s</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-400">Glass Latency:</span>
-                <span>{telemetry.latencyMs} ms</span>
+                <span className="text-slate-400">Server Ping:</span>
+                <span>{telemetry.latencyMs > 0 ? `${telemetry.latencyMs} ms` : 'Live'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-400">Transport:</span>
-                <span>{useProxy ? 'HTTPS Proxy HLS' : 'Direct HLS'}</span>
+                <span>{useProxy ? 'Smart Proxy' : 'Direct'}</span>
               </div>
             </div>
           </div>
@@ -393,13 +450,21 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
         {errorMsg && activeChannel && (
           <div className="absolute inset-x-4 bottom-4 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EF4444]/50 bg-[#0B1220]/95 px-4 py-3 text-xs text-white shadow-xl">
             <span className="text-rose-200">{errorMsg}</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={retryPlaybackSession}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#22C55E] px-3 py-1.5 font-bold text-[#052e16]"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Auto-Catch
+              </button>
               <button
                 type="button"
                 onClick={switchToNextSource}
                 className="rounded-lg bg-[#3B82F6] px-3 py-1.5 font-bold text-white"
               >
-                Backup Server
+                Next Server
               </button>
               <button
                 type="button"
@@ -407,13 +472,6 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
                 className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-white"
               >
                 {useProxy ? 'Try Direct' : 'Use Proxy'}
-              </button>
-              <button
-                type="button"
-                onClick={retryPlaybackSession}
-                className="rounded-lg bg-[#22C55E] px-3 py-1.5 font-bold text-[#052e16]"
-              >
-                Retry
               </button>
             </div>
           </div>
@@ -505,28 +563,139 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
 
             {/* Pro Broadcast Tools */}
             <div className="flex flex-wrap items-center gap-1.5">
+              {/* Working-First Server Switcher (S1, S2, S3, S4 + extra backup cycle) */}
+              <div className="inline-flex items-center rounded-lg border border-white/10 bg-[#1E293B] p-0.5">
+                {channelSources.length > 0
+                  ? channelSources.slice(0, 4).map((srv, idx) => {
+                      const active = activeSourceInfo?.sourceId === srv.sourceId;
+                      const dotClass = srv.working
+                        ? 'bg-[#22C55E]'
+                        : srv.status === 'offline'
+                        ? 'bg-[#EF4444]/80'
+                        : 'bg-slate-400';
+                      const statusLabel = srv.working
+                        ? 'Working'
+                        : srv.status === 'offline'
+                        ? 'Offline'
+                        : 'Ready';
+                      const latencyLabel = srv.latencyMs ? ` · ${srv.latencyMs}ms` : '';
+                      return (
+                        <button
+                          key={srv.sourceId}
+                          type="button"
+                          onClick={() => {
+                            if (!active) selectServer(srv.sourceId);
+                          }}
+                          title={`Server S${srv.sourceNumber} · ${statusLabel}${latencyLabel}${srv.quality ? ` · ${srv.quality}` : ''}`}
+                          className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
+                            active
+                              ? 'bg-[#3B82F6] text-white'
+                              : srv.status === 'offline'
+                              ? 'text-slate-400/70 hover:bg-white/10 hover:text-white'
+                              : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          {idx === 0 && <Server className="h-3 w-3" />}
+                          <span>S{srv.sourceNumber}</span>
+                          <span className={`h-1.5 w-1.5 rounded-full ${dotClass}`} />
+                        </button>
+                      );
+                    })
+                  : Array.from(
+                      { length: Math.min(4, Math.max(1, activeSourceInfo?.totalSources || 1)) },
+                      (_, idx) => {
+                        const num = idx + 1;
+                        const active = (activeSourceInfo?.sourceNumber || 1) === num;
+                        return (
+                          <button
+                            key={num}
+                            type="button"
+                            onClick={() => {
+                              if (!active) switchToNextSource();
+                            }}
+                            title={`Switch to Server ${num}`}
+                            className={`inline-flex h-8 items-center gap-1 rounded-md px-2 text-[11px] font-bold transition ${
+                              active
+                                ? 'bg-[#3B82F6] text-white'
+                                : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                            }`}
+                          >
+                            {idx === 0 && <Server className="h-3 w-3" />}
+                            <span>S{num}</span>
+                          </button>
+                        );
+                      }
+                    )}
+                {Math.max(channelSources.length, activeSourceInfo?.totalSources || 1) > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllServers((v) => !v)}
+                    title="View all available servers for this channel"
+                    className={`inline-flex h-8 items-center rounded-md px-2 text-[10px] font-bold transition ${
+                      showAllServers ? 'bg-[#22C55E] text-[#052e16]' : 'text-[#22C55E] hover:bg-white/10'
+                    }`}
+                  >
+                    +{Math.max(channelSources.length, activeSourceInfo?.totalSources || 1) - 4}
+                  </button>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={switchToNextSource}
-                title="Switch to Backup Stream Server"
-                className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-[#1E293B] px-2.5 text-[11px] font-bold text-[#3B82F6] hover:border-[#3B82F6]"
+                onClick={retryPlaybackSession}
+                title="Deep-scan all servers and auto-catch the fastest working stream"
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#22C55E]/40 bg-[#22C55E]/15 px-2.5 text-[11px] font-bold text-[#22C55E] hover:bg-[#22C55E] hover:text-[#052e16]"
               >
-                <Server className="h-3.5 w-3.5" />
-                <span>
-                  Server {activeSourceInfo?.sourceNumber || 1}/{activeSourceInfo?.totalSources || 1}
-                </span>
+                <Zap className="h-3.5 w-3.5" />
+                <span>Auto-Catch</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPreferredEngine(preferredEngine === 'shaka' ? 'hls' : 'shaka')}
+                title="Switch streaming engine between Google Shaka Player and HLS.js"
+                className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                  preferredEngine === 'shaka'
+                    ? 'border-[#3B82F6]/60 bg-[#3B82F6]/20 text-[#93C5FD]'
+                    : 'border-white/10 bg-[#1E293B] text-slate-300'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>{preferredEngine === 'shaka' ? 'Shaka' : 'HLS.js'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={retryWithProxy}
-                title="Toggle HTTPS Stream Proxy"
+                title="Toggle Smart Proxy vs Direct stream transport"
                 className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold ${
                   useProxy ? 'border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]' : 'border-white/10 bg-[#1E293B] text-slate-300'
                 }`}
               >
                 <Shield className="h-3.5 w-3.5" />
-                Proxy
+                {useProxy ? 'Proxy' : 'Direct'}
+              </button>
+
+              <Link
+                to={`/tv/studio${activeChannel ? `?channel=${encodeURIComponent(activeChannel.id)}` : ''}`}
+                title="Open 10-Foot Full-Viewport Shaka Theater Studio on this channel"
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-2.5 text-[11px] font-bold text-[#93C5FD] transition hover:bg-[#3B82F6] hover:text-white"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Theater</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setMode(mode === 'mini' ? 'inline' : 'mini')}
+                title="Dock live stream into draggable bottom-right Float PiP mini-player"
+                className={`inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold transition ${
+                  mode === 'mini'
+                    ? 'border-[#22C55E] bg-[#22C55E] text-[#052e16]'
+                    : 'border-white/10 bg-[#1E293B] text-slate-200 hover:border-[#22C55E]'
+                }`}
+              >
+                <span>{mode === 'mini' ? 'Stage View' : 'Float PiP'}</span>
               </button>
 
               <button
@@ -616,6 +785,57 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
             </div>
           </div>
 
+          {showAllServers && channelSources.length > 0 && (
+            <div className="rounded-xl border border-white/10 bg-[#111827] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  All Servers ({channelSources.length}) · Working Servers Ranked First
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAllServers(false)}
+                  className="text-[10px] font-bold text-slate-400 hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
+                {channelSources.map((srv) => {
+                  const active = activeSourceInfo?.sourceId === srv.sourceId;
+                  const dotClass = srv.working
+                    ? 'bg-[#22C55E]'
+                    : srv.status === 'offline'
+                    ? 'bg-[#EF4444]/80'
+                    : 'bg-slate-400';
+                  return (
+                    <button
+                      key={srv.sourceId}
+                      type="button"
+                      onClick={() => {
+                        selectServer(srv.sourceId);
+                        setShowAllServers(false);
+                      }}
+                      className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-left text-[11px] transition ${
+                        active
+                          ? 'border-[#3B82F6] bg-[#3B82F6]/20 text-white'
+                          : 'border-white/10 bg-[#1E293B]/70 text-slate-200 hover:border-white/25'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-bold">
+                        <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                        <span>S{srv.sourceNumber}</span>
+                        <span className="font-mono text-[9px] uppercase text-slate-400">{srv.protocol}</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                        {srv.working ? (srv.latencyMs ? `${srv.latencyMs}ms` : 'OK') : srv.status}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {castNotice && (
             <div className="rounded-lg border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-3 py-2 text-[11px] text-sky-200">
               {castNotice}
@@ -627,40 +847,84 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
             <div className="grid grid-cols-1 gap-3 rounded-xl border border-white/10 bg-[#111827] p-3 sm:grid-cols-3">
               <div>
                 <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Quality / Bitrate
+                  Quality / HLS Levels
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {(['Auto', '4K UHD', '1080p 60fps', '720p', '480p'] as const).map((q) => (
-                    <button
-                      key={q}
-                      type="button"
-                      onClick={() => setQualityPreset(q)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-bold ${
-                        qualityPreset === q ? 'bg-[#22C55E] text-[#052e16]' : 'bg-[#1E293B] text-slate-300'
-                      }`}
-                    >
-                      {q}
-                    </button>
-                  ))}
+                  {hlsLevels.length > 1
+                    ? hlsLevels.map((lvl) => (
+                        <button
+                          key={lvl.index}
+                          type="button"
+                          onClick={() => {
+                            setHlsLevel(lvl.index);
+                            setQualityPreset(
+                              lvl.index === -1
+                                ? 'Auto'
+                                : lvl.height >= 2160
+                                ? '4K UHD'
+                                : lvl.height >= 1080
+                                ? '1080p 60fps'
+                                : lvl.height >= 720
+                                ? '720p'
+                                : '480p'
+                            );
+                          }}
+                          className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                            selectedHlsLevel === lvl.index
+                              ? 'bg-[#22C55E] text-[#052e16]'
+                              : 'bg-[#1E293B] text-slate-300'
+                          }`}
+                        >
+                          {lvl.label}
+                        </button>
+                      ))
+                    : (['Auto', '1080p 60fps', '720p', '480p'] as const).map((q) => (
+                        <button
+                          key={q}
+                          type="button"
+                          onClick={() => {
+                            setQualityPreset(q);
+                            setHlsLevel(-1);
+                          }}
+                          className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                            qualityPreset === q ? 'bg-[#22C55E] text-[#052e16]' : 'bg-[#1E293B] text-slate-300'
+                          }`}
+                        >
+                          {q}
+                        </button>
+                      ))}
                 </div>
               </div>
               <div>
                 <div className="mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  Audio Track
+                  Audio Track ({activeEngine})
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {(['Stadium English', 'Spanish', 'Crowd Ambient'] as const).map((tr) => (
-                    <button
-                      key={tr}
-                      type="button"
-                      onClick={() => setAudioTrack(tr)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-bold ${
-                        audioTrack === tr ? 'bg-[#3B82F6] text-white' : 'bg-[#1E293B] text-slate-300'
-                      }`}
-                    >
-                      {tr}
-                    </button>
-                  ))}
+                  {audioTracks.length > 0
+                    ? audioTracks.map((tr) => (
+                        <button
+                          key={tr.id}
+                          type="button"
+                          onClick={() => selectAudioTrack(tr.language)}
+                          className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                            tr.active ? 'bg-[#3B82F6] text-white' : 'bg-[#1E293B] text-slate-300'
+                          }`}
+                        >
+                          {tr.label}
+                        </button>
+                      ))
+                    : (['Stadium English', 'Spanish', 'Crowd Ambient'] as const).map((tr) => (
+                        <button
+                          key={tr}
+                          type="button"
+                          onClick={() => setAudioTrack(tr)}
+                          className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                            audioTrack === tr ? 'bg-[#3B82F6] text-white' : 'bg-[#1E293B] text-slate-300'
+                          }`}
+                        >
+                          {tr}
+                        </button>
+                      ))}
                 </div>
               </div>
               <div>
@@ -668,18 +932,44 @@ export const AdvancedLivePlayer: React.FC<AdvancedLivePlayerProps> = ({
                   <Subtitles className="h-3 w-3" /> Closed Captions
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  {(['Off', 'English CC', 'Spanish CC'] as const).map((cc) => (
-                    <button
-                      key={cc}
-                      type="button"
-                      onClick={() => setCaptionMode(cc)}
-                      className={`rounded-md px-2 py-1 text-[11px] font-bold ${
-                        captionMode === cc ? 'bg-[#22C55E] text-[#052e16]' : 'bg-[#1E293B] text-slate-300'
-                      }`}
-                    >
-                      {cc}
-                    </button>
-                  ))}
+                  {textTracks.length > 0 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => selectTextTrack(null)}
+                        className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                          selectedTextTrackId === null ? 'bg-[#22C55E] text-[#052e16]' : 'bg-[#1E293B] text-slate-300'
+                        }`}
+                      >
+                        Off
+                      </button>
+                      {textTracks.map((cc) => (
+                        <button
+                          key={cc.id}
+                          type="button"
+                          onClick={() => selectTextTrack(cc.id)}
+                          className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                            selectedTextTrackId === cc.id ? 'bg-[#22C55E] text-[#052e16]' : 'bg-[#1E293B] text-slate-300'
+                          }`}
+                        >
+                          {cc.label}
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    (['Off', 'English CC', 'Spanish CC'] as const).map((cc) => (
+                      <button
+                        key={cc}
+                        type="button"
+                        onClick={() => setCaptionMode(cc)}
+                        className={`rounded-md px-2 py-1 text-[11px] font-bold ${
+                          captionMode === cc ? 'bg-[#22C55E] text-[#052e16]' : 'bg-[#1E293B] text-slate-300'
+                        }`}
+                      >
+                        {cc}
+                      </button>
+                    ))
+                  )}
                 </div>
               </div>
               <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px] text-slate-400 sm:col-span-3">

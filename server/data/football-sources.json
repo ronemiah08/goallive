@@ -9,8 +9,8 @@
     "priority": 1,
     "customBaseUrl": "https://sportscore.com/api/widget/matches/?sport=football&limit=80",
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:13.626Z",
-    "latencyMs": 386,
+    "lastSyncAt": "2026-12-09T12:46:22.595Z",
+    "latencyMs": 432,
     "matchesFetched": 50,
     "tablesFetched": 0,
     "lastError": null
@@ -24,10 +24,10 @@
     "enabled": true,
     "priority": 1,
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:25.873Z",
-    "latencyMs": 12631,
-    "matchesFetched": 0,
-    "tablesFetched": 15,
+    "lastSyncAt": "2026-12-09T12:46:36.202Z",
+    "latencyMs": 14038,
+    "matchesFetched": 22,
+    "tablesFetched": 5,
     "lastError": null
   },
   {
@@ -39,9 +39,9 @@
     "enabled": true,
     "priority": 2,
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:17.568Z",
-    "latencyMs": 4291,
-    "matchesFetched": 36,
+    "lastSyncAt": "2026-12-09T12:46:29.014Z",
+    "latencyMs": 6813,
+    "matchesFetched": 9,
     "tablesFetched": 1,
     "lastError": null
   },
@@ -55,9 +55,9 @@
     "priority": 3,
     "apiKey": "123",
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:16.007Z",
-    "latencyMs": 2726,
-    "matchesFetched": 12,
+    "lastSyncAt": "2026-12-09T12:46:35.210Z",
+    "latencyMs": 13006,
+    "matchesFetched": 7,
     "tablesFetched": 0,
     "lastError": null
   },
@@ -71,12 +71,12 @@
     "priority": 2,
     "requiresKey": false,
     "apiKey": "",
-    "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:18.115Z",
-    "latencyMs": 4831,
+    "status": "error",
+    "lastSyncAt": "2026-12-09T12:46:28.709Z",
+    "latencyMs": 6502,
     "matchesFetched": 0,
     "tablesFetched": 0,
-    "lastError": null
+    "lastError": "The operation was aborted due to timeout"
   },
   {
     "id": "api-football",
@@ -105,8 +105,8 @@
     "priority": 4,
     "apiKey": "",
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:15.589Z",
-    "latencyMs": 2304,
+    "lastSyncAt": "2026-12-09T12:46:23.825Z",
+    "latencyMs": 1617,
     "matchesFetched": 50,
     "tablesFetched": 0,
     "lastError": null
@@ -137,9 +137,9 @@
     "enabled": true,
     "priority": 5,
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:16.129Z",
-    "latencyMs": 2843,
-    "matchesFetched": 254,
+    "lastSyncAt": "2026-12-09T12:46:29.713Z",
+    "latencyMs": 7504,
+    "matchesFetched": 0,
     "tablesFetched": 0,
     "lastError": null
   },
@@ -153,10 +153,10 @@
     "priority": 3,
     "customBaseUrl": "",
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:22.068Z",
-    "latencyMs": 8779,
+    "lastSyncAt": "2026-12-09T12:46:36.220Z",
+    "latencyMs": 14008,
     "matchesFetched": 0,
-    "tablesFetched": 7,
+    "tablesFetched": 0,
     "lastError": null
   },
   {
@@ -168,9 +168,9 @@
     "enabled": true,
     "priority": 6,
     "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:16.113Z",
-    "latencyMs": 2813,
-    "matchesFetched": 20,
+    "lastSyncAt": "2026-12-09T12:46:28.720Z",
+    "latencyMs": 6501,
+    "matchesFetched": 0,
     "tablesFetched": 0,
     "lastError": null
   },
@@ -182,11 +182,11 @@
     "description": "Open competition analytics & tactical dataset catalog synced from StatsBomb GitHub",
     "enabled": true,
     "priority": 7,
-    "status": "ready",
-    "lastSyncAt": "2026-12-09T02:19:16.115Z",
-    "latencyMs": 2814,
+    "status": "error",
+    "lastSyncAt": "2026-12-09T12:46:28.720Z",
+    "latencyMs": 6500,
     "matchesFetched": 0,
     "tablesFetched": 80,
-    "lastError": null
+    "lastError": "The operation was aborted due to timeout"
   }
 ]

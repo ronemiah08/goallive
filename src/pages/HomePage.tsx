@@ -25,8 +25,23 @@ import { StandingsTable } from '../components/StandingsTable';
 import { TeamCrest } from '../components/TeamCrest';
 import { useApp } from '../context/AppContext';
 import { useTvPlayer } from '../context/TvPlayerContext';
+import {
+  BROADCASTER_COUNTRIES,
+  useBroadcasterCountry,
+  type BroadcasterCountryCode,
+} from '../lib/broadcasters';
 import type { LeagueItem, MatchItem, StandingRow } from '../types';
 import { formatKickoffTime, isLiveMatch } from '../utils';
+
+const QUICK_LEAGUE_FILTERS = [
+  { slug: '', label: 'All Leagues' },
+  { slug: 'premier-league', label: 'EPL' },
+  { slug: 'la-liga', label: 'La Liga' },
+  { slug: 'champions-league', label: 'UCL' },
+  { slug: 'serie-a', label: 'Serie A' },
+  { slug: 'bundesliga', label: 'Bundesliga' },
+  { slug: 'ligue-1', label: 'Ligue 1' },
+];
 
 interface CountryGroup {
   country: string;
@@ -100,15 +115,27 @@ export const HomePage: React.FC = () => {
     togglePinMatch,
   } = useApp();
   const { playChannel } = useTvPlayer();
+  const [broadcasterCountry, setBroadcasterCountry] = useBroadcasterCountry();
 
   const [data, setData] = useState<HomeData | null>(null);
   const [forYouMatches, setForYouMatches] = useState<Array<MatchItem & { matchReasons?: string[] }>>([]);
   const [loading, setLoading] = useState(true);
   const [smartFilter, setSmartFilter] = useState<SmartFilter>('all');
+  const [selectedLeagueSlug, setSelectedLeagueSlug] = useState<string>('');
   const [scheduleMode, setScheduleMode] = useState<ScheduleRangeMode>('matchdays');
   const [selectedDateKey, setSelectedDateKey] = useState<string>(''); // '' = All Matchdays / Current Range
   const [dateFetchedMatches, setDateFetchedMatches] = useState<MatchItem[] | null>(null);
   const [dateLoading, setDateLoading] = useState(false);
+
+  const quickDateKeys = useMemo(() => {
+    const base = new Date();
+    base.setUTCHours(12, 0, 0, 0);
+    return {
+      yesterday: isoDayKey(new Date(base.getTime() - 86_400_000)),
+      today: isoDayKey(base),
+      tomorrow: isoDayKey(new Date(base.getTime() + 86_400_000)),
+    };
+  }, []);
 
   const [expandedCountries, setExpandedCountries] = useState<Record<string, boolean>>({
     England: true,
@@ -348,8 +375,22 @@ export const HomePage: React.FC = () => {
         .sort((a, b) => Date.parse(b.kickoff || '') - Date.parse(a.kickoff || ''));
     }
 
+    if (selectedLeagueSlug) {
+      list = list.filter((m) => m.league_slug === selectedLeagueSlug);
+    }
+
     return list;
-  }, [combinedMatches, dateFetchedMatches, selectedDateKey, scheduleMode, scheduleDays, smartFilter, favorites, liveMatchesById]);
+  }, [
+    combinedMatches,
+    dateFetchedMatches,
+    selectedDateKey,
+    scheduleMode,
+    scheduleDays,
+    smartFilter,
+    selectedLeagueSlug,
+    favorites,
+    liveMatchesById,
+  ]);
 
   const groupedFixtures = useMemo(() => {
     const groupedOrder: string[] = [];
@@ -870,10 +911,94 @@ export const HomePage: React.FC = () => {
 
           {/* Weekly (Fri–Sat) & Full-Month (30-Day) Interactive Matchday Scheduler + Smart Filters */}
           <div className="bento-tile space-y-3 p-3 sm:p-4">
-            {/* Schedule View Switcher */}
+            {/* League Quick Filters + Country Broadcaster Selector + Live TV Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+              <HorizontalScroller ariaLabel="Quick league filters" scrollStep={200} className="min-w-0 flex-1">
+                <div className="flex w-max items-center gap-1.5 pb-0.5 pr-2">
+                  {QUICK_LEAGUE_FILTERS.map((lg) => {
+                    const active = selectedLeagueSlug === lg.slug;
+                    return (
+                      <button
+                        key={lg.slug || 'all'}
+                        type="button"
+                        onClick={() => setSelectedLeagueSlug(lg.slug)}
+                        className={`inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold transition ${
+                          active
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-surface-2 text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {lg.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </HorizontalScroller>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {liveList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSmartFilter('live')}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-2.5 text-[11px] font-extrabold text-[#EF4444]"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444] live-dot" />
+                    {liveList.length} Live
+                  </button>
+                )}
+
+                <label className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-bold text-foreground">
+                  <Globe className="h-3.5 w-3.5 text-primary" />
+                  <span className="hidden sm:inline text-muted-foreground">TV:</span>
+                  <select
+                    aria-label="Select country for TV broadcasters"
+                    value={broadcasterCountry}
+                    onChange={(e) => setBroadcasterCountry(e.target.value as BroadcasterCountryCode)}
+                    className="bg-transparent text-[11px] font-bold text-foreground focus:outline-none"
+                  >
+                    {BROADCASTER_COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code} className="bg-surface text-foreground">
+                        {c.shortLabel} · {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <Link
+                  to="/tv/category/sports"
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-extrabold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                >
+                  <Tv className="h-3.5 w-3.5" />
+                  Live TV
+                </Link>
+              </div>
+            </div>
+
+            {/* Schedule View Switcher + Quick Yesterday / Today / Tomorrow */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <HorizontalScroller ariaLabel="Schedule range modes" scrollStep={200}>
                 <div className="flex w-max items-center gap-1.5 pb-0.5">
+                  {(
+                    [
+                      { key: quickDateKeys.yesterday, label: 'Yesterday' },
+                      { key: quickDateKeys.today, label: 'Today' },
+                      { key: quickDateKeys.tomorrow, label: 'Tomorrow' },
+                    ] as const
+                  ).map((qd) => (
+                    <button
+                      key={qd.label}
+                      type="button"
+                      onClick={() => setSelectedDateKey(qd.key)}
+                      className={`inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold transition ${
+                        selectedDateKey === qd.key
+                          ? 'bg-primary text-primary-foreground'
+                          : 'border border-border/70 bg-surface-2 text-foreground hover:border-primary/50'
+                      }`}
+                    >
+                      {qd.label}
+                    </button>
+                  ))}
+                  <span className="mx-0.5 h-4 w-px bg-border/70" aria-hidden="true" />
                   {(
                     [
                       { id: 'matchdays', label: 'Recent & Upcoming' },
@@ -889,7 +1014,7 @@ export const HomePage: React.FC = () => {
                         setSelectedDateKey('');
                       }}
                       className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-bold transition ${
-                        scheduleMode === mode.id
+                        scheduleMode === mode.id && !selectedDateKey
                           ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
                           : 'bg-surface-2 text-muted-foreground hover:text-foreground'
                       }`}

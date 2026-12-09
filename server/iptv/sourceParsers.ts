@@ -48,6 +48,45 @@ function isNoiseBannerEntry(name: string, streamUrl: string): boolean {
   return false;
 }
 
+const ADULT_CATEGORY_SET = new Set(['xxx', 'adult', 'adults', 'nsfw', 'porn', 'erotic', 'erotica', '18+', '+18', 'sex']);
+
+// Match explicit adult/18+/NSFW markers while protecting legitimate names like Essex, Sussex, Middlesex, La Sexta.
+const ADULT_KEYWORD_REGEX =
+  /(?:\b(?:xxx|nsfw|porn|porno|pornhub|xvideos|xnxx|xhamster|redtube|youporn|brazzers|bangbros|realitykings|naughty\s*america|playboy|penthouse|hustler|dorcel|marc\s*dorcel|vivid\s*(?:tv|red|touch)|private\s*(?:tv|hd|spice|gold)|redlight|red\s*light|blue\s*hustler|beate[\s-]*uhse|erox|eroxxx|erotic|erotica|erotika|adult|adults|adulto|adultos|onlyfans|chaturbate|stripchat|cam4|camsoda|livejasmin|myfreecams|bongacams|sex\s*(?:tv|hd|channel|club|view|station|world|zone|mix|plus|cinema|planet)|sexy\s*(?:tv|hd|girl|girls|channel|hot|babes)|hot\s*(?:babes|girls|club|tv\s*18|xxx)|babes\s*tv|babestation|studio\s*66|television\s*x|tv\s*x\b|extasy\s*tv|sct\s*(?:hd|tv|4|5|6|7)|centoxcento|pink[\s-]*o[\s-]*tv|pink\s*erotic|dusk\s*tv|visit[\s-]*x|jasmin\s*tv|manhandle|flirt\s*tv|naughty\s*tv|spice\s*platinum|xtasy|x[\s-]*mo|xts|superone\s*hd|nuart\s*tv|fap\s*tv|hentai|milf|fetish|bdsm|boobs|tits|pussy|cock|dick|orgasm|stripper|striptease|escort|webcam\s*girls)\b|(?:^|[\s([\-|/])(?:18\+|\+18|21\+|\+21|x{3,})(?:$|[\s)\]\-|/])|🔞)/i;
+
+const ADULT_URL_REGEX =
+  /(?:\/xxx\/|\/adult\/|\/porn\/|\/nsfw\/|\/erotic\/|brazzers|pornhub|xvideos|xnxx|xhamster|chaturbate|stripchat|dorcel|playboytv|hustlertv|redlight|babestation|livejasmin|cam4\.com|camsoda|bongacams)/i;
+
+export function isAdultChannelEntry(
+  name: string,
+  group = '',
+  streamUrl = '',
+  categories?: string[]
+): boolean {
+  if (Array.isArray(categories)) {
+    for (const cat of categories) {
+      const normalized = String(cat || '').trim().toLowerCase();
+      if (ADULT_CATEGORY_SET.has(normalized) || normalized.includes('xxx') || normalized.includes('adult') || normalized.includes('nsfw') || normalized.includes('porn') || normalized.includes('erotic')) {
+        return true;
+      }
+    }
+  }
+
+  // Strip known safe place/network names containing "sex" substring before keyword matching
+  const sanitizeSafeWords = (value: string) =>
+    value
+      .replace(/\b(?:essex|sussex|middlesex|wessex|la\s*sexta|lasexta|sexta|sexto)\b/gi, ' ')
+      .trim();
+
+  const safeName = sanitizeSafeWords(String(name || ''));
+  const safeGroup = sanitizeSafeWords(String(group || ''));
+  const combined = `${safeName} | ${safeGroup}`;
+
+  if (ADULT_KEYWORD_REGEX.test(combined)) return true;
+  if (streamUrl && ADULT_URL_REGEX.test(streamUrl)) return true;
+  return false;
+}
+
 function inferCountryFromMeta(
   explicitCountry: string,
   tvgId: string,
@@ -180,6 +219,9 @@ export function parseM3uEntries(
 
     const logo = extractAttr(info, 'tvg-logo').replace(/\s+/g, '');
     const group = (extractAttr(info, 'group-title') || 'General').split(';')[0] || 'General';
+    if (isAdultChannelEntry(rawDisplay || name, group, streamUrl)) {
+      continue;
+    }
     const country = inferCountryFromMeta(
       extractAttr(info, 'tvg-country'),
       tvgId,
@@ -260,6 +302,7 @@ export function parseJsonChannelEntries(
 
     const country = String(rec.country || meta.defaultCountry || '').trim().toUpperCase().slice(0, 2);
     const group = String(rec.group || rec.category || rec.genre || 'General').trim();
+    if (rec.is_nsfw === true || isAdultChannelEntry(rawName, group, streamUrl)) continue;
     const language = String(rec.language || rec.lang || '').trim();
     const epgId = String(rec.epg_id || rec.tvg_id || rec.channel_id || rec.id || '').trim();
     const logo = String(rec.logo || rec.logo_url || rec.tvg_logo || rec.icon || '').trim();
@@ -680,10 +723,22 @@ export async function scanAndImportRepository(params: {
     };
   }
 
+  // Direct URL (IPTV-org Official JSON API joiner: channels.json + streams.json + logos.json + categories.json + countries.json)
+  if (safeUrl.toString() === 'https://iptv-org.github.io/api/channels.json') {
+    const joined = await fetchIptvOrgApiEntries(params);
+    return {
+      repoType: 'json-url',
+      discoveredFiles: ['channels.json', 'streams.json', 'logos.json', 'categories.json', 'countries.json'],
+      epgUrls: [],
+      entries: joined,
+      xmlTvMetadata,
+    };
+  }
+
   // Direct URL (M3U / JSON / XMLTV)
   const res = await fetch(safeUrl.toString(), {
     headers: { 'User-Agent': 'GoalLive-Aggregator/1.0' },
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(25_000),
   });
   if (!res.ok) {
     throw new Error(`Source returned HTTP ${res.status}`);
@@ -720,13 +775,30 @@ export async function scanAndImportRepository(params: {
     };
   }
 
-  const parsed = parseM3uEntries(text, {
+  let parsed = parseM3uEntries(text, {
     repositoryId: params.repositoryId,
     repositoryName: params.name,
     repositoryUrl: safeUrl.toString(),
     playlistRef: safeUrl.toString(),
     defaultCountry: params.defaultCountry,
   });
+  // For massive global playlists (10,000+ entries), prioritize ALL sports & target regional channels so startup stays fast
+  if (parsed.length > 2500) {
+    const sportsEntries: RawDiscoveredEntry[] = [];
+    const regionalEntries: RawDiscoveredEntry[] = [];
+    const otherEntries: RawDiscoveredEntry[] = [];
+    for (const item of parsed) {
+      const textBlob = `${item.originalName} ${item.group}`;
+      if (/\b(sport|espn|bein|sky|tnt|dazn|star sports|sony|t sports|euro ?sport|cricket|football|soccer|ten|willow|ptv|gazi|toffee|super ?sport|premier|liga|champions|fox sports)\b/i.test(textBlob)) {
+        sportsEntries.push(item);
+      } else if (item.country && IPTV_ORG_PRIORITY_COUNTRIES.has(item.country.toUpperCase())) {
+        regionalEntries.push(item);
+      } else {
+        otherEntries.push(item);
+      }
+    }
+    parsed = [...sportsEntries, ...regionalEntries, ...otherEntries].slice(0, 2500);
+  }
   return {
     repoType: 'm3u-url',
     discoveredFiles: [safeUrl.pathname.split('/').pop() || 'playlist.m3u8'],
@@ -735,3 +807,171 @@ export async function scanAndImportRepository(params: {
     xmlTvMetadata,
   };
 }
+
+export interface IptvOrgMetadata {
+  categories: Array<{ id: string; name: string }>;
+  countries: Array<{ name: string; code: string; flag: string }>;
+  syncedAt: string | null;
+}
+
+let cachedIptvOrgMetadata: IptvOrgMetadata = {
+  categories: [],
+  countries: [],
+  syncedAt: null,
+};
+
+export function getIptvOrgMetadata(): IptvOrgMetadata {
+  return cachedIptvOrgMetadata;
+}
+
+const IPTV_ORG_PRIORITY_COUNTRIES = new Set([
+  'BD',
+  'IN',
+  'GB',
+  'UK',
+  'US',
+  'ES',
+  'DE',
+  'IT',
+  'FR',
+  'AE',
+  'QA',
+  'SA',
+  'EG',
+  'KW',
+  'MA',
+  'PK',
+  'BR',
+  'AR',
+  'PT',
+  'NL',
+  'TR',
+]);
+
+async function fetchIptvOrgApiEntries(params: {
+  repositoryId: string;
+  name: string;
+  url: string;
+  defaultCountry?: string;
+}): Promise<RawDiscoveredEntry[]> {
+  const headers = { 'User-Agent': 'GoalLive-Aggregator/2.0', Accept: 'application/json' };
+  const [chRes, stRes, lgRes, catRes, ctryRes] = await Promise.all([
+    fetch('https://iptv-org.github.io/api/channels.json', { headers, signal: AbortSignal.timeout(25_000) }),
+    fetch('https://iptv-org.github.io/api/streams.json', { headers, signal: AbortSignal.timeout(25_000) }),
+    fetch('https://iptv-org.github.io/api/logos.json', { headers, signal: AbortSignal.timeout(25_000) }).catch(() => null),
+    fetch('https://iptv-org.github.io/api/categories.json', { headers, signal: AbortSignal.timeout(15_000) }).catch(() => null),
+    fetch('https://iptv-org.github.io/api/countries.json', { headers, signal: AbortSignal.timeout(15_000) }).catch(() => null),
+  ]);
+
+  if (!chRes.ok || !stRes.ok) {
+    throw new Error(`IPTV-org API unavailable (channels=${chRes.status}, streams=${stRes.status})`);
+  }
+
+  const [channelsRaw, streamsRaw, logosRaw, categoriesRaw, countriesRaw] = await Promise.all([
+    chRes.json(),
+    stRes.json(),
+    lgRes && lgRes.ok ? lgRes.json().catch(() => []) : Promise.resolve([]),
+    catRes && catRes.ok ? catRes.json().catch(() => []) : Promise.resolve([]),
+    ctryRes && ctryRes.ok ? ctryRes.json().catch(() => []) : Promise.resolve([]),
+  ]);
+
+  if (Array.isArray(categoriesRaw) || Array.isArray(countriesRaw)) {
+    cachedIptvOrgMetadata = {
+      categories: Array.isArray(categoriesRaw)
+        ? categoriesRaw
+            .filter((c: any) => c?.id && c?.name)
+            .map((c: any) => ({ id: String(c.id), name: String(c.name) }))
+        : [],
+      countries: Array.isArray(countriesRaw)
+        ? countriesRaw
+            .filter((c: any) => c?.code && c?.name)
+            .map((c: any) => ({ name: String(c.name), code: String(c.code).toUpperCase(), flag: String(c.flag || '') }))
+        : [],
+      syncedAt: new Date().toISOString(),
+    };
+  }
+
+  const channelMap = new Map<string, any>();
+  if (Array.isArray(channelsRaw)) {
+    for (const ch of channelsRaw) {
+      if (ch?.id && !ch.is_nsfw && !ch.closed) {
+        channelMap.set(String(ch.id), ch);
+      }
+    }
+  }
+
+  const logoMap = new Map<string, string>();
+  if (Array.isArray(logosRaw)) {
+    for (const lg of logosRaw) {
+      const cid = String(lg?.channel || '');
+      const url = typeof lg?.url === 'string' ? lg.url.trim() : '';
+      if (!cid || !url || !url.startsWith('http')) continue;
+      // Prefer PNG/SVG/WebP standard logos
+      if (!logoMap.has(cid) || (lg?.format === 'PNG' && !logoMap.get(cid)?.endsWith('.png'))) {
+        logoMap.set(cid, url);
+      }
+    }
+  }
+
+  const entries: RawDiscoveredEntry[] = [];
+  if (Array.isArray(streamsRaw)) {
+    for (const st of streamsRaw) {
+      const streamUrl = typeof st?.url === 'string' ? st.url.trim() : '';
+      if (!streamUrl.startsWith('http://') && !streamUrl.startsWith('https://')) continue;
+      const cid = String(st?.channel || '');
+      const meta = cid ? channelMap.get(cid) : null;
+      const categories: string[] = Array.isArray(meta?.categories) ? meta.categories.map((c: any) => String(c).toLowerCase()) : [];
+      const isSports = categories.includes('sports') || /\b(sport|espn|bein|sky|tnt|dazn|star sports|sony ten|t sports|euro ?sport|fox sports)\b/i.test(String(meta?.name || st?.title || ''));
+      const rawCountry = String(meta?.country || '').trim().toUpperCase();
+      const country = rawCountry === 'UK' ? 'GB' : rawCountry.slice(0, 2);
+
+      // Keep ALL sports channels worldwide + priority country channels (BD, IN, UK, US, ES, DE, IT, FR, MENA, etc.)
+      if (!isSports && (!country || !IPTV_ORG_PRIORITY_COUNTRIES.has(country))) {
+        continue;
+      }
+
+      const rawName = String(meta?.name || st?.title || '').trim();
+      const cleanedName = cleanDisplayChannelName(rawName);
+      if (!cleanedName || isNoiseBannerEntry(cleanedName, streamUrl)) continue;
+      if (meta?.is_nsfw === true || isAdultChannelEntry(rawName, categories.join(' '), streamUrl, categories)) {
+        continue;
+      }
+
+      const streamHeaders: StreamHeaders = {};
+      if (typeof st?.referrer === 'string' && (st.referrer.startsWith('http://') || st.referrer.startsWith('https://'))) {
+        streamHeaders.referer = st.referrer.slice(0, 400);
+      }
+      if (typeof st?.user_agent === 'string' && st.user_agent.trim()) {
+        streamHeaders.userAgent = st.user_agent.trim().slice(0, 240);
+      }
+
+      const primaryCategory = isSports
+        ? 'Sports'
+        : categories[0]
+        ? categories[0].charAt(0).toUpperCase() + categories[0].slice(1)
+        : 'General';
+
+      entries.push({
+        originalName: cleanedName,
+        streamUrl,
+        streamHeaders: streamHeaders.referer || streamHeaders.userAgent ? streamHeaders : undefined,
+        logo: logoMap.get(cid) || (typeof meta?.logo === 'string' ? meta.logo : ''),
+        country,
+        language: inferLanguage('', country, cleanedName, primaryCategory),
+        group: primaryCategory,
+        epgId: cid,
+        repositoryId: params.repositoryId,
+        repositoryName: params.name,
+        repositoryUrl: 'https://iptv-org.github.io/api/channels.json',
+        playlistRef: 'iptv-org-json-api',
+        resolutionHint: typeof st?.quality === 'string' ? st.quality : inferResolutionHint(`${cleanedName} ${streamUrl}`),
+      });
+    }
+  }
+
+  // Always keep ALL sports channels worldwide first, followed by priority regional channels up to 3,200 entries
+  const sportsList = entries.filter((e) => e.group === 'Sports');
+  const regionalList = entries.filter((e) => e.group !== 'Sports');
+  return [...sportsList, ...regionalList].slice(0, 3200);
+}
+

@@ -92,6 +92,7 @@ export interface NormalizedMatch {
   commentary?: any[];
   h2h?: any[];
   highlights?: MatchHighlightVideo[];
+  broadcasts?: string[];
 }
 
 export interface NormalizedStandingRow {
@@ -156,12 +157,60 @@ export const FOOTBALL_SOURCE_DIRECTORY: FootballDirectoryEntry[] = [
     note: 'Direct live widget feed with real-time scores, logos, live minutes & global competitions.',
   },
   {
-    name: 'ESPN Soccer Live API',
+    name: 'ESPN Soccer Live API (Hub)',
     url: 'https://www.espn.com/soccer/',
     group: 'Free Football APIs',
     mode: 'live_api',
     sourceId: 'espn-soccer',
-    note: 'Primary real-time clock, added time, goals, cards, fouls, lineups, stats & tables across top leagues.',
+    note: 'Primary real-time clock, added time, goals, cards, lineups, stats, TV broadcasts & tables across top leagues.',
+  },
+  {
+    name: 'ESPN EPL (eng.1) Live Scoreboard JSON',
+    url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard',
+    group: 'Free Football APIs',
+    mode: 'live_api',
+    sourceId: 'espn-soccer',
+    note: 'Real-time English Premier League scoreboard, ?dates=YYYYMMDD support & TV broadcast metadata (no API key).',
+  },
+  {
+    name: 'ESPN La Liga (esp.1) Live Scoreboard JSON',
+    url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard',
+    group: 'Free Football APIs',
+    mode: 'live_api',
+    sourceId: 'espn-soccer',
+    note: 'Real-time Spanish La Liga live scores, lineups & broadcaster mapping.',
+  },
+  {
+    name: 'ESPN UEFA Champions League Live Scoreboard JSON',
+    url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard',
+    group: 'Free Football APIs',
+    mode: 'live_api',
+    sourceId: 'espn-soccer',
+    note: 'Real-time UEFA Champions League fixtures, live minutes, scorers & TV networks.',
+  },
+  {
+    name: 'ESPN Serie A (ita.1) Live Scoreboard JSON',
+    url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard',
+    group: 'Free Football APIs',
+    mode: 'live_api',
+    sourceId: 'espn-soccer',
+    note: 'Real-time Italian Serie A scoreboard & live match summary API.',
+  },
+  {
+    name: 'ESPN Bundesliga (ger.1) Live Scoreboard JSON',
+    url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/scoreboard',
+    group: 'Free Football APIs',
+    mode: 'live_api',
+    sourceId: 'espn-soccer',
+    note: 'Real-time German Bundesliga live scores & match summary feed.',
+  },
+  {
+    name: 'ESPN Ligue 1 (fra.1) Live Scoreboard JSON',
+    url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/fra.1/scoreboard',
+    group: 'Free Football APIs',
+    mode: 'live_api',
+    sourceId: 'espn-soccer',
+    note: 'Real-time French Ligue 1 live scoreboard & TV broadcast data.',
   },
   {
     name: 'TheSportsDB',
@@ -222,11 +271,53 @@ export const FOOTBALL_SOURCE_DIRECTORY: FootballDirectoryEntry[] = [
   // 2. Free GitHub Repositories
   {
     name: 'openfootball/football.json',
-    url: 'https://github.com/openfootball',
+    url: 'https://github.com/openfootball/football.json',
     group: 'Free GitHub Repositories',
     mode: 'github_feed',
     sourceId: 'openfootball',
-    note: 'Live synced 2026-27 season schedules & scorelines for Premier League, LaLiga, Bundesliga, Serie A & Ligue 1.',
+    note: 'Live synced season schedules & fallback datasets for Premier League, LaLiga, Bundesliga, Serie A & Ligue 1.',
+  },
+  {
+    name: 'iptv-org/api (Channels, Streams & Logos JSON)',
+    url: 'https://iptv-org.github.io/api/channels.json',
+    group: 'Free GitHub Repositories',
+    mode: 'github_feed',
+    note: 'Official IPTV-org JSON API joining channels.json, streams.json, logos.json, categories.json & countries.json.',
+  },
+  {
+    name: 'iptv-org/iptv (Global Sports M3U)',
+    url: 'https://iptv-org.github.io/iptv/categories/sports.m3u',
+    group: 'Free GitHub Repositories',
+    mode: 'github_feed',
+    note: 'Direct IPTV-org Sports M3U playlist synced into Live TV channels.',
+  },
+  {
+    name: 'Free-TV/IPTV (Curated HD M3U8)',
+    url: 'https://github.com/Free-TV/IPTV',
+    group: 'Free GitHub Repositories',
+    mode: 'github_feed',
+    note: 'Curated free legal HD channels merged into multi-server failover pools.',
+  },
+  {
+    name: 'romaxa55/world_ip_tv (Auto-Verified M3U)',
+    url: 'https://romaxa55.github.io/world_ip_tv/output/index.m3u',
+    group: 'Free GitHub Repositories',
+    mode: 'github_feed',
+    note: 'Auto-verified global sports & TV streams synced into Live TV.',
+  },
+  {
+    name: 'shovo127/IPTV-By-Shovo (Sports & BD M3U)',
+    url: 'https://shovo127.github.io/IPTV-By-Shovo/index.m3u',
+    group: 'Free GitHub Repositories',
+    mode: 'github_feed',
+    note: 'Bangladesh, India & global sports streams merged with multi-server backup.',
+  },
+  {
+    name: 'video-dev/hls.js (HLS Player Engine)',
+    url: 'https://github.com/video-dev/hls.js',
+    group: 'Free GitHub Repositories',
+    mode: 'reference',
+    note: 'HTML5 HLS live video streaming engine with quality selector & auto-failover.',
   },
   {
     name: 'rezarahiminia/livescoreFootball',
@@ -897,6 +988,23 @@ function mapEspnEvent(
     })
     .filter((x: any) => x.minute >= 0);
 
+  const broadcastSet = new Set<string>();
+  for (const b of comp?.broadcasts || []) {
+    if (Array.isArray(b?.names)) {
+      for (const n of b.names) {
+        if (typeof n === 'string' && n.trim()) broadcastSet.add(n.trim());
+      }
+    } else if (typeof b?.name === 'string' && b.name.trim()) {
+      broadcastSet.add(b.name.trim());
+    }
+  }
+  for (const gb of comp?.geoBroadcasts || []) {
+    const shortName = gb?.media?.shortName || gb?.media?.name;
+    if (typeof shortName === 'string' && shortName.trim()) {
+      broadcastSet.add(shortName.trim());
+    }
+  }
+
   return {
     id: `espn-${espnLeagueCode}-${ev.id}`,
     source_id: sourceId,
@@ -926,6 +1034,7 @@ function mapEspnEvent(
     referee: comp?.officials?.[0]?.fullName || 'Match Official',
     round: ev?.season?.slug || 'Regular Season',
     events,
+    broadcasts: Array.from(broadcastSet),
   };
 }
 
@@ -1238,6 +1347,46 @@ class FootballSourcesService {
     return { matches, standings: {} };
   }
 
+  private dateFetchCache = new Map<string, { fetchedAt: number; matches: NormalizedMatch[] }>();
+
+  /** On-demand real-time ESPN scoreboard fetch for a specific YYYY-MM-DD date */
+  async fetchEspnForDate(isoDate: string): Promise<NormalizedMatch[]> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return [];
+    const cached = this.dateFetchCache.get(isoDate);
+    if (cached && Date.now() - cached.fetchedAt < 120_000) {
+      return cached.matches;
+    }
+    const ymd = isoDate.replace(/-/g, '');
+    const matches: NormalizedMatch[] = [];
+    const seen = new Set<string>();
+    const targetLeagues = ESPN_TOP_LEAGUES.slice(0, 10);
+
+    await Promise.allSettled(
+      targetLeagues.map(async (lg) => {
+        try {
+          const res = await fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${ymd}`,
+            { headers: FETCH_HEADERS, signal: AbortSignal.timeout(7000) }
+          );
+          if (!res.ok) return;
+          const sb = await res.json();
+          for (const ev of sb?.events || []) {
+            const key = `${lg.code}:${ev?.id || ''}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            const mapped = mapEspnEvent(ev, lg.slug, lg.name, lg.code, 'espn-soccer');
+            if (mapped) matches.push(mapped);
+          }
+        } catch {
+          // Non-fatal
+        }
+      })
+    );
+
+    this.dateFetchCache.set(isoDate, { fetchedAt: Date.now(), matches });
+    return matches;
+  }
+
   private async fetchEspnBatch(
     leagues: Array<{ code: string; slug: string; name: string }>,
     sourceId: FootballSourceId,
@@ -1248,20 +1397,36 @@ class FootballSourcesService {
 
     const nowMs = Date.now();
     const fmtYmd = (ms: number) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
-    const primaryWindow = `${fmtYmd(nowMs - 7 * 86_400_000)}-${fmtYmd(nowMs + 14 * 86_400_000)}`;
-    const monthWindow = `${fmtYmd(nowMs + 15 * 86_400_000)}-${fmtYmd(nowMs + 32 * 86_400_000)}`;
+    // ESPN Soccer Scoreboard rejects YYYYMMDD-YYYYMMDD ranges with HTTP 400; use default scoreboard + single YYYYMMDD dates!
+    const topSixCodes = new Set(['eng.1', 'esp.1', 'uefa.champions', 'ita.1', 'ger.1', 'fra.1']);
+    const singleDates = [
+      fmtYmd(nowMs - 86_400_000), // Yesterday
+      fmtYmd(nowMs), // Today
+      fmtYmd(nowMs + 86_400_000), // Tomorrow
+      fmtYmd(nowMs + 2 * 86_400_000),
+      fmtYmd(nowMs + 3 * 86_400_000),
+    ];
     const seenEventIds = new Set<string>();
 
     await Promise.allSettled(
       leagues.map(async (lg) => {
-        const windows = [primaryWindow, monthWindow];
+        // Query default live/next matchday scoreboard + single-date queries for flagship leagues
+        const queryUrls = [
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard`,
+          ...(topSixCodes.has(lg.code)
+            ? singleDates.map(
+                (d) => `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${d}`
+              )
+            : [`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${fmtYmd(nowMs)}`]),
+        ];
+
         await Promise.allSettled(
-          windows.map(async (win) => {
+          queryUrls.map(async (url) => {
             try {
-              const sbRes = await fetch(
-                `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${win}`,
-                { headers: FETCH_HEADERS, signal: AbortSignal.timeout(8000) }
-              );
+              const sbRes = await fetch(url, {
+                headers: FETCH_HEADERS,
+                signal: AbortSignal.timeout(7500),
+              });
               if (sbRes.ok) {
                 const sb = await sbRes.json();
                 for (const ev of sb?.events || []) {
@@ -1273,7 +1438,7 @@ class FootballSourcesService {
                 }
               }
             } catch {
-              // Continue with remaining leagues/windows
+              // Continue with remaining leagues/dates
             }
           })
         );

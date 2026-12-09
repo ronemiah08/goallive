@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { cn } from '../utils';
 
 interface TeamCrestProps {
@@ -24,6 +24,11 @@ export const TeamCrest: React.FC<TeamCrestProps> = ({
   size = 'sm',
 }) => {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [logo]);
+
   const initials = (short || name.slice(0, 3)).toUpperCase().slice(0, 3);
 
   if (logo && !failed) {

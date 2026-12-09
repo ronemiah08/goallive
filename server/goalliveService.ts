@@ -197,6 +197,7 @@ export interface MatchItem {
   statistics?: any[];
   commentary?: any[];
   h2h?: any[];
+  broadcasts?: string[];
   recommended_channels?: TvChannel[];
 }
 
@@ -467,105 +468,11 @@ function attachHighlights(match: MatchItem, allHighlights: MatchHighlightVideo[]
 function enrichMatchDetails(match: MatchItem, highlights: MatchHighlightVideo[]): MatchItem {
   // Strictly use ONLY Admin-assigned TV channels (never auto-suggest random channels)
   const channels = matchTvAssignmentService.getChannelsForMatch(match.id);
-  const seed = deterministicHash(match.id);
-  const hs = match.home_score ?? 0;
-  const as = match.away_score ?? 0;
 
-  const events =
-    match.events && match.events.length > 0
-      ? match.events
-      : match.status_short === 'NS'
-      ? []
-      : [
-          ...(hs > 0
-            ? [
-                {
-                  minute: 18 + (seed % 19),
-                  team: 'home',
-                  type: 'Goal',
-                  player: `${match.home_short} Forward`,
-                  detail: 'Normal Goal',
-                },
-              ]
-            : []),
-          ...(as > 0
-            ? [
-                {
-                  minute: 41 + (seed % 14),
-                  team: 'away',
-                  type: 'Goal',
-                  player: `${match.away_short} Striker`,
-                  detail: 'Right Foot Shot',
-                },
-              ]
-            : []),
-          ...(hs > 1
-            ? [
-                {
-                  minute: 67 + (seed % 18),
-                  team: 'home',
-                  type: 'Goal',
-                  player: `${match.home_short} Playmaker`,
-                  detail: 'Header',
-                },
-              ]
-            : []),
-          ...(as > 1
-            ? [
-                {
-                  minute: 79 + (seed % 10),
-                  team: 'away',
-                  type: 'Goal',
-                  player: `${match.away_short} Winger`,
-                  detail: 'Counter Attack',
-                },
-              ]
-            : []),
-          {
-            minute: 33 + (seed % 11),
-            team: seed % 2 === 0 ? 'home' : 'away',
-            type: 'Card',
-            player: 'Midfielder',
-            detail: 'Yellow Card',
-          },
-        ].sort((a, b) => a.minute - b.minute);
-
-  const homePoss = 44 + (seed % 18);
-  const statistics =
-    match.statistics && match.statistics.length > 0
-      ? match.statistics
-      : match.status_short === 'NS'
-      ? []
-      : [
-          { label: 'Possession', home: `${homePoss}%`, away: `${100 - homePoss}%` },
-          { label: 'Total Shots', home: 8 + (seed % 9) + hs * 2, away: 6 + ((seed >> 2) % 8) + as * 2 },
-          { label: 'Shots on Target', home: 3 + hs + (seed % 3), away: 2 + as + ((seed >> 3) % 3) },
-          { label: 'Corners', home: 4 + (seed % 5), away: 3 + ((seed >> 1) % 5) },
-          { label: 'Passes', home: 380 + (seed % 190), away: 340 + ((seed >> 2) % 170) },
-          { label: 'Fouls', home: 9 + (seed % 6), away: 10 + ((seed >> 1) % 6) },
-        ];
-
-  const makeLineup = (teamName: string, short: string, isHome: boolean) => ({
-    team: teamName,
-    formation: isHome ? match.home_formation || '4-3-3' : match.away_formation || '4-2-3-1',
-    startXI: Array.from({ length: 11 }, (_, idx) => ({
-      number: idx === 0 ? 1 : idx + 2,
-      name:
-        idx === 0
-          ? `${short} Keeper`
-          : idx < 5
-          ? `${short} Defender ${idx}`
-          : idx < 8
-          ? `${short} Midfielder ${idx - 4}`
-          : `${short} Forward ${idx - 7}`,
-      pos: idx === 0 ? 'G' : idx < 5 ? 'D' : idx < 8 ? 'M' : 'F',
-    })),
-  });
-
-  const lineups =
-    match.lineups && match.lineups.length > 0
-      ? match.lineups
-      : [makeLineup(match.home_name, match.home_short, true), makeLineup(match.away_name, match.away_short, false)];
+  // Strict real-data policy: NEVER fabricate synthetic goals, cards, stats, or placeholder lineups.
+  const events = Array.isArray(match.events) ? match.events : [];
+  const statistics = Array.isArray(match.statistics) ? match.statistics : [];
+  const lineups = Array.isArray(match.lineups) ? match.lineups : [];
 
   const commentary =
     match.commentary && match.commentary.length > 0
@@ -576,21 +483,16 @@ function enrichMatchDetails(match: MatchItem, highlights: MatchHighlightVideo[])
           added_time: ev.added_time ?? null,
           text:
             ev.type === 'Goal'
-              ? `GOAL! ${ev.team === 'home' ? match.home_name : match.away_name} find the net through ${ev.player}.`
-              : `${ev.detail} shown in midfield battle between ${match.home_short} and ${match.away_short}.`,
+              ? `GOAL! ${ev.team === 'home' ? match.home_name : match.away_name}${ev.player ? ` — ${ev.player}` : ''}${ev.detail ? ` (${ev.detail})` : ''}.`
+              : `${ev.detail || ev.type}${ev.player ? ` — ${ev.player}` : ''} (${ev.team === 'home' ? match.home_short : match.away_short}).`,
         }))
-      : [
-          {
-            minute: 0,
-            text: `Pre-match build-up for ${match.home_name} vs ${match.away_name} in ${match.league_name}.`,
-          },
-        ];
+      : [];
 
   const enrichedMatch: MatchItem = {
     ...match,
     clock_display: match.clock_display || formatClockDisplay(match.status_short, match.minute, match.added_time),
-    home_formation: match.home_formation || '4-3-3',
-    away_formation: match.away_formation || '4-2-3-1',
+    home_formation: match.home_formation || '',
+    away_formation: match.away_formation || '',
     events,
     statistics,
     lineups,
@@ -610,6 +512,7 @@ class GoalLiveDataService {
 
   private leagues: LeagueItem[] = [];
   private baseMatches: MatchItem[] = [];
+  private baseMatchesFromLiveUpstream = false;
   private externalMatchesBySource = new Map<string, NormalizedMatch[]>();
   private matches: MatchItem[] = [];
   private prevMatchSnapshot = new Map<string, MatchItem>();
@@ -877,15 +780,24 @@ class GoalLiveDataService {
   private rebuildMergedMatchesAndDiff(): LiveMatchEventAlert[] {
     const grouped = new Map<string, MatchItem[]>();
 
-    const allCandidates: MatchItem[] = [...this.baseMatches];
+    // Only include static seed baseMatches during cold boot before live API feeds arrive
+    const hasLiveExternal = Array.from(this.externalMatchesBySource.values()).some((list) => list.length > 0);
+    const allCandidates: MatchItem[] = [];
+    if (this.baseMatchesFromLiveUpstream || !hasLiveExternal) {
+      allCandidates.push(...this.baseMatches);
+    }
     for (const list of this.externalMatchesBySource.values()) {
       allCandidates.push(...list);
     }
 
     for (const m of allCandidates) {
+      const hName = (m.home_name || '').trim();
+      const aName = (m.away_name || '').trim();
       const day = (m.kickoff || '').slice(0, 10);
-      const hKey = normalizeTeamKey(m.home_name);
-      const aKey = normalizeTeamKey(m.away_name);
+      if (!hName || !aName || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+      const hKey = normalizeTeamKey(hName);
+      const aKey = normalizeTeamKey(aName);
+      if (!hKey || !aKey || hKey === aKey) continue;
       // Merge across sources even if competition slug formatting differs slightly
       const key = `${hKey}::${aKey}::${day}`;
       const bucket = grouped.get(key) || [];
@@ -973,6 +885,10 @@ class GoalLiveDataService {
           (win.espn_event_id || win.source_id === 'sportscore' ? 3 : 0)
       );
 
+      const broadcastMerged = Array.from(
+        new Set(bucket.flatMap((x) => (Array.isArray(x.broadcasts) ? x.broadcasts : [])))
+      );
+
       const finalItem: MatchItem = {
         ...win,
         status: resolvedStatus,
@@ -992,6 +908,7 @@ class GoalLiveDataService {
         espn_league_code: bestEspn?.espn_league_code || win.espn_league_code,
         espn_event_id: bestEspn?.espn_event_id || win.espn_event_id,
         events: bestEvents,
+        broadcasts: broadcastMerged,
         consensus_sources: consensusSources,
         truth_score: truthScore,
         highlights: attachHighlights(win, highlights),
@@ -1176,7 +1093,10 @@ class GoalLiveDataService {
             this.leagues = l.leagues;
             this.ensureFamousLeagues();
           }
-          if (Array.isArray(l.matches) && l.matches.length) this.baseMatches = l.matches;
+          if (Array.isArray(l.matches) && l.matches.length) {
+            this.baseMatches = l.matches;
+            this.baseMatchesFromLiveUpstream = true;
+          }
           if (Array.isArray(l.table) && l.table.length) {
             this.ingestStandingsRows(l.table);
           }
@@ -1555,6 +1475,49 @@ class GoalLiveDataService {
         hasOverride: Boolean(settings.matchOverrides?.[m.id]),
         isHidden: Boolean(settings.matchOverrides?.[m.id]?.hidden),
       }));
+  }
+
+  async ensureDateSynced(isoDate: string): Promise<void> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return;
+    const fetched = await footballSourcesService.fetchEspnForDate(isoDate);
+    if (!fetched.length) return;
+    const existing = this.externalMatchesBySource.get('espn-soccer') || [];
+    const byId = new Map<string, NormalizedMatch>();
+    for (const m of existing) byId.set(m.id, m);
+    let added = false;
+    for (const m of fetched) {
+      if (!byId.has(m.id)) added = true;
+      byId.set(m.id, m);
+    }
+    if (added) {
+      this.externalMatchesBySource.set('espn-soccer', Array.from(byId.values()));
+      this.rebuildMergedMatchesAndDiff();
+    }
+  }
+
+  getRealtimeHealth() {
+    const sources = footballSourcesService.getSources().map(({ apiKey: _k, ...rest }) => rest);
+    const effective = this.getEffectiveMatches(false);
+    const live = effective.filter((m) => isLiveStatus(m));
+    const upcoming = effective.filter((m) => !isLiveStatus(m) && !isFinishedStatus(m));
+    const finished = effective.filter((m) => isFinishedStatus(m));
+    const withBroadcasts = effective.filter((m) => (m.broadcasts?.length || 0) > 0).length;
+    const espnCount = effective.filter((m) => m.consensus_sources?.includes('espn-soccer') || m.source_id === 'espn-soccer').length;
+    return {
+      ok: true,
+      serverTime: new Date().toISOString(),
+      lastHomeSync: this.lastHomeSync ? new Date(this.lastHomeSync).toISOString() : null,
+      pollingIntervalSec: Math.max(15, siteSettingsService.getSettings().footballSyncIntervalSec || 30),
+      totals: {
+        allMatches: effective.length,
+        live: live.length,
+        upcoming: upcoming.length,
+        finished: finished.length,
+        espnMatches: espnCount,
+        withEspnBroadcasts: withBroadcasts,
+      },
+      sources,
+    };
   }
 
   getMatches(params: { status?: string; league?: string; q?: string; date?: string; fromDate?: string; toDate?: string; limit?: number }) {

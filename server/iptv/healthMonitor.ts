@@ -1,15 +1,18 @@
 import { assertSafePublicHttpUrl } from '../security.ts';
-import type { HealthMonitorConfig, StreamHealthStatus, StreamSourceRecord } from './types.ts';
+import type { HealthMonitorConfig, StreamHealthStatus, StreamProtocol, StreamSourceRecord } from './types.ts';
 
 export const DEFAULT_HEALTH_CONFIG: HealthMonitorConfig = {
-  intervalMs: 120_000, // background sweep every 2 minutes
-  timeoutMs: 6500, // per-request timeout
+  intervalMs: 60_000, // background sweep every 1 minute
+  timeoutMs: 5500, // per-request timeout
   retryLimit: 2, // failover retry limit per probe
   failureThreshold: 2, // consecutive failures before marking offline
   recoveryIntervalMs: 90_000, // base cooldown before retrying failed sources
-  maxConcurrentChecks: 4, // bounded concurrency so checking never saturates network
+  maxConcurrentChecks: 3, // keep background checks gentle so live HLS streaming never lags
   cacheTtlMs: 90_000, // cache health result for 90s
 };
+
+const BROWSER_FALLBACK_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
 export interface StreamProbeResult {
   status: StreamHealthStatus;
@@ -18,17 +21,16 @@ export interface StreamProbeResult {
   resolution: string | null;
   bandwidthBps: number | null;
   note: string;
+  detectedProtocol?: StreamProtocol;
 }
 
 const inFlightProbes = new Map<string, Promise<StreamProbeResult>>();
 const probeCache = new Map<string, { expiresAt: number; result: StreamProbeResult }>();
 const hostLastProbe = new Map<string, number>();
 
-function parseResolutionFromM3u8(text: string): { resolution: string | null; bandwidthBps: number | null; variantUrl: string | null } {
+function parseVariantsFromM3u8(text: string): Array<{ resolution: string | null; bandwidthBps: number | null; variantUrl: string; height: number }> {
   const lines = text.split(/\r?\n/).map((l) => l.trim());
-  let bestHeight = 0;
-  let bestBandwidth = 0;
-  let bestVariant: string | null = null;
+  const variants: Array<{ resolution: string | null; bandwidthBps: number | null; variantUrl: string; height: number }> = [];
   let pendingInfo: string | null = null;
 
   for (const line of lines) {
@@ -41,27 +43,23 @@ function parseResolutionFromM3u8(text: string): { resolution: string | null; ban
       const bwMatch = pendingInfo.match(/BANDWIDTH=(\d+)/i);
       const height = resMatch ? Number(resMatch[1]) : 0;
       const bw = bwMatch ? Number(bwMatch[1]) : 0;
-      if (!bestVariant || height > bestHeight || (height === bestHeight && bw > bestBandwidth)) {
-        bestHeight = height;
-        bestBandwidth = bw;
-        bestVariant = line;
-      }
+      let resolution: string | null = null;
+      if (height >= 2160) resolution = '2160p';
+      else if (height >= 1080) resolution = '1080p';
+      else if (height >= 720) resolution = '720p';
+      else if (height >= 480) resolution = '480p';
+      else if (height > 0) resolution = `${height}p`;
+      variants.push({
+        resolution,
+        bandwidthBps: bw > 0 ? bw : null,
+        variantUrl: line,
+        height,
+      });
       pendingInfo = null;
     }
   }
 
-  let resolution: string | null = null;
-  if (bestHeight >= 2160) resolution = '2160p';
-  else if (bestHeight >= 1080) resolution = '1080p';
-  else if (bestHeight >= 720) resolution = '720p';
-  else if (bestHeight >= 480) resolution = '480p';
-  else if (bestHeight > 0) resolution = `${bestHeight}p`;
-
-  return {
-    resolution,
-    bandwidthBps: bestBandwidth > 0 ? bestBandwidth : null,
-    variantUrl: bestVariant,
-  };
+  return variants.sort((a, b) => b.height - a.height || (b.bandwidthBps || 0) - (a.bandwidthBps || 0));
 }
 
 function extractFirstMediaSegment(text: string): string | null {
@@ -88,8 +86,9 @@ async function buildProbeHeaders(
   extra: Record<string, string> = {}
 ): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
-    'User-Agent': streamHeaders?.userAgent || 'VLC/3.0.18 LibVLC/3.0.18',
+    'User-Agent': streamHeaders?.userAgent || BROWSER_FALLBACK_UA,
     Accept: '*/*',
+    'Accept-Language': 'en-US,en;q=0.9,ar;q=0.8',
     ...extra,
   };
   if (streamHeaders?.referer) {
@@ -109,12 +108,21 @@ async function probeSegmentByteRange(
   streamHeaders?: StreamSourceRecord['streamHeaders']
 ): Promise<{ ok: boolean; status: number; note: string }> {
   const safeSeg = await assertSafePublicHttpUrl(segmentUrl);
-  const headers = await buildProbeHeaders(streamHeaders, { Range: 'bytes=0-1023' });
-  const res = await fetch(safeSeg.toString(), {
-    method: 'GET',
-    headers,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
+  const tryFetch = async (withRange: boolean) => {
+    const headers = await buildProbeHeaders(streamHeaders, withRange ? { Range: 'bytes=0-1023' } : {});
+    return fetch(safeSeg.toString(), {
+      method: 'GET',
+      headers,
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  };
+
+  let res = await tryFetch(true);
+  // Many IPTV CDNs reject Range requests on live .ts segments with 400/403/405/416 — retry cleanly without Range
+  if (!res.ok && res.status !== 206 && [400, 403, 405, 416, 501].includes(res.status)) {
+    res = await tryFetch(false);
+  }
   if (!res.ok && res.status !== 206) {
     return { ok: false, status: res.status, note: `Segment returned HTTP ${res.status}` };
   }
@@ -144,33 +152,46 @@ async function validateM3u8Content(
     return { ok: false, resolution: null, bandwidthBps: null, note: 'Invalid HLS manifest (missing #EXTM3U)' };
   }
 
-  // Master playlist -> pick variant and follow once
+  // Master playlist -> try up to 2 variants in case top bitrate variant is unavailable
   if (text.includes('#EXT-X-STREAM-INF') && depth < 2) {
-    const masterInfo = parseResolutionFromM3u8(text);
-    if (!masterInfo.variantUrl) {
+    const variants = parseVariantsFromM3u8(text);
+    if (!variants.length) {
       return { ok: false, resolution: null, bandwidthBps: null, note: 'Master playlist has no variant streams' };
     }
-    const variantAbs = new URL(masterInfo.variantUrl, baseUrl).toString();
-    const safeVar = await assertSafePublicHttpUrl(variantAbs);
-    const varHeaders = await buildProbeHeaders(streamHeaders);
-    const varRes = await fetch(safeVar.toString(), {
-      headers: varHeaders,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-    if (!varRes.ok) {
-      return {
-        ok: false,
-        resolution: masterInfo.resolution,
-        bandwidthBps: masterInfo.bandwidthBps,
-        note: `Variant playlist returned HTTP ${varRes.status}`,
-      };
+    let lastFailNote = 'Variant playlist unavailable';
+    for (const v of variants.slice(0, 2)) {
+      try {
+        const variantAbs = new URL(v.variantUrl, baseUrl).toString();
+        const safeVar = await assertSafePublicHttpUrl(variantAbs);
+        const varHeaders = await buildProbeHeaders(streamHeaders);
+        const varRes = await fetch(safeVar.toString(), {
+          headers: varHeaders,
+          redirect: 'follow',
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (!varRes.ok) {
+          lastFailNote = `Variant playlist returned HTTP ${varRes.status}`;
+          continue;
+        }
+        const varText = await varRes.text();
+        const sub = await validateM3u8Content(varText, varRes.url || safeVar.toString(), timeoutMs, depth + 1, streamHeaders);
+        if (sub.ok) {
+          return {
+            ...sub,
+            resolution: sub.resolution || v.resolution,
+            bandwidthBps: sub.bandwidthBps || v.bandwidthBps,
+          };
+        }
+        lastFailNote = sub.note;
+      } catch (err) {
+        lastFailNote = err instanceof Error ? err.message : 'Variant fetch failed';
+      }
     }
-    const varText = await varRes.text();
-    const sub = await validateM3u8Content(varText, varRes.url || safeVar.toString(), timeoutMs, depth + 1, streamHeaders);
     return {
-      ...sub,
-      resolution: sub.resolution || masterInfo.resolution,
-      bandwidthBps: sub.bandwidthBps || masterInfo.bandwidthBps,
+      ok: false,
+      resolution: variants[0]?.resolution || null,
+      bandwidthBps: variants[0]?.bandwidthBps || null,
+      note: lastFailNote,
     };
   }
 
@@ -239,13 +260,39 @@ async function runSingleStreamProbe(source: StreamSourceRecord, config: HealthMo
   }
 
   try {
-    const reqHeaders = await buildProbeHeaders(source.streamHeaders);
-    const res = await fetch(safeUrl.toString(), {
+    let effectiveHeaders = source.streamHeaders;
+    let reqHeaders = await buildProbeHeaders(effectiveHeaders);
+    let res = await fetch(safeUrl.toString(), {
       method: 'GET',
       headers: reqHeaders,
       redirect: 'follow',
       signal: AbortSignal.timeout(config.timeoutMs),
     });
+
+    // Some sports/BDIX/MENA CDNs reject default UA with 401/403/406/451 — test ExoPlayer, VLC & Chrome+Referer and remember winning headers
+    if ((res.status === 401 || res.status === 403 || res.status === 406 || res.status === 451) && !effectiveHeaders?.userAgent) {
+      const fallbackProfiles: Array<StreamSourceRecord['streamHeaders']> = [
+        { ...effectiveHeaders, userAgent: 'ExoPlayerLib/2.19.1 (Linux;Android 14) ExoPlayerLib/2.19.1' },
+        { ...effectiveHeaders, userAgent: 'VLC/3.0.18 LibVLC/3.0.18' },
+        { ...effectiveHeaders, userAgent: BROWSER_FALLBACK_UA, referer: effectiveHeaders?.referer || `${safeUrl.origin}/` },
+      ];
+      for (const profile of fallbackProfiles) {
+        reqHeaders = await buildProbeHeaders(profile);
+        const retryRes = await fetch(safeUrl.toString(), {
+          method: 'GET',
+          headers: reqHeaders,
+          redirect: 'follow',
+          signal: AbortSignal.timeout(config.timeoutMs),
+        });
+        if (retryRes.ok) {
+          res = retryRes;
+          effectiveHeaders = profile;
+          source.streamHeaders = profile;
+          break;
+        }
+        void retryRes.body?.cancel().catch(() => {});
+      }
+    }
     const latencyMs = Date.now() - startedAt;
 
     if (!res.ok || !res.body) {
@@ -297,7 +344,7 @@ async function runSingleStreamProbe(source: StreamSourceRecord, config: HealthMo
         res.url || safeUrl.toString(),
         config.timeoutMs,
         0,
-        source.streamHeaders
+        effectiveHeaders
       );
       const startupMs = Date.now() - startedAt;
       if (!m3uCheck.ok) {
@@ -308,8 +355,10 @@ async function runSingleStreamProbe(source: StreamSourceRecord, config: HealthMo
           resolution: m3uCheck.resolution || source.resolution,
           bandwidthBps: m3uCheck.bandwidthBps || source.bandwidthBps,
           note: m3uCheck.note,
+          detectedProtocol: headSample.startsWith('#EXTM3U') ? 'hls' : undefined,
         };
       }
+      source.protocol = 'hls';
       const status: StreamHealthStatus = startupMs > 4000 ? 'degraded' : 'healthy';
       return {
         status,
@@ -318,19 +367,63 @@ async function runSingleStreamProbe(source: StreamSourceRecord, config: HealthMo
         resolution: m3uCheck.resolution || source.resolution,
         bandwidthBps: m3uCheck.bandwidthBps || source.bandwidthBps,
         note: status === 'degraded' ? `Slow startup (${startupMs}ms) — ${m3uCheck.note}` : m3uCheck.note,
+        detectedProtocol: 'hls',
       };
     }
 
-    // Direct stream (TS/MP4/AAC/etc.) - reject HTML error pages!
+    // Direct stream (MPEG-TS / FLV / MP4 / WebM) — strictly verify real media signature!
     void reader.cancel().catch(() => {});
-    if (ct.includes('text/html') || headSample.startsWith('<!DOCTYPE') || headSample.startsWith('<html')) {
+    const buf = first.value;
+    const isTextualError =
+      ct.includes('text/html') ||
+      ct.includes('text/plain') ||
+      ct.includes('application/json') ||
+      ct.includes('application/xml') ||
+      ct.includes('text/xml') ||
+      headSample.startsWith('<!DOCTYPE') ||
+      headSample.startsWith('<html') ||
+      headSample.startsWith('<?xml') ||
+      headSample.startsWith('{') ||
+      headSample.startsWith('[');
+
+    let hasTsSync = buf.byteLength >= 4 && buf[0] === 0x47;
+    if (!hasTsSync && buf.byteLength >= 192) {
+      const scanLimit = Math.min(buf.byteLength - 189, 512);
+      for (let i = 0; i <= scanLimit; i++) {
+        if (buf[i] === 0x47 && buf[i + 188] === 0x47) {
+          hasTsSync = true;
+          break;
+        }
+      }
+    }
+    const isFlv = buf.byteLength >= 4 && buf[0] === 0x46 && buf[1] === 0x4c && buf[2] === 0x56; // "FLV"
+    const isMp4 =
+      buf.byteLength >= 8 &&
+      buf[4] === 0x66 &&
+      buf[5] === 0x74 &&
+      buf[6] === 0x79 &&
+      buf[7] === 0x70; // "ftyp"
+    const isWebm =
+      buf.byteLength >= 4 &&
+      buf[0] === 0x1a &&
+      buf[1] === 0x45 &&
+      buf[2] === 0xdf &&
+      buf[3] === 0xa3;
+    const isKnownMediaMime =
+      ct.includes('video/mp2t') ||
+      ct.includes('video/x-flv') ||
+      ct.includes('video/mp4') ||
+      ct.includes('video/webm') ||
+      ct.includes('audio/');
+
+    if (isTextualError || (!hasTsSync && !isFlv && !isMp4 && !isWebm && !isKnownMediaMime)) {
       return {
         status: 'offline',
         latencyMs,
         startupMs: null,
         resolution: source.resolution,
         bandwidthBps: source.bandwidthBps,
-        note: 'Stream URL returned HTML webpage instead of media',
+        note: 'Unsupported media type (non MPEG-TS/FLV/HLS response)',
       };
     }
 
@@ -341,7 +434,7 @@ async function runSingleStreamProbe(source: StreamSourceRecord, config: HealthMo
       startupMs,
       resolution: source.resolution,
       bandwidthBps: source.bandwidthBps,
-      note: 'Direct media byte stream verified',
+      note: hasTsSync ? 'MPEG-TS live stream verified' : isFlv ? 'FLV live stream verified' : 'Direct media stream verified',
     };
   } catch (err) {
     return {
@@ -394,20 +487,26 @@ export async function checkStreamHealthWithDedupe(
 export function computeStreamHealthScore(src: StreamSourceRecord, now = Date.now()): number {
   if (src.disabled || src.removedFromSource) return -1;
 
-  // Base availability score
+  // Base availability + freshness score so freshly verified working streams strictly lead
   let score = 0;
-  if (src.healthStatus === 'healthy') score += 58;
-  else if (src.healthStatus === 'unchecked') score += 38;
-  else if (src.healthStatus === 'degraded') score += 24;
-  else score += 2; // offline
+  const lastOkAgeMs = src.lastSuccessAt ? now - Date.parse(src.lastSuccessAt) : Number.POSITIVE_INFINITY;
+  if (src.healthStatus === 'healthy') {
+    score += lastOkAgeMs <= 15 * 60_000 ? 64 : lastOkAgeMs <= 60 * 60_000 ? 54 : 44;
+  } else if (src.healthStatus === 'unchecked') {
+    score += 32;
+  } else if (src.healthStatus === 'degraded') {
+    score += lastOkAgeMs <= 15 * 60_000 ? 30 : 20;
+  } else {
+    score += 2; // offline
+  }
 
   // Cooldown penalty for recently failed streams
   if (src.cooldownUntil > now && src.healthStatus === 'offline') {
     score -= 20;
   }
 
-  // Historical segment/playback reliability (0..22 pts)
-  score += Math.round(Math.max(0, Math.min(1, src.segmentSuccessRate)) * 22);
+  // Historical segment/playback reliability (0..20 pts)
+  score += Math.round(Math.max(0, Math.min(1, src.segmentSuccessRate)) * 20);
 
   // Startup & latency performance (0..14 pts)
   const effectiveSpeed = src.startupMs ?? src.latencyMs;
@@ -445,6 +544,7 @@ export function applyProbeResultToSource(
 ): void {
   const nowIso = new Date().toISOString();
   src.lastCheckedAt = nowIso;
+  if (probe.detectedProtocol) src.protocol = probe.detectedProtocol;
   if (probe.resolution) src.resolution = probe.resolution;
   if (probe.bandwidthBps) src.bandwidthBps = probe.bandwidthBps;
   if (probe.latencyMs !== null) src.latencyMs = probe.latencyMs;

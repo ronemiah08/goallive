@@ -85,6 +85,7 @@ export interface UnifiedChannelRecord {
   leagues: string[];
   isUhd: boolean;
   manualMergeLocked: boolean;
+  manualOrder?: number | null;
 }
 
 export interface RawDiscoveredEntry {

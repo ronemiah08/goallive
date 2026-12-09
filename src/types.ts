@@ -205,6 +205,7 @@ export interface MatchItem {
   away_formation?: string | null;
   consensus_sources?: string[];
   truth_score?: number;
+  broadcasts?: string[];
   last_event?: LiveMatchEventAlert | null;
   highlights?: MatchHighlightVideo[];
   events?: MatchEvent[];

@@ -1,9 +1,16 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, BellRing, CheckCircle2, Eye, Flame, Pin, ShieldAlert, Star, Tv } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Bell, BellRing, CheckCircle2, Eye, Flame, Loader2, Pin, Play, ShieldAlert, Star, Tv } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useTvPlayer } from '../context/TvPlayerContext';
+import {
+  getBroadcastersForMatch,
+  resolveWatchChannelForMatch,
+  useBroadcasterCountry,
+} from '../lib/broadcasters';
 import type { MatchItem } from '../types';
 import { formatKickoffTime, formatMatchDate, isLiveMatch } from '../utils';
+import { ChannelLogoBadge } from './ChannelLogoBadge';
 import { LiveMatchClock, UpcomingCountdown } from './MatchLiveVisuals';
 import { TeamCrest } from './TeamCrest';
 
@@ -14,6 +21,7 @@ interface MatchCardProps {
 }
 
 export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact = false }) => {
+  const navigate = useNavigate();
   const {
     timezone,
     isFavorite,
@@ -25,7 +33,10 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
     isMatchPinned,
     togglePinMatch,
   } = useApp();
+  const { playChannel } = useTvPlayer();
+  const [countryCode] = useBroadcasterCountry();
   const [revealed, setRevealed] = useState(false);
+  const [tuningWatch, setTuningWatch] = useState(false);
 
   const match = liveMatchesById[rawMatch.id] ? { ...rawMatch, ...liveMatchesById[rawMatch.id] } : rawMatch;
 
@@ -38,8 +49,8 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
   const alertOn = isMatchAlertActive(match.id);
   const pinned = isMatchPinned(match.id);
 
-  // Strictly show ONLY the 1st Admin-assigned TV channel (never auto-suggested!)
   const topChannel = match.recommended_channels?.[0] || null;
+  const broadcasters = getBroadcastersForMatch(match.league_slug, match.broadcasts, countryCode);
   const matchLabel = `${match.home_name} vs ${match.away_name}`;
   const maskScore = spoilerFree && !revealed && (live || finished);
   const recentGoal = live && match.last_event?.type === 'goal';
@@ -50,6 +61,22 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
 
   const startDateShort = formatMatchDate(match.kickoff, timezone);
   const startTime = formatKickoffTime(match.kickoff, timezone);
+
+  const handleWatchLive = async () => {
+    if (tuningWatch) return;
+    setTuningWatch(true);
+    try {
+      const ch = await resolveWatchChannelForMatch(match, countryCode);
+      if (ch) {
+        playChannel(ch);
+        navigate(`/tv/channel/${ch.id}`);
+      } else {
+        navigate('/tv/category/sports');
+      }
+    } finally {
+      setTuningWatch(false);
+    }
+  };
 
   return (
     <div
@@ -168,29 +195,28 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
               <span className="hidden sm:inline">Show</span>
             </button>
           )}
-          {/* Desktop Admin-Assigned Primary TV Channel (Logo + Name ONLY when Admin assigned!) */}
-          {!compact && topChannel && (
-            <Link
-              to={topChannel.stream_url ? `/tv/channel/${topChannel.id}` : `/matches/${match.id}`}
-              title={`Broadcast on ${topChannel.name}`}
-              className="hidden items-center gap-1.5 rounded-lg border border-primary/35 bg-primary/10 px-2.5 py-1.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground md:inline-flex"
+          {/* Watch Live Action (Desktop) */}
+          {!compact && !finished && (
+            <button
+              type="button"
+              onClick={() => void handleWatchLive()}
+              disabled={tuningWatch}
+              title={`Watch Live (${broadcasters.slice(0, 2).join(', ')})`}
+              className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors md:inline-flex ${
+                live
+                  ? 'border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444] hover:bg-[#EF4444] hover:text-white'
+                  : 'border-primary/35 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground'
+              }`}
             >
-              {topChannel.logo ? (
-                <img
-                  src={topChannel.logo}
-                  alt={topChannel.name}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="h-4 w-4 shrink-0 rounded-sm object-contain bg-black/20"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
+              {tuningWatch ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : topChannel?.logo ? (
+                <ChannelLogoBadge name={topChannel.name} logo={topChannel.logo} size="xs" />
               ) : (
-                <Tv className="h-3.5 w-3.5 shrink-0" />
+                <Play className="h-3 w-3 fill-current" />
               )}
-              <span className="max-w-[110px] truncate">{topChannel.name.replace(' p13', '')}</span>
-            </Link>
+              <span>{live ? 'Watch Live' : 'Watch'}</span>
+            </button>
           )}
           {!compact && (
             <button
@@ -230,30 +256,54 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
         </div>
       </div>
 
-      {/* Mobile/Tablet Footer Row: Show Admin-Assigned Primary Channel (Logo + Name) cleanly when assigned */}
-      {!compact && topChannel && (
-        <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 md:hidden">
-          <Link
-            to={topChannel.stream_url ? `/tv/channel/${topChannel.id}` : `/matches/${match.id}`}
-            className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-primary hover:underline"
-          >
-            {topChannel.logo ? (
-              <img
-                src={topChannel.logo}
-                alt={topChannel.name}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                className="h-4 w-4 shrink-0 rounded-sm object-contain bg-black/20"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-              />
+      {/* Clean Broadcaster Metadata Strip + Mobile Watch Live CTA */}
+      {!compact && (broadcasters.length > 0 || topChannel) && (
+        <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
+          <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            {topChannel ? (
+              <>
+                <ChannelLogoBadge name={topChannel.name} logo={topChannel.logo} size="xs" />
+                <span className="truncate font-semibold text-foreground">
+                  {topChannel.name.replace(' p13', '')}
+                </span>
+                {broadcasters.length > 0 && (
+                  <span className="hidden truncate text-[10px] text-muted-foreground sm:inline">
+                    · {broadcasters.slice(0, 2).join(' · ')}
+                  </span>
+                )}
+              </>
             ) : (
-              <Tv className="h-3.5 w-3.5 shrink-0" />
+              <>
+                <Tv className="h-3 w-3 shrink-0 text-primary/80" />
+                <span className="shrink-0 font-mono text-[10px] font-bold uppercase text-primary/90">
+                  {countryCode === 'GB' ? 'UK' : countryCode}
+                </span>
+                <span className="truncate text-[10.5px] font-medium text-muted-foreground">
+                  {broadcasters.slice(0, 3).join(' · ')}
+                </span>
+              </>
             )}
-            <span className="truncate">{topChannel.name.replace(' p13', '')}</span>
-          </Link>
-          <span className="shrink-0 text-[10px] font-semibold text-muted-foreground">Official Broadcast</span>
+          </div>
+
+          {!finished && (
+            <button
+              type="button"
+              onClick={() => void handleWatchLive()}
+              disabled={tuningWatch}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold md:hidden ${
+                live
+                  ? 'bg-[#EF4444]/15 text-[#EF4444]'
+                  : 'bg-primary/15 text-primary'
+              }`}
+            >
+              {tuningWatch ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Play className="h-2.5 w-2.5 fill-current" />
+              )}
+              <span>Watch Live</span>
+            </button>
+          )}
         </div>
       )}
     </div>

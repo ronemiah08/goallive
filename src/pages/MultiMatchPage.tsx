@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, LayoutGrid, Pin, Plus, Radio, Trash2, Tv } from 'lucide-react';
+import { SectionLoader } from '../components/GlobalLoader';
 import { LiveMatchClock, UpcomingCountdown } from '../components/MatchLiveVisuals';
 import { TeamCrest } from '../components/TeamCrest';
 import { useApp } from '../context/AppContext';
 import type { MatchItem } from '../types';
-import { computeQuickMatchOdds, formatKickoffTime, formatOdds, isLiveMatch } from '../utils';
+import { formatKickoffTime, isLiveMatch } from '../utils';
 
 export const MultiMatchPage: React.FC = () => {
   const {
@@ -14,7 +15,6 @@ export const MultiMatchPage: React.FC = () => {
     clearPinnedMatches,
     liveMatchesById,
     timezone,
-    oddsFormat,
     spoilerFree,
   } = useApp();
   const [allMatches, setAllMatches] = useState<MatchItem[]>([]);
@@ -43,7 +43,7 @@ export const MultiMatchPage: React.FC = () => {
             <h1 className="font-heading text-2xl font-extrabold">Multi-Match Live Tracker</h1>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            Pin up to 4 live fixtures side-by-side for simultaneous real-time clock, score, odds, and momentum tracking.
+            Pin up to 4 live fixtures side-by-side for simultaneous real-time clock, score, and momentum tracking.
           </p>
         </div>
         {pinnedMatches.length > 0 && (
@@ -63,7 +63,6 @@ export const MultiMatchPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {pinnedMatches.map((m) => {
             const live = isLiveMatch(m.status_short, m.status);
-            const odds = computeQuickMatchOdds(m.id, m.home_score, m.away_score);
             const hScore = m.home_score ?? 0;
             const aScore = m.away_score ?? 0;
             const homeMomentum = Math.min(82, Math.max(18, 50 + (hScore - aScore) * 14));
@@ -120,12 +119,7 @@ export const MultiMatchPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs">
-                  <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
-                    <span className="rounded bg-surface-2 px-2 py-0.5">1: {formatOdds(odds.home.val, oddsFormat)}</span>
-                    <span className="rounded bg-surface-2 px-2 py-0.5">X: {formatOdds(odds.draw.val, oddsFormat)}</span>
-                    <span className="rounded bg-surface-2 px-2 py-0.5">2: {formatOdds(odds.away.val, oddsFormat)}</span>
-                  </div>
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border/60 pt-3 text-xs">
                   <div className="flex items-center gap-2">
                     {m.recommended_channels?.[0] && (
                       <Link
@@ -168,7 +162,7 @@ export const MultiMatchPage: React.FC = () => {
           </div>
         </div>
         {loading ? (
-          <div className="h-32 animate-pulse rounded-xl bg-surface-2" />
+          <SectionLoader label="Loading live matches..." />
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {suggestedMatches.map((m) => (

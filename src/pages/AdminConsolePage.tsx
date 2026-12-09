@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { AdminIptvAggregatorPanel } from '../components/AdminIptvAggregatorPanel';
 import { AdminBrandStudioPanel } from '../components/admin/AdminBrandStudioPanel';
+import { AdminCommandCenter } from '../components/admin/AdminCommandCenter';
 import { AdminContentHubPanel } from '../components/admin/AdminContentHubPanel';
 import { AdminHeroSliderPanel } from '../components/admin/AdminHeroSliderPanel';
 import { AdminMatchBroadcastPanel } from '../components/admin/AdminMatchBroadcastPanel';
@@ -92,7 +93,7 @@ interface AdminOverview {
   analytics?: AdminAnalyticsData;
 }
 
-type AdminTab = 'overview' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
+type AdminTab = 'overview' | 'command' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
 
 const NAV_GROUPS: Array<{
   title: string;
@@ -102,6 +103,7 @@ const NAV_GROUPS: Array<{
     title: 'Overview & Analytics',
     items: [
       { id: 'overview', label: 'Dashboard Overview', subtitle: 'Live metrics, traffic snapshot & quick controls', icon: Activity },
+      { id: 'command', label: 'Source Transparency', subtitle: 'Multi-source score proof, CDN failover & cleaner bot', icon: ShieldCheck },
       { id: 'tracking', label: 'User & Visitor Tracking', subtitle: 'Accounts, guest IPs, page views & activity log', icon: BarChart3 },
       { id: 'users', label: 'User Accounts & Moderation', subtitle: 'Manage users, suspensions, Pro/VIP tiers & reports', icon: Users },
     ],
@@ -857,6 +859,9 @@ export const AdminConsolePage: React.FC = () => {
             </div>
           )}
 
+          {/* TAB 0: SOURCE TRANSPARENCY COMMAND CENTER */}
+          {activeTab === 'command' && adminToken && <AdminCommandCenter adminToken={adminToken} />}
+
           {/* TAB 1: DASHBOARD OVERVIEW */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -1307,6 +1312,7 @@ export const AdminConsolePage: React.FC = () => {
                                     </span>
                                   )}
                                 </div>
+                                <p className="mt-0.5 truncate font-mono text-[10px] text-primary/80">{item.url}</p>
                                 <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{item.note}</p>
                               </div>
                               <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />

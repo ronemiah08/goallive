@@ -188,7 +188,6 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
     timezone,
     setTimezone,
     oddsFormat,
-    setOddsFormat,
     spoilerFree,
     toggleSpoilerFree,
   } = useApp();
@@ -1817,25 +1816,13 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-muted-foreground">Odds Display Format</label>
-                    <select
-                      value={oddsFormat}
-                      onChange={(e) => setOddsFormat(e.target.value as 'decimal' | 'fractional' | 'american')}
-                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-semibold"
-                    >
-                      <option value="decimal">Decimal (2.10)</option>
-                      <option value="fractional">Fractional (11/10)</option>
-                      <option value="american">American (+110)</option>
-                    </select>
-                  </div>
+                <div className="pt-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-muted-foreground">Kick-off Timezone</label>
                     <select
                       value={timezone}
                       onChange={(e) => setTimezone(e.target.value)}
-                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-semibold"
+                      className="h-10 w-full rounded-xl border border-border bg-background px-3 text-xs font-semibold sm:max-w-xs"
                     >
                       {!TIMEZONES.includes(timezone) && <option value={timezone}>{timezone}</option>}
                       {TIMEZONES.map((tz) => (

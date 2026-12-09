@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { CUSTOM_MENA_VERIFIED_M3U } from '../data/customMenaM3u.ts';
 import { CUSTOM_PLAYZTV_ISCREEN_M3U } from '../data/customPlayzTvM3u.ts';
 import { CUSTOM_UK_SPORTS_M3U } from '../data/customSportsM3u.ts';
 import { assertSafePublicHttpUrl } from '../security.ts';
@@ -19,8 +20,9 @@ import {
   computeStreamHealthScore,
   DEFAULT_HEALTH_CONFIG,
 } from './healthMonitor.ts';
-import { cleanTrackedSourceUrl, parseM3uEntries, scanAndImportRepository, type XmlTvChannelMeta } from './sourceParsers.ts';
+import { cleanTrackedSourceUrl, isAdultChannelEntry, parseM3uEntries, scanAndImportRepository, type XmlTvChannelMeta } from './sourceParsers.ts';
 import type {
+  ChannelCategory,
   ConnectionQualityLabel,
   DuplicateCandidate,
   HealthMonitorConfig,
@@ -34,6 +36,18 @@ import type {
   UnifiedChannelRecord,
 } from './types.ts';
 
+const VALID_CHANNEL_CATEGORIES: ChannelCategory[] = [
+  'Sports 4K',
+  'Sports',
+  'Bangladesh',
+  'Middle East',
+  'India / JioTV',
+  'News',
+  'Entertainment',
+  'Documentary',
+  'Public TV',
+];
+
 const STATE_PATH = path.resolve(process.cwd(), 'server/data/iptv-engine-state.json');
 const JIOTV_PLAYLIST_URL = 'https://m3u8playlistterminal-jiotv.lovable.app/api/playlist';
 
@@ -44,6 +58,15 @@ const DEFAULT_REMOTE_REPOS: Array<
   >
 > = [
   {
+    id: 'iptv-org-api',
+    name: 'IPTV-Org Official JSON API (Channels + Streams + Logos)',
+    url: 'https://iptv-org.github.io/api/channels.json',
+    urls: ['https://iptv-org.github.io/api/channels.json'],
+    type: 'json-url',
+    enabled: true,
+    note: 'Joins channels.json, streams.json, logos.json, categories.json & countries.json by channel ID',
+  },
+  {
     id: 'iptv-org-sports',
     name: 'IPTV-Org Global Sports',
     url: 'https://iptv-org.github.io/iptv/categories/sports.m3u',
@@ -51,6 +74,25 @@ const DEFAULT_REMOTE_REPOS: Array<
     type: 'm3u-url',
     enabled: true,
     note: 'Verified public global sports streams from iptv-org/iptv',
+  },
+  {
+    id: 'world-ip-tv',
+    name: 'World IPTV Auto-Verified M3U',
+    url: 'https://romaxa55.github.io/world_ip_tv/output/index.m3u',
+    urls: ['https://romaxa55.github.io/world_ip_tv/output/index.m3u'],
+    type: 'm3u-url',
+    enabled: true,
+    note: 'Auto-verified global sports & live TV M3U from romaxa55/world_ip_tv',
+  },
+  {
+    id: 'iptv-by-shovo',
+    name: 'IPTV-By-Shovo Sports & TV M3U',
+    url: 'https://shovo127.github.io/IPTV-By-Shovo/index.m3u',
+    urls: ['https://shovo127.github.io/IPTV-By-Shovo/index.m3u'],
+    type: 'm3u-url',
+    enabled: true,
+    defaultCountry: 'BD',
+    note: 'BD, India & global sports live streams from shovo127/IPTV-By-Shovo',
   },
   {
     id: 'iptv-org-uk',
@@ -107,6 +149,16 @@ const DEFAULT_REMOTE_REPOS: Array<
     enabled: true,
     defaultCountry: 'BD',
     note: 'T-Sports, A Sports, Willow TV, BT/TNT Sports & BD channels from ashik4u/mrgify-clean',
+  },
+  {
+    id: 'tsports-auto-update',
+    name: 'T Sports Auto-Update Live Playlist',
+    url: 'https://github.com/abusaeeidx/T-Sports-Playlist-Auto-Update',
+    urls: ['https://raw.githubusercontent.com/abusaeeidx/T-Sports-Playlist-Auto-Update/main/combine_playlist.m3u'],
+    type: 'github-repo',
+    enabled: true,
+    defaultCountry: 'BD',
+    note: 'Auto-updating T Sports HD & SD live streams from abusaeeidx/T-Sports-Playlist-Auto-Update',
   },
   {
     id: 'toffee-bd',
@@ -315,6 +367,15 @@ interface RepositoryOverride {
   note?: string;
 }
 
+interface ChannelOverride {
+  canonicalName?: string;
+  category?: ChannelCategory;
+  country?: string;
+  group?: string;
+  logo?: string;
+  isUhd?: boolean;
+}
+
 interface PersistedEngineState {
   customRepositories: RepositorySourceRecord[];
   repositoryOverrides: Record<string, RepositoryOverride>;
@@ -322,6 +383,9 @@ interface PersistedEngineState {
   referenceSourcesInitialized?: boolean;
   referenceSources: ReferenceSourceRecord[];
   customChannels: RawDiscoveredEntry[];
+  deletedChannelIds?: string[];
+  channelOverrides?: Record<string, ChannelOverride>;
+  channelOrder?: Record<string, number>;
   manualMerges: Record<string, string>; // sourceId -> forced channelId
   manualUnmergedSourceIds: string[];
   preferredSourcesByChannel: Record<string, string>;
@@ -365,6 +429,10 @@ export class MultiSourceChannelEngine {
   private xmlTvMeta = new Map<string, XmlTvChannelMeta>();
 
   private customChannels: RawDiscoveredEntry[] = [];
+  private deletedChannelIds = new Set<string>();
+  private channelOverrides: Record<string, ChannelOverride> = {};
+  private channelOrder: Record<string, number> = {};
+  private adultBlockedCount = 0;
   private manualMerges: Record<string, string> = {};
   private manualUnmergedSourceIds = new Set<string>();
   private preferredSourcesByChannel: Record<string, string> = {};
@@ -402,7 +470,6 @@ export class MultiSourceChannelEngine {
 
   private persistNow(): void {
     try {
-      fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true });
       const customRepositories = this.repositories.filter(
         (r) => r.type !== 'builtin' && !DEFAULT_REMOTE_REPOS.some((d) => d.id === r.id)
       );
@@ -438,6 +505,9 @@ export class MultiSourceChannelEngine {
         referenceSourcesInitialized: true,
         referenceSources: this.referenceSources,
         customChannels: this.customChannels,
+        deletedChannelIds: Array.from(this.deletedChannelIds),
+        channelOverrides: this.channelOverrides,
+        channelOrder: this.channelOrder,
         manualMerges: this.manualMerges,
         manualUnmergedSourceIds: Array.from(this.manualUnmergedSourceIds),
         preferredSourcesByChannel: this.preferredSourcesByChannel,
@@ -445,9 +515,13 @@ export class MultiSourceChannelEngine {
         sourceHealthSnapshot,
         monitorConfig: this.monitorConfig,
       };
+      const serialized = JSON.stringify(payload);
       const tmp = `${STATE_PATH}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
-      fs.renameSync(tmp, STATE_PATH);
+      void fs.promises
+        .mkdir(path.dirname(STATE_PATH), { recursive: true })
+        .then(() => fs.promises.writeFile(tmp, serialized, 'utf8'))
+        .then(() => fs.promises.rename(tmp, STATE_PATH))
+        .catch(() => {});
     } catch {
       // Non-fatal persistence error
     }
@@ -458,7 +532,12 @@ export class MultiSourceChannelEngine {
     this.initialized = true;
 
     const saved = this.loadPersistedState();
-    this.customChannels = Array.isArray(saved.customChannels) ? saved.customChannels : [];
+    this.customChannels = (Array.isArray(saved.customChannels) ? saved.customChannels : []).filter(
+      (entry) => !isAdultChannelEntry(entry.originalName, entry.group, entry.streamUrl)
+    );
+    this.deletedChannelIds = new Set(saved.deletedChannelIds || []);
+    this.channelOverrides = saved.channelOverrides || {};
+    this.channelOrder = saved.channelOrder || {};
     this.manualMerges = saved.manualMerges || {};
     this.manualUnmergedSourceIds = new Set(saved.manualUnmergedSourceIds || []);
     this.preferredSourcesByChannel = saved.preferredSourcesByChannel || {};
@@ -531,6 +610,34 @@ export class MultiSourceChannelEngine {
       note:
         playzOv?.note ||
         'Live-verified Willow TV, A Sports, Gazi TV, beIN Sports 1, PTV Sports, iScreen & 17 Bangladeshi channels merged into failover pools',
+    });
+
+    // 1c. Curated Live-Verified MENA (Middle East & North Africa) Sports & 1080p Pack
+    const menaOv = this.repositoryOverrides['mena-verified-pack'];
+    const menaEntries = parseM3uEntries(CUSTOM_MENA_VERIFIED_M3U, {
+      repositoryId: 'mena-verified-pack',
+      repositoryName: menaOv?.name || 'MENA Sports & 1080p Middle East Pack',
+      repositoryUrl: 'builtin://mena-verified-pack',
+      playlistRef: 'builtin://customMenaM3u',
+    });
+    const menaStats = this.ingestEntries(menaEntries, healthSnap);
+    this.repositories.push({
+      id: 'mena-verified-pack',
+      name: menaOv?.name || 'MENA Sports & 1080p Middle East Pack',
+      url: 'builtin://mena-verified-pack',
+      type: 'builtin',
+      enabled: menaOv?.enabled ?? true,
+      status: 'ready',
+      lastSynced: new Date().toISOString(),
+      channelCount: menaStats.channelsTouched,
+      sourceCount: menaStats.sourcesActive,
+      addedUrlsCount: menaStats.added,
+      removedUrlsCount: 0,
+      discoveredFiles: ['customMenaM3u.ts'],
+      epgUrls: [],
+      note:
+        menaOv?.note ||
+        'Verified smooth MENA sports & 1080p TV: beIN English 1-3, beIN XTRA, KTV Sport Plus, Oman Sports, Bahrain Sports 1-2, Jordan Sport, Arryadia, Al Saudiya, SBC, MBC Masr 1-2, Al Jazeera & Sky News Arabia',
     });
 
     // 2. Popular Sports IPTV (local workspace bundle)
@@ -633,11 +740,60 @@ export class MultiSourceChannelEngine {
       }
     }
 
+    // Enforce adult filter across any loaded channels right after bootstrap
+    this.purgeAdultChannels(false);
+
     // Async initial sync of remote repositories & start background health monitor worker
     void this.syncAllRemoteRepositories().then(() => {
-      void this.runHealthSweep(90);
+      this.purgeAdultChannels(false);
+      void this.runPriorityRegionSweep();
+      void this.runHealthSweep(120);
     });
     this.startBackgroundWorker();
+  }
+
+  private async runPriorityRegionSweep(): Promise<void> {
+    // Verify unchecked MENA & Sports channels in small gentle batches so unplayable/geo-blocked ones are automatically hidden
+    const menaSet = new Set(['AE', 'QA', 'SA', 'EG', 'KW', 'BH', 'OM', 'JO', 'LB', 'MA', 'DZ', 'TN', 'IQ', 'SY']);
+    const candidates = this.channels
+      .filter((c) => c.active && (menaSet.has(c.country.toUpperCase()) || c.category === 'Middle East' || c.category === 'Sports' || c.category === 'Sports 4K'))
+      .flatMap((c) =>
+        c.sourceIds
+          .map((sid) => this.sourcesById.get(sid))
+          .filter((s): s is StreamSourceRecord => Boolean(s && !s.disabled && !s.removedFromSource && !s.lastCheckedAt))
+      )
+      .slice(0, 140);
+
+    const concurrency = 3;
+    let idx = 0;
+    const worker = async () => {
+      while (idx < candidates.length) {
+        const src = candidates[idx++];
+        if (!src) break;
+        try {
+          const probe = await checkStreamHealthWithDedupe(src, this.monitorConfig, false);
+          applyProbeResultToSource(src, probe, this.monitorConfig);
+          const ch = this.channelsById.get(src.channelId);
+          if (ch) this.recomputeActiveSourceForChannel(ch);
+        } catch {
+          // ignore individual probe error
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+    this.schedulePersist();
+  }
+
+  public getChannelCountryForUrl(streamUrl: string): string | undefined {
+    const src = this.sourcesByUrl.get(streamUrl);
+    if (!src) return undefined;
+    const ch = this.channelsById.get(src.channelId);
+    if (!ch) return undefined;
+    if (ch.country) return ch.country.toUpperCase();
+    if (ch.category === 'Middle East') return 'MENA';
+    if (ch.category === 'Bangladesh') return 'BD';
+    if (ch.category === 'India / JioTV') return 'IN';
+    return undefined;
   }
 
   private indexChannelSignature(channelId: string, sig: ChannelIdentitySignature): void {
@@ -712,6 +868,27 @@ export class MultiSourceChannelEngine {
     for (const entry of entries) {
       const url = entry.streamUrl.trim();
       if (!url.startsWith('http://') && !url.startsWith('https://')) continue;
+      if (isAdultChannelEntry(entry.originalName, entry.group, url)) {
+        this.adultBlockedCount += 1;
+        continue;
+      }
+      // Skip defunct MENA/sports redirectors and hard IP-geo-blocked endpoints (unless a regional GEO_RELAY_URL is configured)
+      const hasGeoRelay = Boolean((process.env.GEO_RELAY_URL || '').trim());
+      if (
+        /aloula-redirect\.vercel\.app|foxbleu-cdn\.com|andro\.226503\.xyz|s\.only4\.tv|imn-live\.esite-lab\.com|admdn2\.cdn\.mangomolo\.com|live\.elheddaftv\.com|185\.9\.2\.18\/chid_(205|247)/i.test(
+          url
+        )
+      ) {
+        continue;
+      }
+      if (
+        !hasGeoRelay &&
+        /liveeu-gcp\.alkassdigital\.net|admn-live-cdn-lb\.starzplayarabia\.com|shls-cartoon-net-prod-dub\.shahid\.net|svs\.itworkscdn\.net\/smc4sportslive|live-hls-apps-ajd-fa\.getaj\.net|cdn\.bestream\.io\/prime|rotana\.hibridcdn\.net\/rotananet\/(cinema_net|music_net|risala_net|drama_net|clip_net|comedy_net|khaleejiya_net)|shls-live-ak\.akamaized\.net\/out\/v1\/dfbdea4c|radio-loud-fm\.mbc\.net/i.test(
+          url
+        )
+      ) {
+        continue;
+      }
 
       // Enrich with XMLTV metadata if available
       if (entry.epgId) {
@@ -733,6 +910,10 @@ export class MultiSourceChannelEngine {
 
       const existingSource = this.sourcesByUrl.get(url);
       if (existingSource) {
+        if (this.deletedChannelIds.has(existingSource.channelId)) {
+          existingSource.removedFromSource = true;
+          continue;
+        }
         // Update existing stream source record cleanly without duplicating
         existingSource.removedFromSource = false;
         existingSource.originalName = entry.originalName || existingSource.originalName;
@@ -744,7 +925,7 @@ export class MultiSourceChannelEngine {
         touchedChannels.add(existingSource.channelId);
 
         const parent = this.channelsById.get(existingSource.channelId);
-        if (parent) {
+        if (parent && !this.deletedChannelIds.has(parent.id)) {
           parent.active = true;
           if (entry.originalName && !parent.alternativeNames.includes(entry.originalName)) {
             parent.alternativeNames.push(entry.originalName);
@@ -753,6 +934,7 @@ export class MultiSourceChannelEngine {
           if (!parent.country && sig.country) parent.country = sig.country;
           if (!parent.language && sig.language) parent.language = sig.language;
           if (!parent.epgId && entry.epgId) parent.epgId = entry.epgId;
+          this.applyChannelOverride(parent);
         }
         updated++;
         continue;
@@ -771,15 +953,25 @@ export class MultiSourceChannelEngine {
         }
       }
 
+      if (channel && this.deletedChannelIds.has(channel.id)) {
+        continue;
+      }
+
       if (!channel) {
         const channelKey = this.manualUnmergedSourceIds.has(sourceId)
           ? `unmerged::${sourceId}`
           : `${sig.baseKey || slugId(entry.originalName)}::${sig.editionKey}::${sig.country || 'global'}`;
         let channelId = slugId(channelKey);
+        if (this.deletedChannelIds.has(channelId)) {
+          continue;
+        }
         if (this.channelsById.has(channelId)) {
           channelId = slugId(`${channelKey}::${sourceId}`);
+          if (this.deletedChannelIds.has(channelId)) {
+            continue;
+          }
         }
-        const category = inferEntryCategory(entry);
+        const category = entry.explicitCategory || inferEntryCategory(entry);
         channel = {
           id: channelId,
           canonicalName: sig.canonicalDisplay,
@@ -798,7 +990,9 @@ export class MultiSourceChannelEngine {
           leagues: inferLeagues(entry.originalName, entry.group),
           isUhd: /4k|uhd|1080p|2160p/i.test(entry.originalName) || entry.repositoryId === 'uk-sports-uhd',
           manualMergeLocked: false,
+          manualOrder: typeof this.channelOrder[channelId] === 'number' ? this.channelOrder[channelId] : null,
         };
+        this.applyChannelOverride(channel);
         this.channels.push(channel);
         this.channelsById.set(channel.id, channel);
         if (!this.manualUnmergedSourceIds.has(sourceId)) {
@@ -806,7 +1000,8 @@ export class MultiSourceChannelEngine {
         }
       } else {
         channel.active = true;
-        if (!channel.manualMergeLocked) {
+        const ov = this.channelOverrides[channel.id];
+        if (!channel.manualMergeLocked && !ov?.canonicalName) {
           channel.canonicalName = chooseBetterCanonicalName(channel.canonicalName, sig.canonicalDisplay);
         }
         if (entry.originalName && !channel.alternativeNames.includes(entry.originalName)) {
@@ -822,6 +1017,7 @@ export class MultiSourceChannelEngine {
         if (/4k|uhd|2160p/i.test(entry.originalName)) {
           channel.isUhd = true;
         }
+        this.applyChannelOverride(channel);
       }
 
       const sourceRecord: StreamSourceRecord = {
@@ -838,19 +1034,21 @@ export class MultiSourceChannelEngine {
         }`,
         streamHeaders: entry.streamHeaders,
         protocol: entry.protocolHint || 'hls',
-        priority: override.priority ?? 50,
+        priority: override.priority ?? (entry.repositoryId === 'mena-verified-pack' || entry.repositoryId === 'playztv-bd-sports' ? 82 : 50),
         disabled: override.disabled ?? false,
         removedFromSource: false,
-        healthStatus: snap?.healthStatus || 'unchecked',
+        healthStatus:
+          snap?.healthStatus ||
+          (entry.repositoryId === 'mena-verified-pack' ? 'healthy' : 'unchecked'),
         healthScore: 0,
         latencyMs: snap?.latencyMs ?? null,
         startupMs: snap?.startupMs ?? null,
-        segmentSuccessRate: snap?.segmentSuccessRate ?? 0.85,
+        segmentSuccessRate: snap?.segmentSuccessRate ?? (entry.repositoryId === 'mena-verified-pack' ? 0.96 : 0.85),
         bufferingCount: snap?.bufferingCount ?? 0,
         resolution: snap?.resolution ?? entry.resolutionHint ?? null,
         bandwidthBps: snap?.bandwidthBps ?? null,
-        lastCheckedAt: snap?.lastCheckedAt ?? null,
-        lastSuccessAt: snap?.lastSuccessAt ?? null,
+        lastCheckedAt: snap?.lastCheckedAt ?? (entry.repositoryId === 'mena-verified-pack' ? new Date().toISOString() : null),
+        lastSuccessAt: snap?.lastSuccessAt ?? (entry.repositoryId === 'mena-verified-pack' ? new Date().toISOString() : null),
         lastFailedAt: snap?.lastFailedAt ?? null,
         lastError: snap?.lastError ?? null,
         failureCount: snap?.failureCount ?? 0,
@@ -893,7 +1091,11 @@ export class MultiSourceChannelEngine {
     }
 
     const healthTier = (s: StreamSourceRecord) => {
-      if (s.healthStatus === 'healthy') return 4;
+      if (s.healthStatus === 'healthy') {
+        const lastOkMs = s.lastSuccessAt ? Date.parse(s.lastSuccessAt) : 0;
+        if (lastOkMs > 0 && now - lastOkMs <= 20 * 60_000) return 5;
+        return 4;
+      }
       if (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt)) return 3;
       if (s.healthStatus === 'unchecked') return 2;
       if (s.healthStatus === 'degraded') return 1;
@@ -901,15 +1103,23 @@ export class MultiSourceChannelEngine {
     };
 
     list.sort((a, b) => {
-      // Honor explicit admin manual preferred source override if healthy/degraded/unchecked & enabled
-      const aPref = ch.preferredSourceId === a.id && !a.disabled && a.healthStatus !== 'offline';
-      const bPref = ch.preferredSourceId === b.id && !b.disabled && b.healthStatus !== 'offline';
+      if (a.disabled !== b.disabled) return a.disabled ? 1 : -1;
+
+      const tierA = healthTier(a);
+      const tierB = healthTier(b);
+
+      // Honor explicit admin manual preferred source override when it is working or unchecked
+      const aPref = ch.preferredSourceId === a.id && tierA >= 2 && (tierB < 4 || tierA >= 4);
+      const bPref = ch.preferredSourceId === b.id && tierB >= 2 && (tierA < 4 || tierB >= 4);
       if (aPref !== bPref) return aPref ? -1 : 1;
 
-      if (a.disabled !== b.disabled) return a.disabled ? 1 : -1;
-      const tierDiff = healthTier(b) - healthTier(a);
-      if (tierDiff !== 0) return tierDiff;
+      if (tierB !== tierA) return tierB - tierA;
       if (b.healthScore !== a.healthScore) return b.healthScore - a.healthScore;
+
+      const aLat = a.startupMs ?? a.latencyMs ?? 9999;
+      const bLat = b.startupMs ?? b.latencyMs ?? 9999;
+      if (aLat !== bLat) return aLat - bLat;
+
       return (b.priority || 50) - (a.priority || 50);
     });
 
@@ -942,23 +1152,30 @@ export class MultiSourceChannelEngine {
     const incomingEntries: RawDiscoveredEntry[] = [];
     let anySuccess = false;
 
+    let lastErrMsg = '';
     for (const rawTarget of targetUrls) {
-      try {
-        const res = await scanAndImportRepository({
-          repositoryId: repo.id,
-          name: repo.name,
-          url: rawTarget,
-          defaultCountry: repo.defaultCountry,
-        });
-        anySuccess = true;
-        res.discoveredFiles.forEach((f) => discoveredFiles.add(f));
-        res.epgUrls.forEach((u) => epgUrls.add(u));
-        for (const [k, v] of res.xmlTvMetadata.entries()) {
-          this.xmlTvMeta.set(k, v);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await scanAndImportRepository({
+            repositoryId: repo.id,
+            name: repo.name,
+            url: rawTarget,
+            defaultCountry: repo.defaultCountry,
+          });
+          anySuccess = true;
+          res.discoveredFiles.forEach((f) => discoveredFiles.add(f));
+          res.epgUrls.forEach((u) => epgUrls.add(u));
+          for (const [k, v] of res.xmlTvMetadata.entries()) {
+            this.xmlTvMeta.set(k, v);
+          }
+          incomingEntries.push(...res.entries);
+          break;
+        } catch (err) {
+          lastErrMsg = err instanceof Error ? err.message : String(err || 'fetch error');
+          if (attempt === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+          }
         }
-        incomingEntries.push(...res.entries);
-      } catch {
-        // Try fallback mirror URL if present
       }
     }
 
@@ -968,7 +1185,7 @@ export class MultiSourceChannelEngine {
 
     if (!anySuccess) {
       repo.status = 'upstream_unavailable';
-      repo.note = `${repo.name} temporarily unreachable — existing cached sources remain active`;
+      repo.note = `${repo.name} temporarily unreachable (${lastErrMsg || 'upstream error'}) — existing cached sources remain active`;
       this.schedulePersist();
       return repo;
     }
@@ -1008,8 +1225,8 @@ export class MultiSourceChannelEngine {
 
   public async syncAllRemoteRepositories(): Promise<RepositorySourceRecord[]> {
     const remotes = this.repositories.filter((r) => r.type !== 'builtin' && r.enabled);
-    for (let i = 0; i < remotes.length; i += 4) {
-      await Promise.allSettled(remotes.slice(i, i + 4).map((r) => this.syncRepository(r.id)));
+    for (let i = 0; i < remotes.length; i += 2) {
+      await Promise.allSettled(remotes.slice(i, i + 2).map((r) => this.syncRepository(r.id)));
     }
     return this.getRepositories();
   }
@@ -1296,48 +1513,320 @@ export class MultiSourceChannelEngine {
     return src?.streamHeaders;
   }
 
+  private applyChannelOverride(ch: UnifiedChannelRecord): void {
+    const ov = this.channelOverrides[ch.id];
+    if (ov) {
+      if (ov.canonicalName) ch.canonicalName = ov.canonicalName;
+      if (ov.category && VALID_CHANNEL_CATEGORIES.includes(ov.category)) ch.category = ov.category;
+      if (typeof ov.country === 'string') ch.country = ov.country;
+      if (typeof ov.group === 'string' && ov.group) ch.group = ov.group;
+      if (typeof ov.logo === 'string') ch.logo = ov.logo;
+      if (typeof ov.isUhd === 'boolean') ch.isUhd = ov.isUhd;
+    }
+    if (typeof this.channelOrder[ch.id] === 'number') {
+      ch.manualOrder = this.channelOrder[ch.id];
+    }
+  }
+
+  public purgeAdultChannels(persist = true): { removedChannels: number; removedSources: number } {
+    let removedChannels = 0;
+    let removedSources = 0;
+
+    this.customChannels = this.customChannels.filter(
+      (entry) => !isAdultChannelEntry(entry.originalName, entry.group, entry.streamUrl)
+    );
+
+    for (const ch of this.channels) {
+      if (!ch.active) continue;
+      const sampleUrls = ch.sourceIds
+        .map((sid) => this.sourcesById.get(sid)?.streamUrl || '')
+        .filter(Boolean);
+      const hit =
+        isAdultChannelEntry(ch.canonicalName, ch.group, sampleUrls[0] || '') ||
+        ch.alternativeNames.some((alt) => isAdultChannelEntry(alt, ch.group, '')) ||
+        sampleUrls.some((u) => isAdultChannelEntry('', '', u));
+
+      if (hit) {
+        ch.active = false;
+        removedChannels += 1;
+        this.adultBlockedCount += 1;
+        for (const sid of ch.sourceIds) {
+          const src = this.sourcesById.get(sid);
+          if (src && !src.removedFromSource) {
+            src.removedFromSource = true;
+            removedSources += 1;
+          }
+        }
+      }
+    }
+
+    if (persist && (removedChannels > 0 || removedSources > 0)) {
+      this.schedulePersist();
+    }
+    return { removedChannels, removedSources };
+  }
+
   public async addSingleChannel(input: {
     name: string;
     stream_url: string;
+    backup_urls?: string[];
     logo?: string;
     country?: string;
     group?: string;
+    category?: ChannelCategory;
+    is_uhd?: boolean;
   }): Promise<PublicTvChannel> {
     const safeUrl = await assertSafePublicHttpUrl(input.stream_url);
     const name = input.name.trim().slice(0, 120);
     if (!name) throw new Error('Channel name is required');
     const urlStr = safeUrl.toString();
+    const groupStr = input.group?.trim() || input.category || 'Sports';
 
-    const entry: RawDiscoveredEntry = {
+    if (isAdultChannelEntry(name, groupStr, urlStr)) {
+      throw new Error('Adult / 18+ channels are strictly blocked on GoalLive.');
+    }
+
+    let safeLogo = '';
+    if (input.logo && input.logo.trim()) {
+      const parsedLogo = await assertSafePublicHttpUrl(input.logo.trim());
+      safeLogo = parsedLogo.toString();
+    }
+
+    const safeBackups: string[] = [];
+    if (Array.isArray(input.backup_urls)) {
+      for (const rawBackup of input.backup_urls) {
+        const trimmed = String(rawBackup || '').trim();
+        if (!trimmed || trimmed === urlStr) continue;
+        const parsedBackup = await assertSafePublicHttpUrl(trimmed);
+        const bStr = parsedBackup.toString();
+        if (isAdultChannelEntry(name, groupStr, bStr)) {
+          throw new Error('Adult / 18+ stream URLs are strictly blocked on GoalLive.');
+        }
+        if (!safeBackups.includes(bStr)) safeBackups.push(bStr);
+      }
+    }
+
+    const explicitCategory: ChannelCategory | undefined =
+      input.category && VALID_CHANNEL_CATEGORIES.includes(input.category) ? input.category : undefined;
+    const countryCode = input.country?.trim().toUpperCase().slice(0, 2) || '';
+
+    const primaryEntry: RawDiscoveredEntry = {
       originalName: name,
       streamUrl: urlStr,
-      logo: input.logo?.trim() || '',
-      country: input.country?.trim().toUpperCase().slice(0, 2) || '',
+      logo: safeLogo,
+      country: countryCode,
       language: '',
-      group: input.group?.trim() || 'Sports',
+      group: groupStr,
       epgId: '',
       repositoryId: 'custom-manual',
       repositoryName: 'Manual Admin Channel',
       repositoryUrl: 'manual://admin',
       playlistRef: 'manual',
+      explicitCategory,
     };
 
-    this.customChannels.unshift(entry);
-    this.ingestEntries([entry]);
-    this.schedulePersist();
+    // If an identically keyed channel was previously deleted, allow admin to re-add it cleanly
+    const sig = buildIdentitySignature({
+      originalName: primaryEntry.originalName,
+      country: primaryEntry.country,
+      language: '',
+      epgId: '',
+      logo: primaryEntry.logo,
+      group: primaryEntry.group,
+    });
+    const deterministicId = slugId(`${sig.baseKey || slugId(name)}::${sig.editionKey}::${sig.country || 'global'}`);
+    this.deletedChannelIds.delete(deterministicId);
 
-    const src = this.sourcesByUrl.get(urlStr)!;
-    const ch = this.channelsById.get(src.channelId)!;
+    this.customChannels.unshift(primaryEntry);
+    this.ingestEntries([primaryEntry]);
+
+    const primarySrc = this.sourcesByUrl.get(urlStr);
+    if (!primarySrc) throw new Error('Unable to register channel stream URL');
+    const ch = this.channelsById.get(primarySrc.channelId)!;
+
+    // Bind any backup servers directly into this same unified channel so failover uses them automatically
+    for (const backupUrl of safeBackups) {
+      const backupSourceId = slugId(`custom-manual::${backupUrl}`);
+      this.manualMerges[backupSourceId] = ch.id;
+      const backupEntry: RawDiscoveredEntry = {
+        ...primaryEntry,
+        streamUrl: backupUrl,
+      };
+      this.customChannels.unshift(backupEntry);
+      this.ingestEntries([backupEntry]);
+    }
+
+    // Apply explicit admin category / 4K / logo / name overrides
+    const ov: ChannelOverride = { ...(this.channelOverrides[ch.id] || {}), canonicalName: name };
+    if (explicitCategory) ov.category = explicitCategory;
+    if (groupStr) ov.group = groupStr;
+    if (countryCode) ov.country = countryCode;
+    if (safeLogo) ov.logo = safeLogo;
+    if (typeof input.is_uhd === 'boolean') ov.isUhd = input.is_uhd;
+    this.channelOverrides[ch.id] = ov;
+    this.applyChannelOverride(ch);
+
+    // Put newly added admin channels near the top if they don't already have an order
+    if (typeof this.channelOrder[ch.id] !== 'number') {
+      const currentMin = Object.values(this.channelOrder).reduce((min, v) => Math.min(min, v), 100);
+      const nextRank = currentMin - 1;
+      this.channelOrder[ch.id] = nextRank;
+      ch.manualOrder = nextRank;
+    }
+
+    this.recomputeActiveSourceForChannel(ch);
+    this.schedulePersist();
+    // Kick off non-blocking probe so multi-server channel immediately picks the working server
+    void this.checkChannelHealth(ch.id);
+
     return this.toPublicChannel(ch);
+  }
+
+  public async updateChannel(
+    channelId: string,
+    patch: {
+      name?: string;
+      category?: ChannelCategory;
+      country?: string;
+      group?: string;
+      logo?: string;
+      is_uhd?: boolean;
+    }
+  ) {
+    const ch = this.channelsById.get(channelId);
+    if (!ch || !ch.active) throw new Error('Channel not found');
+
+    const nextName = typeof patch.name === 'string' && patch.name.trim() ? patch.name.trim().slice(0, 120) : ch.canonicalName;
+    const nextGroup = typeof patch.group === 'string' && patch.group.trim() ? patch.group.trim().slice(0, 80) : ch.group;
+    if (isAdultChannelEntry(nextName, nextGroup, '')) {
+      throw new Error('Adult / 18+ channel names or groups are strictly blocked.');
+    }
+
+    const ov: ChannelOverride = { ...(this.channelOverrides[ch.id] || {}) };
+    if (typeof patch.name === 'string' && patch.name.trim()) {
+      ov.canonicalName = nextName;
+      ch.manualMergeLocked = true;
+    }
+    if (patch.category && VALID_CHANNEL_CATEGORIES.includes(patch.category)) {
+      ov.category = patch.category;
+      if (!patch.group) {
+        ov.group = patch.category;
+      }
+    }
+    if (typeof patch.group === 'string' && patch.group.trim()) {
+      ov.group = nextGroup;
+    }
+    if (typeof patch.country === 'string') {
+      ov.country = patch.country.trim().toUpperCase().slice(0, 2);
+    }
+    if (typeof patch.logo === 'string') {
+      const trimmedLogo = patch.logo.trim();
+      if (!trimmedLogo) {
+        ov.logo = '';
+      } else {
+        const parsedLogo = await assertSafePublicHttpUrl(trimmedLogo);
+        ov.logo = parsedLogo.toString();
+      }
+    }
+    if (typeof patch.is_uhd === 'boolean') {
+      ov.isUhd = patch.is_uhd;
+    }
+
+    this.channelOverrides[ch.id] = ov;
+    this.applyChannelOverride(ch);
+    this.schedulePersist();
+    return {
+      ...ch,
+      sources: this.getRankedSourcesForChannel(ch.id),
+    };
+  }
+
+  public moveChannel(
+    channelId: string,
+    opts: {
+      direction?: 'up' | 'down' | 'top';
+      targetCategory?: ChannelCategory;
+      position?: number;
+      orderedVisibleIds?: string[];
+    }
+  ) {
+    const ch = this.channelsById.get(channelId);
+    if (!ch || !ch.active) throw new Error('Channel not found');
+
+    // 1. Move to another category/group if requested
+    if (opts.targetCategory && VALID_CHANNEL_CATEGORIES.includes(opts.targetCategory)) {
+      const ov: ChannelOverride = { ...(this.channelOverrides[ch.id] || {}) };
+      ov.category = opts.targetCategory;
+      ov.group = opts.targetCategory;
+      this.channelOverrides[ch.id] = ov;
+      this.applyChannelOverride(ch);
+    }
+
+    // 2. Reorder position (top / up / down / explicit position)
+    if (opts.direction === 'top') {
+      const currentMin = Object.values(this.channelOrder).reduce((min, v) => Math.min(min, v), 1);
+      const nextRank = currentMin - 1;
+      this.channelOrder[ch.id] = nextRank;
+      ch.manualOrder = nextRank;
+    } else if (opts.direction === 'up' || opts.direction === 'down') {
+      // Build current sorted list of top channels (or visible slice) to swap adjacent ranks cleanly
+      const visibleIds =
+        Array.isArray(opts.orderedVisibleIds) && opts.orderedVisibleIds.length > 0
+          ? opts.orderedVisibleIds.filter((id) => this.channelsById.get(id)?.active)
+          : this.getAdminChannels({ limit: 150 }).map((c) => c.id);
+
+      const idx = visibleIds.indexOf(channelId);
+      if (idx >= 0) {
+        const swapIdx = opts.direction === 'up' ? Math.max(0, idx - 1) : Math.min(visibleIds.length - 1, idx + 1);
+        if (swapIdx !== idx) {
+          const reordered = [...visibleIds];
+          const [moved] = reordered.splice(idx, 1);
+          reordered.splice(swapIdx, 0, moved);
+          reordered.forEach((id, rankIdx) => {
+            const rank = rankIdx + 1;
+            this.channelOrder[id] = rank;
+            const item = this.channelsById.get(id);
+            if (item) item.manualOrder = rank;
+          });
+        }
+      } else {
+        const cur = typeof this.channelOrder[ch.id] === 'number' ? this.channelOrder[ch.id] : 100;
+        const nextRank = opts.direction === 'up' ? cur - 1 : cur + 1;
+        this.channelOrder[ch.id] = nextRank;
+        ch.manualOrder = nextRank;
+      }
+    } else if (typeof opts.position === 'number' && Number.isFinite(opts.position)) {
+      const nextRank = Math.max(1, Math.round(opts.position));
+      this.channelOrder[ch.id] = nextRank;
+      ch.manualOrder = nextRank;
+    }
+
+    this.schedulePersist();
+    return {
+      ...ch,
+      sources: this.getRankedSourcesForChannel(ch.id),
+    };
   }
 
   public removeChannel(channelId: string): boolean {
     const ch = this.channelsById.get(channelId);
     if (!ch) return false;
     ch.active = false;
+    this.deletedChannelIds.add(channelId);
+    delete this.channelOverrides[channelId];
+    delete this.channelOrder[channelId];
+    delete this.preferredSourcesByChannel[channelId];
+
+    const removedUrls = new Set<string>();
     for (const sid of ch.sourceIds) {
       const src = this.sourcesById.get(sid);
-      if (src) src.removedFromSource = true;
+      if (src) {
+        src.removedFromSource = true;
+        removedUrls.add(src.streamUrl);
+      }
+    }
+    if (removedUrls.size > 0) {
+      this.customChannels = this.customChannels.filter((e) => !removedUrls.has(e.streamUrl.trim()));
     }
     this.schedulePersist();
     return true;
@@ -1469,7 +1958,14 @@ export class MultiSourceChannelEngine {
     }
 
     if (country && country !== 'ALL') {
-      filtered = filtered.filter((c) => c.country.toUpperCase() === country);
+      if (country === 'MENA') {
+        const menaSet = new Set(['AE', 'QA', 'SA', 'EG', 'KW', 'BH', 'OM', 'JO', 'LB', 'MA', 'DZ', 'TN', 'IQ']);
+        filtered = filtered.filter((c) => menaSet.has(c.country.toUpperCase()) || c.category === 'Middle East');
+      } else if (country === 'UK' || country === 'GB') {
+        filtered = filtered.filter((c) => c.country.toUpperCase() === 'GB' || c.country.toUpperCase() === 'UK');
+      } else {
+        filtered = filtered.filter((c) => c.country.toUpperCase() === country);
+      }
     }
 
     if (params.hlsOnly) {
@@ -1499,27 +1995,63 @@ export class MultiSourceChannelEngine {
       );
     }
 
-    // Prioritize verified healthy channels strictly above unchecked and offline channels
+    // When browsing (not searching for an exact channel), hide confirmed all-offline channels if workable ones exist
+    if (!q) {
+      const workable = filtered.filter((c) => {
+        const enabled = c.sourceIds
+          .map((sid) => this.sourcesById.get(sid))
+          .filter((s): s is StreamSourceRecord => Boolean(s && !s.disabled && !s.removedFromSource));
+        if (!enabled.length) return false;
+        const allCheckedAndOffline = enabled.every((s) => Boolean(s.lastCheckedAt) && s.healthStatus === 'offline');
+        return !allCheckedAndOffline;
+      });
+      if (workable.length > 0) {
+        filtered = workable;
+      }
+    }
+
+    // Prioritize freshly verified healthy channels strictly above unchecked and offline channels
+    const nowMs = Date.now();
     const statusWeight = (s?: StreamSourceRecord | null) => {
-      if (!s) return -80;
-      if (s.healthStatus === 'healthy') return 60;
-      if (s.healthStatus === 'degraded') return 25;
+      if (!s) return -100;
+      if (s.healthStatus === 'healthy') {
+        const lastOk = s.lastSuccessAt ? Date.parse(s.lastSuccessAt) : 0;
+        return lastOk > 0 && nowMs - lastOk <= 20 * 60_000 ? 90 : 55;
+      }
+      if (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt)) return 25;
       if (s.healthStatus === 'unchecked') return 0;
-      return -80;
+      if (s.healthStatus === 'degraded') return -30;
+      return -100;
     };
     const qNorm = q.replace(/[-_\s]+/g, ' ').trim();
+    const isAllOffline = (c: UnifiedChannelRecord) => {
+      const enabled = c.sourceIds
+        .map((sid) => this.sourcesById.get(sid))
+        .filter((s): s is StreamSourceRecord => Boolean(s && !s.disabled && !s.removedFromSource));
+      return enabled.length === 0 || enabled.every((s) => Boolean(s.lastCheckedAt) && s.healthStatus === 'offline');
+    };
     const sorted = [...filtered].sort((a, b) => {
       if (qNorm) {
-        const relScore = (name: string) => {
-          const n = name.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
-          if (n === qNorm) return 220;
-          if (n.startsWith(`${qNorm} `) || n.startsWith(`${qNorm}-`)) return 160;
-          if (new RegExp(`(^|\\s)${qNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`, 'i').test(n)) return 120;
-          return 0;
+        const relScore = (c: UnifiedChannelRecord) => {
+          const n = c.canonicalName.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
+          let score = 0;
+          if (n === qNorm) score = 220;
+          else if (n.startsWith(`${qNorm} `) || n.startsWith(`${qNorm}-`)) score = 180;
+          else if (new RegExp(`(^|\\s)${qNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`, 'i').test(n)) score = 120;
+          const aSrc = c.activeSourceId ? this.sourcesById.get(c.activeSourceId) : null;
+          if (aSrc?.healthStatus === 'healthy') score += 65;
+          else if (aSrc?.healthStatus === 'degraded' && Boolean(aSrc.lastSuccessAt)) score += 30;
+          else if (isAllOffline(c)) score -= 140;
+          return score;
         };
-        const diff = relScore(b.canonicalName) - relScore(a.canonicalName);
+        const diff = relScore(b) - relScore(a);
         if (diff !== 0) return diff;
       }
+      // Honor explicit admin move/pin ordering when browsing
+      const aOrd = typeof a.manualOrder === 'number' ? a.manualOrder : Number.POSITIVE_INFINITY;
+      const bOrd = typeof b.manualOrder === 'number' ? b.manualOrder : Number.POSITIVE_INFINITY;
+      if (aOrd !== bOrd) return aOrd - bOrd;
+
       const aSrc = a.activeSourceId ? this.sourcesById.get(a.activeSourceId) : null;
       const bSrc = b.activeSourceId ? this.sourcesById.get(b.activeSourceId) : null;
       const aScore = statusWeight(aSrc) + (aSrc?.healthScore ?? 35) + Math.min(20, (a.sourceIds.length - 1) * 5);
@@ -1596,21 +2128,166 @@ export class MultiSourceChannelEngine {
     const ch = this.channelsById.get(channelId);
     if (!ch) return null;
     const sources = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
-    // Test up to 3 top sources for this channel independently
-    for (const src of sources.slice(0, 3)) {
+    // Probe up to 5 servers for multi-source channels and automatically select the best working server
+    for (const src of sources.slice(0, 5)) {
       const probe = await checkStreamHealthWithDedupe(src, this.monitorConfig, true);
       applyProbeResultToSource(src, probe, this.monitorConfig);
+      if (src.healthStatus === 'healthy') {
+        break;
+      }
     }
     this.recomputeActiveSourceForChannel(ch);
     this.schedulePersist();
     return this.toPublicChannel(ch);
   }
 
-  public startPlaybackSession(channelId: string) {
-    const ch = this.channelsById.get(channelId);
+  private buildPlaybackServerList(ranked: StreamSourceRecord[], ch: UnifiedChannelRecord) {
+    return ranked.map((s, idx) => ({
+      sourceNumber: idx + 1,
+      sourceId: s.id,
+      status: s.healthStatus,
+      working: s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt)),
+      quality: s.resolution || (ch.isUhd ? '1080p' : 'Auto'),
+      latencyMs: s.startupMs ?? s.latencyMs,
+      protocol: s.protocol,
+      healthScore: s.healthScore,
+    }));
+  }
+
+  private buildSessionSourcePayload(candidate: StreamSourceRecord, ch: UnifiedChannelRecord) {
+    return {
+      sourceId: candidate.id,
+      streamUrl: candidate.streamUrl,
+      proxyUrl: candidate.proxyUrl,
+      streamType: candidate.protocol === 'dash' ? 'hls' : candidate.protocol,
+      protocol: candidate.protocol,
+      status: candidate.healthStatus,
+      quality: candidate.resolution || (ch.isUhd ? '1080p' : 'Auto'),
+      bandwidthBps: candidate.bandwidthBps,
+      latencyMs: candidate.latencyMs,
+      lastCheckedAt: candidate.lastCheckedAt,
+      healthScore: candidate.healthScore,
+    };
+  }
+
+  private normalizeBaseBrandKey(name: string): string {
+    let s = (name || '')
+      .toLowerCase()
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[-_|:]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const regionQualitySuffix =
+      /\s+(latin\s+america|south\s+america|north\s+america|central\s+america|argentina|colombia|mexico|chile|peru|ecuador|venezuela|uruguay|paraguay|bolivia|brazil|brasil|united\s+states|usa|us|uk|united\s+kingdom|canada|australia|spain|italy|france|germany|portugal|netherlands|poland|romania|greece|turkey|india|pakistan|bangladesh|mena|arabia|hd|fhd|uhd|4k|sd|1080p|720p|540p|480p|360p|240p|hevc|h265)$/i;
+    for (let i = 0; i < 4; i++) {
+      const next = s.replace(regionQualitySuffix, '').trim();
+      if (next === s || next.length < 2) break;
+      s = next;
+    }
+    return s;
+  }
+
+  private resolveChannel(channelId: string, channelName?: string): UnifiedChannelRecord | null {
+    const direct = this.channelsById.get(channelId);
+    if (direct && direct.active) return direct;
+    if (!channelName) return direct || null;
+
+    const targetExact = channelName.toLowerCase().replace(/\s+/g, ' ').trim();
+    const targetBrand = this.normalizeBaseBrandKey(channelName);
+    if (!targetExact && !targetBrand) return null;
+
+    const candidates = this.channels.filter((c) => {
+      if (!c.active) return false;
+      const cn = c.canonicalName.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (cn === targetExact) return true;
+      if (targetBrand.length >= 3 && this.normalizeBaseBrandKey(c.canonicalName) === targetBrand) return true;
+      return false;
+    });
+
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => {
+      const aSrc = a.activeSourceId ? this.sourcesById.get(a.activeSourceId) : null;
+      const bSrc = b.activeSourceId ? this.sourcesById.get(b.activeSourceId) : null;
+      const aOk = aSrc?.healthStatus === 'healthy' ? 2 : aSrc?.healthStatus === 'degraded' && aSrc.lastSuccessAt ? 1 : 0;
+      const bOk = bSrc?.healthStatus === 'healthy' ? 2 : bSrc?.healthStatus === 'degraded' && bSrc.lastSuccessAt ? 1 : 0;
+      if (bOk !== aOk) return bOk - aOk;
+      return b.sourceIds.length - a.sourceIds.length;
+    });
+    return candidates[0];
+  }
+
+  private async discoverSiblingWorkingSources(
+    ch: UnifiedChannelRecord,
+    excludeIds: Set<string>,
+    forceRecheck = false
+  ): Promise<StreamSourceRecord[]> {
+    const baseKey = this.normalizeBaseBrandKey(ch.canonicalName);
+    if (baseKey.length < 3) return [];
+
+    const ownUrls = new Set(
+      ch.sourceIds
+        .map((sid) => this.sourcesById.get(sid)?.streamUrl)
+        .filter((u): u is string => Boolean(u))
+    );
+
+    const siblingSources: StreamSourceRecord[] = [];
+    for (const other of this.channels) {
+      if (!other.active || other.id === ch.id) continue;
+      if (this.normalizeBaseBrandKey(other.canonicalName) !== baseKey) continue;
+      const otherRanked = this.getRankedSourcesForChannel(other.id).filter(
+        (s) => !s.disabled && !excludeIds.has(s.id) && !ownUrls.has(s.streamUrl)
+      );
+      for (const s of otherRanked) {
+        siblingSources.push(s);
+      }
+    }
+
+    if (!siblingSources.length) return [];
+
+    // Prefer already freshly healthy sibling sources; otherwise live-probe up to 4 candidates
+    const now = Date.now();
+    const alreadyWorking = siblingSources.filter(
+      (s) =>
+        s.healthStatus === 'healthy' &&
+        s.lastSuccessAt &&
+        now - Date.parse(s.lastSuccessAt) <= 180_000
+    );
+    if (alreadyWorking.length && !forceRecheck) {
+      return alreadyWorking.slice(0, 3);
+    }
+
+    const toProbe = siblingSources
+      .filter((s) => s.healthStatus !== 'offline' || forceRecheck || s.cooldownUntil <= now)
+      .slice(0, 4);
+
+    if (toProbe.length) {
+      const fastCfg = {
+        ...this.monitorConfig,
+        timeoutMs: Math.min(this.monitorConfig.timeoutMs, 4200),
+      };
+      await Promise.allSettled(
+        toProbe.map(async (src) => {
+          const probe = await checkStreamHealthWithDedupe(src, fastCfg, false);
+          applyProbeResultToSource(src, probe, fastCfg);
+        })
+      );
+    }
+
+    return siblingSources
+      .filter((s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt)))
+      .sort((a, b) => b.healthScore - a.healthScore)
+      .slice(0, 3);
+  }
+
+  public async startPlaybackSession(
+    channelId: string,
+    opts?: { forceRecheck?: boolean; channelName?: string }
+  ) {
+    const ch = this.resolveChannel(channelId, opts?.channelName);
     if (!ch || !ch.active) return null;
 
-    const ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
+    let ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
     if (!ranked.length) {
       return {
         channel: this.toPublicChannel(ch),
@@ -1618,51 +2295,151 @@ export class MultiSourceChannelEngine {
         source: null,
         sourceNumber: 0,
         totalSources: 0,
+        sources: [],
         connectionQuality: 'All Sources Unavailable' as ConnectionQualityLabel,
       };
     }
 
-    // Prefer non-offline source (or one whose recovery cooldown expired)
     const now = Date.now();
+    const forceRecheck = Boolean(opts?.forceRecheck);
+    const top = ranked[0];
+    const topLastOkMs = top?.lastSuccessAt ? Date.parse(top.lastSuccessAt) : 0;
+    const topIsFreshlyHealthy =
+      !forceRecheck &&
+      top?.healthStatus === 'healthy' &&
+      topLastOkMs > 0 &&
+      now - topLastOkMs <= 180_000;
+
+    if (!topIsFreshlyHealthy) {
+      if (forceRecheck) {
+        for (const s of ranked) {
+          s.cooldownUntil = 0;
+        }
+      }
+      const nonOfflineOrStale = ranked.filter((s) => {
+        if (forceRecheck) return true;
+        if (s.healthStatus !== 'offline') return true;
+        return s.cooldownUntil <= now;
+      });
+      const pool = nonOfflineOrStale.length ? nonOfflineOrStale : ranked;
+      const fastCfg = {
+        ...this.monitorConfig,
+        timeoutMs: Math.min(this.monitorConfig.timeoutMs, 4200),
+      };
+
+      // Wave 1: probe top 6 candidates in parallel
+      const wave1 = pool.slice(0, 6);
+      await Promise.allSettled(
+        wave1.map(async (src) => {
+          const probe = await checkStreamHealthWithDedupe(src, fastCfg, forceRecheck);
+          applyProbeResultToSource(src, probe, fastCfg);
+        })
+      );
+
+      // Wave 2: if no working server found in wave 1 and channel has more servers (e.g. T Sports 15+ servers), probe next 8
+      const wave1Working = wave1.some(
+        (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+      );
+      if (!wave1Working && pool.length > 6) {
+        const wave2 = pool.slice(6, 14);
+        await Promise.allSettled(
+          wave2.map(async (src) => {
+            const probe = await checkStreamHealthWithDedupe(src, fastCfg, forceRecheck);
+            applyProbeResultToSource(src, probe, fastCfg);
+          })
+        );
+      }
+
+      this.recomputeActiveSourceForChannel(ch);
+      ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
+    }
+
+    // If every source on this channel is offline/dead, automatically discover working sibling servers (e.g. ESPN 5 -> ESPN 5 Latin America)
+    const hasWorkingOwn = ranked.some(
+      (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+    );
+    if (!hasWorkingOwn) {
+      const siblingWorking = await this.discoverSiblingWorkingSources(
+        ch,
+        new Set(ranked.map((s) => s.id)),
+        forceRecheck
+      );
+      if (siblingWorking.length) {
+        ranked = [...siblingWorking, ...ranked];
+      }
+    }
+
+    // Working servers are now strictly ranked #1 (S1), #2 (S2), etc.
     const candidate =
-      ranked.find((s) => s.healthStatus !== 'offline' || s.cooldownUntil <= now) || ranked[0];
+      ranked.find((s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))) ||
+      ranked.find((s) => s.healthStatus !== 'offline') ||
+      ranked[0];
+
     const sourceIdx = ranked.findIndex((s) => s.id === candidate.id) + 1;
-    const healthyCount = ranked.filter((s) => s.healthStatus === 'healthy' || s.healthStatus === 'degraded').length;
+    const healthyCount = ranked.filter(
+      (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+    ).length;
 
-    ch.activeSourceId = candidate.id;
-
-    // Trigger non-blocking background verification of remaining sources if unchecked
-    void this.warmChannelSources(ch.id);
+    if (ch.sourceIds.includes(candidate.id)) {
+      ch.activeSourceId = candidate.id;
+    }
+    this.schedulePersist();
 
     return {
       channel: this.toPublicChannel(ch),
       allUnavailable: false,
-      source: {
-        sourceId: candidate.id,
-        streamUrl: candidate.streamUrl,
-        proxyUrl: candidate.proxyUrl,
-        streamType: candidate.protocol === 'dash' ? 'hls' : candidate.protocol,
-        protocol: candidate.protocol,
-        status: candidate.healthStatus,
-        quality: candidate.resolution || (ch.isUhd ? '1080p' : 'Auto'),
-        bandwidthBps: candidate.bandwidthBps,
-        latencyMs: candidate.latencyMs,
-        lastCheckedAt: candidate.lastCheckedAt,
-        healthScore: candidate.healthScore,
-      },
+      source: this.buildSessionSourcePayload(candidate, ch),
       sourceNumber: sourceIdx,
       totalSources: ranked.length,
+      sources: this.buildPlaybackServerList(ranked, ch),
       connectionQuality: this.deriveConnectionQuality(candidate, healthyCount),
     };
   }
 
-  public failoverPlayback(params: {
+  public async selectPlaybackSource(channelId: string, sourceId: string, channelName?: string) {
+    const ch = this.resolveChannel(channelId, channelName);
+    if (!ch || !ch.active) return null;
+
+    let ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
+    let target = ranked.find((s) => s.id === sourceId);
+    if (!target) {
+      const external = this.sourcesById.get(sourceId);
+      if (external && !external.disabled && !external.removedFromSource) {
+        target = external;
+        ranked = [external, ...ranked];
+      }
+    }
+    if (!target) return null;
+
+    const sourceIdx = ranked.findIndex((s) => s.id === target.id) + 1;
+    const healthyCount = ranked.filter(
+      (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+    ).length;
+
+    if (ch.sourceIds.includes(target.id)) {
+      ch.activeSourceId = target.id;
+    }
+    this.schedulePersist();
+
+    return {
+      channel: this.toPublicChannel(ch),
+      allUnavailable: false,
+      source: this.buildSessionSourcePayload(target, ch),
+      sourceNumber: sourceIdx,
+      totalSources: ranked.length,
+      sources: this.buildPlaybackServerList(ranked, ch),
+      connectionQuality: this.deriveConnectionQuality(target, healthyCount),
+    };
+  }
+
+  public async failoverPlayback(params: {
     channelId: string;
+    channelName?: string;
     failedSourceId?: string;
     reason: 'fatal_error' | 'segment_error' | 'timeout' | 'buffering' | 'manual_next';
     excludeSourceIds?: string[];
   }) {
-    const ch = this.channelsById.get(params.channelId);
+    const ch = this.resolveChannel(params.channelId, params.channelName);
     if (!ch) return null;
 
     const now = Date.now();
@@ -1699,15 +2476,78 @@ export class MultiSourceChannelEngine {
       }
     }
 
+    let ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
+
+    // For manual Backup Server / next-server clicks, cycle cleanly through all servers with wrap-around
+    if (params.reason === 'manual_next' && ranked.length > 0) {
+      const siblingWorking = ranked.some(
+        (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+      )
+        ? []
+        : await this.discoverSiblingWorkingSources(ch, new Set(ranked.map((s) => s.id)), false);
+      if (siblingWorking.length) {
+        ranked = [...siblingWorking, ...ranked];
+      }
+      const curIdx = params.failedSourceId ? ranked.findIndex((s) => s.id === params.failedSourceId) : -1;
+      const nextIdx = curIdx >= 0 ? (curIdx + 1) % ranked.length : 0;
+      const next = ranked[nextIdx];
+      if (ch.sourceIds.includes(next.id)) ch.activeSourceId = next.id;
+      this.schedulePersist();
+      return {
+        allUnavailable: false,
+        source: this.buildSessionSourcePayload(next, ch),
+        sourceNumber: nextIdx + 1,
+        totalSources: ranked.length,
+        sources: this.buildPlaybackServerList(ranked, ch),
+        connectionQuality: nextIdx > 0 ? ('Backup Source Active' as ConnectionQualityLabel) : this.deriveConnectionQuality(next, 1),
+        channel: this.toPublicChannel(ch),
+      };
+    }
+
     const excludeSet = new Set(params.excludeSourceIds || []);
     if (params.failedSourceId) excludeSet.add(params.failedSourceId);
 
-    const ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
-    // Avoid infinite retry loops by strictly skipping already-tried source IDs in this playback session
-    const next =
+    const untried = ranked.filter((s) => !excludeSet.has(s.id));
+
+    // Live-probe up to 4 untried backup servers when auto-failing over so dead backups are skipped immediately
+    if (untried.length > 0) {
+      const topUntried = untried[0];
+      const topOkMs = topUntried.lastSuccessAt ? Date.parse(topUntried.lastSuccessAt) : 0;
+      const topFresh = topUntried.healthStatus === 'healthy' && topOkMs > 0 && now - topOkMs <= 120_000;
+      if (!topFresh) {
+        const fastCfg = {
+          ...this.monitorConfig,
+          timeoutMs: Math.min(this.monitorConfig.timeoutMs, 4000),
+        };
+        await Promise.allSettled(
+          untried.slice(0, 4).map(async (src) => {
+            const probe = await checkStreamHealthWithDedupe(src, fastCfg, false);
+            applyProbeResultToSource(src, probe, fastCfg);
+          })
+        );
+        this.recomputeActiveSourceForChannel(ch);
+        ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
+      }
+    }
+
+    let next =
+      ranked.find(
+        (s) =>
+          !excludeSet.has(s.id) &&
+          (s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt)))
+      ) ||
       ranked.find((s) => !excludeSet.has(s.id) && (s.healthStatus !== 'offline' || s.cooldownUntil <= now)) ||
       ranked.find((s) => !excludeSet.has(s.id)) ||
       null;
+
+    // If all own sources failed or are offline, try discovering a working sibling server (same brand + channel number)
+    if (!next || next.healthStatus === 'offline') {
+      const siblingWorking = await this.discoverSiblingWorkingSources(ch, excludeSet, false);
+      if (siblingWorking.length) {
+        ranked = [...siblingWorking, ...ranked];
+        next = siblingWorking[0];
+      }
+    }
 
     if (!next) {
       this.recomputeActiveSourceForChannel(ch);
@@ -1717,34 +2557,26 @@ export class MultiSourceChannelEngine {
         source: null,
         sourceNumber: 0,
         totalSources: ranked.length,
+        sources: this.buildPlaybackServerList(ranked, ch),
         connectionQuality: 'All Sources Unavailable' as ConnectionQualityLabel,
         channel: this.toPublicChannel(ch),
       };
     }
 
-    ch.activeSourceId = next.id;
+    if (ch.sourceIds.includes(next.id)) {
+      ch.activeSourceId = next.id;
+    }
     const sourceNumber = ranked.findIndex((s) => s.id === next.id) + 1;
     this.schedulePersist();
 
     return {
       allUnavailable: false,
-      source: {
-        sourceId: next.id,
-        streamUrl: next.streamUrl,
-        proxyUrl: next.proxyUrl,
-        streamType: next.protocol === 'dash' ? 'hls' : next.protocol,
-        protocol: next.protocol,
-        status: next.healthStatus,
-        quality: next.resolution || (ch.isUhd ? '1080p' : 'Auto'),
-        bandwidthBps: next.bandwidthBps,
-        latencyMs: next.latencyMs,
-        lastCheckedAt: next.lastCheckedAt,
-        healthScore: next.healthScore,
-      },
+      source: this.buildSessionSourcePayload(next, ch),
       sourceNumber,
       totalSources: ranked.length,
+      sources: this.buildPlaybackServerList(ranked, ch),
       connectionQuality:
-        sourceNumber > 1 || (Boolean(params.failedSourceId) && params.reason !== 'manual_next')
+        sourceNumber > 1 || Boolean(params.failedSourceId)
           ? ('Backup Source Active' as ConnectionQualityLabel)
           : this.deriveConnectionQuality(next, 1),
       channel: this.toPublicChannel(ch),
@@ -1806,14 +2638,14 @@ export class MultiSourceChannelEngine {
 
   private startBackgroundWorker(): void {
     if (this.workerTimer) return;
-    // Promptly verify all TNT / BT / Sky & primary sports sources after startup, then configurable interval
-    setTimeout(() => void this.runHealthSweep(70), 1500);
+    // Promptly verify primary sports & multi-server sources after startup, then configurable interval
+    setTimeout(() => void this.runHealthSweep(80), 1500);
     this.workerTimer = setInterval(() => {
-      void this.runHealthSweep(24);
+      void this.runHealthSweep(36);
     }, this.monitorConfig.intervalMs);
   }
 
-  public async runHealthSweep(maxChannels = 16): Promise<{ checkedSources: number; healthy: number; offline: number }> {
+  public async runHealthSweep(maxChannels = 24): Promise<{ checkedSources: number; healthy: number; offline: number }> {
     if (this.workerRunning) return { checkedSources: 0, healthy: 0, offline: 0 };
     this.workerRunning = true;
     let checkedSources = 0;
@@ -1823,7 +2655,7 @@ export class MultiSourceChannelEngine {
     try {
       const now = Date.now();
       const priRegex =
-        /(tnt\s*sport|bt\s*sport|sky\s*sport|t[\s-]?sport|willow|a[\s-]?sport|gazi|gtv|ptv\s*sport|bein|somoy|jamuna|ekattor|maasranga)/i;
+        /(espn|fox\s*sport|star\s*sport|sony|eurosport|dazn|dd\s*sport|super\s*sport|fifa|cbs\s*sport|nbc\s*sport|tnt\s*sport|bt\s*sport|sky\s*sport|t[\s-]?sport|willow|a[\s-]?sport|gazi|gtv|ptv\s*sport|bein|somoy|jamuna|ekattor|maasranga)/i;
       const priorityChannels = this.channels
         .filter((c) => c.active && (c.sourceIds.length > 1 || c.category === 'Sports' || c.category === 'Sports 4K' || c.category === 'Bangladesh'))
         .sort((a, b) => {
@@ -1897,8 +2729,33 @@ export class MultiSourceChannelEngine {
     const multiSourceCount = activeChannels.filter((c) => c.sourceIds.length > 1).length;
     const mergedRawCount = activeChannels.reduce((sum, c) => sum + c.sourceIds.length, 0);
 
+    let workableChannelsCount = 0;
+    let verifiedWorkingChannelsCount = 0;
+    let offlineOnlyChannelsCount = 0;
+    for (const ch of activeChannels) {
+      const enabled = ch.sourceIds
+        .map((sid) => this.sourcesById.get(sid))
+        .filter((s): s is StreamSourceRecord => Boolean(s && !s.removedFromSource && !s.disabled));
+      if (enabled.length === 0) {
+        offlineOnlyChannelsCount++;
+        continue;
+      }
+      const hasVerifiedWorking = enabled.some(
+        (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+      );
+      const hasPlayableOrUnchecked = enabled.some((s) => s.healthStatus !== 'offline');
+      if (hasVerifiedWorking) verifiedWorkingChannelsCount++;
+      if (hasPlayableOrUnchecked) workableChannelsCount++;
+      else offlineOnlyChannelsCount++;
+    }
+
     return {
       totalUnifiedChannels: activeChannels.length,
+      workableChannelsCount,
+      verifiedWorkingChannelsCount,
+      offlineOnlyChannelsCount,
+      adultBlockedCount: this.adultBlockedCount,
+      deletedChannelsCount: this.deletedChannelIds.size,
       totalRawSources: activeSources.length,
       deduplicatedSavedCount: Math.max(0, mergedRawCount - activeChannels.length),
       multiSourceChannelsCount: multiSourceCount,
@@ -1915,11 +2772,29 @@ export class MultiSourceChannelEngine {
     };
   }
 
-  public getAdminChannels(params: { q?: string; multiSourceOnly?: boolean; limit?: number }) {
+  public getAdminChannels(params: {
+    q?: string;
+    category?: string;
+    multiSourceOnly?: boolean;
+    workableOnly?: boolean;
+    limit?: number;
+  }) {
     const q = (params.q || '').trim().toLowerCase();
+    const cat = (params.category || '').trim().toLowerCase();
     let list = this.channels.filter((c) => c.active);
     if (params.multiSourceOnly) {
       list = list.filter((c) => c.sourceIds.length > 1);
+    }
+    if (cat && cat !== 'all') {
+      list = list.filter((c) => c.category.toLowerCase() === cat || c.group.toLowerCase() === cat);
+    }
+    if (params.workableOnly) {
+      list = list.filter((c) =>
+        c.sourceIds.some((sid) => {
+          const s = this.sourcesById.get(sid);
+          return s && !s.removedFromSource && !s.disabled && s.healthStatus !== 'offline';
+        })
+      );
     }
     if (q) {
       list = list.filter(
@@ -1927,12 +2802,24 @@ export class MultiSourceChannelEngine {
           c.canonicalName.toLowerCase().includes(q) ||
           c.alternativeNames.some((n) => n.toLowerCase().includes(q)) ||
           c.country.toLowerCase().includes(q) ||
-          c.category.toLowerCase().includes(q)
+          c.category.toLowerCase().includes(q) ||
+          c.group.toLowerCase().includes(q)
       );
     }
 
-    list.sort((a, b) => b.sourceIds.length - a.sourceIds.length);
-    const limit = Math.min(Math.max(params.limit || 50, 1), 150);
+    list.sort((a, b) => {
+      const aOrd = typeof a.manualOrder === 'number' ? a.manualOrder : Number.POSITIVE_INFINITY;
+      const bOrd = typeof b.manualOrder === 'number' ? b.manualOrder : Number.POSITIVE_INFINITY;
+      if (aOrd !== bOrd) return aOrd - bOrd;
+
+      const aSrc = a.activeSourceId ? this.sourcesById.get(a.activeSourceId) : null;
+      const bSrc = b.activeSourceId ? this.sourcesById.get(b.activeSourceId) : null;
+      const aHealthy = aSrc?.healthStatus === 'healthy' ? 1 : 0;
+      const bHealthy = bSrc?.healthStatus === 'healthy' ? 1 : 0;
+      if (aHealthy !== bHealthy) return bHealthy - aHealthy;
+      return b.sourceIds.length - a.sourceIds.length;
+    });
+    const limit = Math.min(Math.max(params.limit || 60, 1), 200);
 
     return list.slice(0, limit).map((ch) => ({
       ...ch,

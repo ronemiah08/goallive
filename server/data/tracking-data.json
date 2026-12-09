@@ -1,7 +1,10 @@
 {
-  "totalVisits": 88,
+  "totalVisits": 156,
   "uniqueIps": [
-    "165.101.215.16"
+    "165.101.215.16",
+    "116.204.148.31",
+    "116.204.148.29",
+    "116.204.148.28"
   ],
   "dailyStats": {
     "2026-12-08": {
@@ -11,6 +14,16 @@
         "165.101.215.16"
       ],
       "signups": 0
+    },
+    "2026-12-09": {
+      "date": "2026-12-09",
+      "visits": 68,
+      "uniqueIps": [
+        "116.204.148.31",
+        "116.204.148.29",
+        "116.204.148.28"
+      ],
+      "signups": 0
     }
   },
   "pageStats": {
@@ -18,11 +31,12 @@
       "path": "/",
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "home",
-      "visits": 9,
+      "visits": 11,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:14:58.139Z"
+      "lastVisitedAt": "2026-12-09T10:55:59.430Z"
     },
     "/register": {
       "path": "/register",
@@ -99,11 +113,12 @@
       "path": "/tv",
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "page",
-      "visits": 2,
+      "visits": 6,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:15:28.148Z"
+      "lastVisitedAt": "2026-12-09T11:55:00.983Z"
     },
     "/tv/channel/7d0a0a67c841": {
       "path": "/tv/channel/7d0a0a67c841",
@@ -143,11 +158,12 @@
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "tv_channel",
       "entityId": "d64fe6108a65",
-      "visits": 2,
+      "visits": 3,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:41:08.843Z"
+      "lastVisitedAt": "2026-12-09T11:00:46.117Z"
     },
     "/tv/channel/333d551d4b42": {
       "path": "/tv/channel/333d551d4b42",
@@ -484,22 +500,24 @@
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "tv_channel",
       "entityId": "cf6d90111291",
-      "visits": 1,
+      "visits": 2,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:39:26.964Z"
+      "lastVisitedAt": "2026-12-09T10:54:54.816Z"
     },
     "/tv/channel/bf3c624c6cbc": {
       "path": "/tv/channel/bf3c624c6cbc",
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "tv_channel",
       "entityId": "bf3c624c6cbc",
-      "visits": 2,
+      "visits": 4,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:40:41.387Z"
+      "lastVisitedAt": "2026-12-09T10:59:46.890Z"
     },
     "/tv/channel/62fa15d54483": {
       "path": "/tv/channel/62fa15d54483",
@@ -539,22 +557,24 @@
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "tv_channel",
       "entityId": "571c85cfb423",
-      "visits": 1,
+      "visits": 3,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:40:36.270Z"
+      "lastVisitedAt": "2026-12-09T11:00:00.947Z"
     },
     "/tv/channel/c56fe346efe2": {
       "path": "/tv/channel/c56fe346efe2",
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "tv_channel",
       "entityId": "c56fe346efe2",
-      "visits": 1,
+      "visits": 2,
       "uniqueIps": [
-        "165.101.215.16"
+        "165.101.215.16",
+        "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-08T22:41:32.697Z"
+      "lastVisitedAt": "2026-12-09T11:54:44.715Z"
     },
     "/tv/channel/dff0b55c2f09": {
       "path": "/tv/channel/dff0b55c2f09",
@@ -588,9 +608,1345 @@
         "165.101.215.16"
       ],
       "lastVisitedAt": "2026-12-08T22:43:25.807Z"
+    },
+    "/tv/channel/19fe7e16e790": {
+      "path": "/tv/channel/19fe7e16e790",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "19fe7e16e790",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T10:58:12.717Z"
+    },
+    "/tv/channel/fb42e57f71b6": {
+      "path": "/tv/channel/fb42e57f71b6",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "fb42e57f71b6",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T10:58:22.560Z"
+    },
+    "/tv/channel/fd98ea31e6e3": {
+      "path": "/tv/channel/fd98ea31e6e3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "fd98ea31e6e3",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T10:58:27.460Z"
+    },
+    "/tv/channel/275bbdde0d08": {
+      "path": "/tv/channel/275bbdde0d08",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "275bbdde0d08",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T10:58:33.767Z"
+    },
+    "/tv/channel/9fba32cf1a2f": {
+      "path": "/tv/channel/9fba32cf1a2f",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "9fba32cf1a2f",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T10:58:56.188Z"
+    },
+    "/tv/channel/b8ff7ba3cd05": {
+      "path": "/tv/channel/b8ff7ba3cd05",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "b8ff7ba3cd05",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T10:59:10.692Z"
+    },
+    "/tv/channel/eb21af44cb15": {
+      "path": "/tv/channel/eb21af44cb15",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "eb21af44cb15",
+      "visits": 3,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:01:13.971Z"
+    },
+    "/tv/channel/7433139a09f5": {
+      "path": "/tv/channel/7433139a09f5",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "7433139a09f5",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:51:47.363Z"
+    },
+    "/tv/channel/3a73ff8c9ebc": {
+      "path": "/tv/channel/3a73ff8c9ebc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "3a73ff8c9ebc",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:52:09.389Z"
+    },
+    "/tv/channel/0066c30ed6e0": {
+      "path": "/tv/channel/0066c30ed6e0",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "0066c30ed6e0",
+      "visits": 2,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:55:37.631Z"
+    },
+    "/tv/channel/d97cd6e0a1d9": {
+      "path": "/tv/channel/d97cd6e0a1d9",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "d97cd6e0a1d9",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:53:07.131Z"
+    },
+    "/tv/channel/184f2b4241cc": {
+      "path": "/tv/channel/184f2b4241cc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "184f2b4241cc",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:53:30.737Z"
+    },
+    "/tv/channel/45949b0a7af2": {
+      "path": "/tv/channel/45949b0a7af2",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "45949b0a7af2",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:53:47.577Z"
+    },
+    "/tv/channel/c8589cc563fb": {
+      "path": "/tv/channel/c8589cc563fb",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "c8589cc563fb",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:54:03.473Z"
+    },
+    "/tv/channel/9cefe3ab4735": {
+      "path": "/tv/channel/9cefe3ab4735",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "9cefe3ab4735",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:54:17.520Z"
+    },
+    "/tv/channel/0b881f5bb1c9": {
+      "path": "/tv/channel/0b881f5bb1c9",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "0b881f5bb1c9",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:54:31.161Z"
+    },
+    "/tv/channel/8d7c6be96877": {
+      "path": "/tv/channel/8d7c6be96877",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "8d7c6be96877",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:55:07.034Z"
+    },
+    "/tv/channel/72840e2be0b4": {
+      "path": "/tv/channel/72840e2be0b4",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "72840e2be0b4",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:55:23.064Z"
+    },
+    "/tv/channel/5ded0a2d2056": {
+      "path": "/tv/channel/5ded0a2d2056",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "5ded0a2d2056",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:56:04.749Z"
+    },
+    "/tv/channel/6d84cf53a984": {
+      "path": "/tv/channel/6d84cf53a984",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "6d84cf53a984",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:56:31.162Z"
+    },
+    "/tv/channel/3d34e44bbbe3": {
+      "path": "/tv/channel/3d34e44bbbe3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "3d34e44bbbe3",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:56:40.847Z"
+    },
+    "/tv/channel/8af3e960766d": {
+      "path": "/tv/channel/8af3e960766d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "8af3e960766d",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:56:51.665Z"
+    },
+    "/tv/channel/73201c08b111": {
+      "path": "/tv/channel/73201c08b111",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "73201c08b111",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:57:30.285Z"
+    },
+    "/tv/channel/6aff8f3b1399": {
+      "path": "/tv/channel/6aff8f3b1399",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "6aff8f3b1399",
+      "visits": 2,
+      "uniqueIps": [
+        "116.204.148.31",
+        "116.204.148.29"
+      ],
+      "lastVisitedAt": "2026-12-09T12:25:06.459Z"
+    },
+    "/tv/channel/f5884eca0aef": {
+      "path": "/tv/channel/f5884eca0aef",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "f5884eca0aef",
+      "visits": 2,
+      "uniqueIps": [
+        "116.204.148.31",
+        "116.204.148.29"
+      ],
+      "lastVisitedAt": "2026-12-09T12:44:43.514Z"
+    },
+    "/tv/channel/47aaed5dcdd7": {
+      "path": "/tv/channel/47aaed5dcdd7",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "47aaed5dcdd7",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:58:28.407Z"
+    },
+    "/tv/channel/27ca4ea513b4": {
+      "path": "/tv/channel/27ca4ea513b4",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "27ca4ea513b4",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T11:58:31.879Z"
+    },
+    "/tv/channel/4ad4da14a693": {
+      "path": "/tv/channel/4ad4da14a693",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "4ad4da14a693",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.29"
+      ],
+      "lastVisitedAt": "2026-12-09T12:25:35.405Z"
+    },
+    "/tv/channel/1ccf97fa6a5d": {
+      "path": "/tv/channel/1ccf97fa6a5d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "1ccf97fa6a5d",
+      "visits": 2,
+      "uniqueIps": [
+        "116.204.148.29",
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:48:54.473Z"
+    },
+    "/tv/channel/06458f73f0be": {
+      "path": "/tv/channel/06458f73f0be",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "06458f73f0be",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.28"
+      ],
+      "lastVisitedAt": "2026-12-09T12:29:57.210Z"
+    },
+    "/tv/channel/aca5be90d6ea": {
+      "path": "/tv/channel/aca5be90d6ea",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "aca5be90d6ea",
+      "visits": 2,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:40:45.683Z"
+    },
+    "/tv/channel/674c84406ccc": {
+      "path": "/tv/channel/674c84406ccc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "674c84406ccc",
+      "visits": 2,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:48:04.676Z"
+    },
+    "/tv/channel/fa4fcfec3561": {
+      "path": "/tv/channel/fa4fcfec3561",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "fa4fcfec3561",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:39:47.997Z"
+    },
+    "/tv/channel/a6462cb57161": {
+      "path": "/tv/channel/a6462cb57161",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "a6462cb57161",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:40:34.397Z"
+    },
+    "/tv/channel/d100854794ff": {
+      "path": "/tv/channel/d100854794ff",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "d100854794ff",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:40:56.776Z"
+    },
+    "/tv/channel/4265e776cd0d": {
+      "path": "/tv/channel/4265e776cd0d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "4265e776cd0d",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:41:27.745Z"
+    },
+    "/tv/channel/f6efb8a2e888": {
+      "path": "/tv/channel/f6efb8a2e888",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "f6efb8a2e888",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:42:27.449Z"
+    },
+    "/tv/channel/048618f8126a": {
+      "path": "/tv/channel/048618f8126a",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "048618f8126a",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.29"
+      ],
+      "lastVisitedAt": "2026-12-09T12:44:09.314Z"
+    },
+    "/tv/channel/3238cc9db8dd": {
+      "path": "/tv/channel/3238cc9db8dd",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "3238cc9db8dd",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:45:41.373Z"
+    },
+    "/tv/channel/952a828bb6cd": {
+      "path": "/tv/channel/952a828bb6cd",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "952a828bb6cd",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:46:09.238Z"
+    },
+    "/tv/channel/4d5d31a6f1e3": {
+      "path": "/tv/channel/4d5d31a6f1e3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "4d5d31a6f1e3",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:46:41.901Z"
+    },
+    "/tv/channel/a131b5daccf3": {
+      "path": "/tv/channel/a131b5daccf3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "a131b5daccf3",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:47:12.051Z"
+    },
+    "/tv/channel/e3232c3c5ddd": {
+      "path": "/tv/channel/e3232c3c5ddd",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "e3232c3c5ddd",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:47:19.539Z"
+    },
+    "/tv/channel/443906b3b9d2": {
+      "path": "/tv/channel/443906b3b9d2",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "443906b3b9d2",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:47:37.203Z"
+    },
+    "/tv/channel/345346dd4c59": {
+      "path": "/tv/channel/345346dd4c59",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "345346dd4c59",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:48:59.365Z"
+    },
+    "/tv/channel/95b0a5d26d47": {
+      "path": "/tv/channel/95b0a5d26d47",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "95b0a5d26d47",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:51:41.983Z"
+    },
+    "/tv/channel/215adc5d62f3": {
+      "path": "/tv/channel/215adc5d62f3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "215adc5d62f3",
+      "visits": 1,
+      "uniqueIps": [
+        "116.204.148.31"
+      ],
+      "lastVisitedAt": "2026-12-09T12:51:58.981Z"
     }
   },
   "recentEvents": [
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/215adc5d62f3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_21786c90fc16",
+      "timestamp": "2026-12-09T12:51:58.981Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/95b0a5d26d47",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_9dbf8551aa88",
+      "timestamp": "2026-12-09T12:51:41.983Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/345346dd4c59",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_6500fddd49de",
+      "timestamp": "2026-12-09T12:48:59.366Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/1ccf97fa6a5d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_73533f0d84ab",
+      "timestamp": "2026-12-09T12:48:54.474Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/674c84406ccc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_925be000a1c8",
+      "timestamp": "2026-12-09T12:48:04.677Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/443906b3b9d2",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_8235e0103ac1",
+      "timestamp": "2026-12-09T12:47:37.204Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/e3232c3c5ddd",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_63f282ccd2a6",
+      "timestamp": "2026-12-09T12:47:19.539Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/a131b5daccf3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_cfb992530784",
+      "timestamp": "2026-12-09T12:47:12.052Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/4d5d31a6f1e3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_c28f6f398ab2",
+      "timestamp": "2026-12-09T12:46:41.902Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/952a828bb6cd",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_34f0878a8500",
+      "timestamp": "2026-12-09T12:46:09.238Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/3238cc9db8dd",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_033b786cd358",
+      "timestamp": "2026-12-09T12:45:41.373Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/f5884eca0aef",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.29",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_ce876724af6b",
+      "timestamp": "2026-12-09T12:44:43.514Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/048618f8126a",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.29",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_3507c4ab6847",
+      "timestamp": "2026-12-09T12:44:09.314Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/f6efb8a2e888",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_5d7f8a85b22f",
+      "timestamp": "2026-12-09T12:42:27.450Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/4265e776cd0d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_28cf9acab1e1",
+      "timestamp": "2026-12-09T12:41:27.745Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/d100854794ff",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_977f487b4530",
+      "timestamp": "2026-12-09T12:40:56.776Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/aca5be90d6ea",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_4037dc0b303b",
+      "timestamp": "2026-12-09T12:40:45.684Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/a6462cb57161",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_589485df295b",
+      "timestamp": "2026-12-09T12:40:34.397Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/fa4fcfec3561",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_2a5740fbf6a7",
+      "timestamp": "2026-12-09T12:39:47.998Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/674c84406ccc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_68c81e2da159",
+      "timestamp": "2026-12-09T12:39:37.718Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/aca5be90d6ea",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/ef7b23084c4e",
+      "id": "ev_8fc905fbbe99",
+      "timestamp": "2026-12-09T12:39:22.611Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/06458f73f0be",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.28",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/51cac0f98c38",
+      "id": "ev_560bd7c4493d",
+      "timestamp": "2026-12-09T12:29:57.211Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/1ccf97fa6a5d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.29",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/51cac0f98c38",
+      "id": "ev_799a1c41a777",
+      "timestamp": "2026-12-09T12:25:55.732Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/4ad4da14a693",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.29",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/51cac0f98c38",
+      "id": "ev_a852e64a0924",
+      "timestamp": "2026-12-09T12:25:35.405Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/6aff8f3b1399",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.29",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/51cac0f98c38",
+      "id": "ev_50b5d84497fb",
+      "timestamp": "2026-12-09T12:25:06.460Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/27ca4ea513b4",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_f266e2712b87",
+      "timestamp": "2026-12-09T11:58:31.880Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/47aaed5dcdd7",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_dfc9100729ce",
+      "timestamp": "2026-12-09T11:58:28.407Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/f5884eca0aef",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_0397dec8b3a3",
+      "timestamp": "2026-12-09T11:58:15.998Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/6aff8f3b1399",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_3e1167d1e1b4",
+      "timestamp": "2026-12-09T11:57:57.963Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/73201c08b111",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_c7ff623ceeac",
+      "timestamp": "2026-12-09T11:57:30.286Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/8af3e960766d",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_b12cb44828d1",
+      "timestamp": "2026-12-09T11:56:51.665Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/3d34e44bbbe3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_d41b9c6c5d32",
+      "timestamp": "2026-12-09T11:56:40.847Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/6d84cf53a984",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_be52ce97c350",
+      "timestamp": "2026-12-09T11:56:31.162Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/5ded0a2d2056",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_bdcb3f67c94a",
+      "timestamp": "2026-12-09T11:56:04.749Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/0066c30ed6e0",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_836e1da33810",
+      "timestamp": "2026-12-09T11:55:37.631Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/72840e2be0b4",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_39903ad4cb2a",
+      "timestamp": "2026-12-09T11:55:23.065Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/8d7c6be96877",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_695e7b63c47c",
+      "timestamp": "2026-12-09T11:55:07.034Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_889b8909ab67",
+      "timestamp": "2026-12-09T11:55:00.983Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/c56fe346efe2",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_e8a0dc6da10b",
+      "timestamp": "2026-12-09T11:54:44.715Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/0b881f5bb1c9",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_82b955a1869f",
+      "timestamp": "2026-12-09T11:54:31.162Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/9cefe3ab4735",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_e95edd8ed861",
+      "timestamp": "2026-12-09T11:54:17.521Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/c8589cc563fb",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_16dab6a43425",
+      "timestamp": "2026-12-09T11:54:03.473Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/45949b0a7af2",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_3c21c5e968ef",
+      "timestamp": "2026-12-09T11:53:47.577Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/184f2b4241cc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_a39ffc7598d3",
+      "timestamp": "2026-12-09T11:53:30.737Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/d97cd6e0a1d9",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_0aacd944fef8",
+      "timestamp": "2026-12-09T11:53:07.131Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/0066c30ed6e0",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_29c8f75e626a",
+      "timestamp": "2026-12-09T11:52:39.905Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/3a73ff8c9ebc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_8a8b77549e2f",
+      "timestamp": "2026-12-09T11:52:09.389Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/7433139a09f5",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_7e567a154db2",
+      "timestamp": "2026-12-09T11:51:47.363Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/397293f176a2",
+      "id": "ev_b40db0fbbc43",
+      "timestamp": "2026-12-09T11:51:17.427Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/eb21af44cb15",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/eb21af44cb15",
+      "id": "ev_b6cf66263312",
+      "timestamp": "2026-12-09T11:01:13.972Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/d64fe6108a65",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/eb21af44cb15",
+      "id": "ev_9becd9134f59",
+      "timestamp": "2026-12-09T11:00:46.118Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/571c85cfb423",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/eb21af44cb15",
+      "id": "ev_60afd71da50f",
+      "timestamp": "2026-12-09T11:00:00.947Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/bf3c624c6cbc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/eb21af44cb15",
+      "id": "ev_037b3df6bbf4",
+      "timestamp": "2026-12-09T10:59:46.890Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/eb21af44cb15",
+      "title": "GoalLive — Live football scores, fixtures and league tables",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/tv/channel/eb21af44cb15",
+      "id": "ev_21a9dc10a7ba",
+      "timestamp": "2026-12-09T10:59:20.268Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/eb21af44cb15",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_d86982bf0aec",
+      "timestamp": "2026-12-09T10:59:17.046Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/b8ff7ba3cd05",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_376613215427",
+      "timestamp": "2026-12-09T10:59:10.692Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/9fba32cf1a2f",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_1e8e1dc3607f",
+      "timestamp": "2026-12-09T10:58:56.188Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/275bbdde0d08",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_37c84f49b47c",
+      "timestamp": "2026-12-09T10:58:33.767Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/fd98ea31e6e3",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_983d315b2986",
+      "timestamp": "2026-12-09T10:58:27.460Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/fb42e57f71b6",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_450125e44933",
+      "timestamp": "2026-12-09T10:58:22.560Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/19fe7e16e790",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_db3fd2f1765c",
+      "timestamp": "2026-12-09T10:58:12.717Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/571c85cfb423",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_59e1b069991e",
+      "timestamp": "2026-12-09T10:58:03.608Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/bf3c624c6cbc",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_618c1c2a140d",
+      "timestamp": "2026-12-09T10:57:28.921Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_ed7bd28e34f1",
+      "timestamp": "2026-12-09T10:57:16.935Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_340c1e73859f",
+      "timestamp": "2026-12-09T10:55:59.431Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/cf6d90111291",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_a694f5ec8faa",
+      "timestamp": "2026-12-09T10:54:54.816Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_6aa1c50d591b",
+      "timestamp": "2026-12-09T10:54:16.074Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "116.204.148.31",
+      "device": "Mobile",
+      "browser": "Chrome",
+      "os": "Android",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/",
+      "id": "ev_4106adb78fc6",
+      "timestamp": "2026-12-09T10:54:09.186Z"
+    },
     {
       "type": "page_visit",
       "path": "/tv/channel/59024c055975",
