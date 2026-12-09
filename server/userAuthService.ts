@@ -64,12 +64,13 @@ function isValidEmail(email: string): boolean {
 }
 
 function hashSessionToken(token: string): string {
-  return crypto.createHmac('sha256', USER_SESSION_SECRET).update(token).digest('hex');
+  // Deterministic SHA-256 of 256-bit CSPRNG bearer token so 30-day sessions persist across server restarts
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
 function detectDeviceLabel(ua = ''): { deviceLabel: string; platform: string } {
   const lower = ua.toLowerCase();
-  if (lower.includes('goalliveandroid') || lower.includes('capacitor') || (lower.includes('android') && lower.includes('wv'))) {
+  if (lower.includes('goalliveapk') || lower.includes('goalliveandroid') || lower.includes('capacitor') || (lower.includes('android') && lower.includes('wv'))) {
     return { deviceLabel: 'GoalLive Android App', platform: 'android' };
   }
   if (lower.includes('android')) return { deviceLabel: 'Android Mobile', platform: 'android' };
@@ -111,14 +112,15 @@ export function extractAuthTokenFromRequest(req: express.Request): string | null
 
 export function setPersistentSessionCookie(res: express.Response, token: string): void {
   const maxAgeSec = Math.floor(SESSION_TTL_MS / 1000);
-  const cookieVal = `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${maxAgeSec}`;
+  const expiresUtc = new Date(Date.now() + SESSION_TTL_MS).toUTCString();
+  const cookieVal = `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=${maxAgeSec}; Expires=${expiresUtc}`;
   res.append('Set-Cookie', cookieVal);
 }
 
 export function clearPersistentSessionCookie(res: express.Response): void {
   res.append(
     'Set-Cookie',
-    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0`
+    `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=None; Partitioned; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
   );
 }
 
@@ -190,7 +192,7 @@ function seedNewUserRelatedTables(userId: string, displayName: string, now: stri
 }
 
 function createPersistentSession(userId: string, ip: string, userAgent?: string): { token: string; sessionId: string } {
-  const nonce = crypto.randomBytes(24).toString('hex');
+  const nonce = crypto.randomBytes(32).toString('hex');
   const sig = crypto.createHmac('sha256', USER_SESSION_SECRET).update(`${nonce}:${userId}`).digest('hex');
   const token = `usr_${nonce}.${sig}`;
   const tokenHash = hashSessionToken(token);
@@ -607,15 +609,16 @@ export const userAuthService = {
     return toPublicUser(getUserRowById(current.id)!);
   },
 
-  getUserFromToken(token?: string | null): { user: PublicUserAccount; sessionId: string | null } | null {
+  getUserFromToken(token?: string | null): { user: PublicUserAccount; sessionId: string | null; expiresAt?: string } | null {
     if (!token) return null;
     const clean = token.startsWith('Bearer ') ? token.slice(7).trim() : token.trim();
     if (!clean) return null;
 
-    const adminInfo = getAdminSessionInfo(`Bearer ${clean}`);
+    const adminInfo = getAdminSessionInfo(clean);
     if (adminInfo) {
       return {
         sessionId: 'admin',
+        expiresAt: new Date(adminInfo.expiresAt).toISOString(),
         user: {
           id: 'admin',
           name: 'Administrator',
@@ -650,7 +653,7 @@ export const userAuthService = {
     if (!user || user.account_status !== 'active') return null;
 
     db.prepare(`UPDATE user_sessions SET last_active_at = ? WHERE id = ?`).run(new Date().toISOString(), sess.id);
-    return { user: toPublicUser(user), sessionId: sess.id };
+    return { user: toPublicUser(user), sessionId: sess.id, expiresAt: sess.expires_at };
   },
 
   getUserFromAuthHeader(authHeader?: string): PublicUserAccount | null {
@@ -658,7 +661,7 @@ export const userAuthService = {
     return resolved ? resolved.user : null;
   },
 
-  getUserFromRequest(req: express.Request): { user: PublicUserAccount; sessionId: string | null } | null {
+  getUserFromRequest(req: express.Request): { user: PublicUserAccount; sessionId: string | null; expiresAt?: string } | null {
     const tok = extractAuthTokenFromRequest(req);
     return this.getUserFromToken(tok);
   },

@@ -34,6 +34,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { FootballBallIcon } from '../components/GlobalLoader';
+import { HorizontalScroller } from '../components/HorizontalScroller';
 import { MatchCard } from '../components/MatchCard';
 import { useApp, type ThemePreference } from '../context/AppContext';
 import { ACCENT_PRESETS, LANGUAGE_OPTIONS, apiFetch, apiUrl } from '../lib/apiClient';
@@ -297,10 +299,12 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
           setError(res.error || 'Could not create account');
           return;
         }
+        await signOutUser();
         setPasswordInput('');
+        setNameInput('');
         if (res.verificationCode) setPendingVerifyCode(res.verificationCode);
-        setNotice('Account created and synced across Web & Android!');
-        navigate('/account');
+        setNotice('Account created successfully! Please sign in with your email and password.');
+        navigate('/login');
         return;
       }
       if (activeAuthMode === 'reset') {
@@ -577,28 +581,19 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
   };
 
   // =========================================================================
-  // SIGNED OUT OR EXPLICIT /login /register /reset-password VIEW
+  // SIGNED OUT OR EXPLICIT /login /register VIEW (No Reset Login — Clean Login <-> Sign Up flow)
   // =========================================================================
   if (!account.signedIn || mode !== 'account') {
+    const isRegister = activeAuthMode === 'register';
     return (
       <div className="mx-auto max-w-xl space-y-6">
         <div className="flex items-center gap-3">
           <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary">
-            {activeAuthMode === 'register' ? (
-              <UserPlus className="h-5 w-5" />
-            ) : activeAuthMode === 'reset' ? (
-              <KeyRound className="h-5 w-5" />
-            ) : (
-              <LogIn className="h-5 w-5" />
-            )}
+            {isRegister ? <UserPlus className="h-5 w-5" /> : <LogIn className="h-5 w-5" />}
           </div>
           <div>
             <h1 className="font-heading text-2xl font-extrabold">
-              {activeAuthMode === 'register'
-                ? 'Create Your GoalLive Account'
-                : activeAuthMode === 'reset'
-                ? 'Reset Your Password'
-                : 'Sign In to GoalLive'}
+              {isRegister ? 'Create Your GoalLive Account' : 'Sign In to GoalLive'}
             </h1>
             <p className="text-xs text-muted-foreground">
               Sync favorite clubs, players, personalized feeds, and notifications across Web &amp; Android APK.
@@ -607,11 +602,10 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
         </div>
 
         <div className="bento-tile space-y-5 p-6">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
             {[
-              { id: 'login', label: 'Sign In', to: '/login' },
+              { id: 'login', label: 'Login', to: '/login' },
               { id: 'register', label: 'Sign Up', to: '/register' },
-              { id: 'reset', label: 'Forgot Password', to: '/reset-password' },
             ].map((t) => (
               <Link
                 key={t.id}
@@ -620,8 +614,8 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
                   setError(null);
                   setNotice(null);
                 }}
-                className={`flex min-h-[38px] items-center justify-center rounded-lg text-xs font-bold transition ${
-                  activeAuthMode === t.id
+                className={`flex min-h-[40px] items-center justify-center rounded-lg text-xs font-extrabold transition ${
+                  (isRegister ? t.id === 'register' : t.id === 'login')
                     ? 'bg-background text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
@@ -644,7 +638,7 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
           )}
 
           <form onSubmit={handleAuthSubmit} className="space-y-4">
-            {activeAuthMode === 'register' && (
+            {isRegister && (
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Display Name</label>
                 <input
@@ -673,9 +667,7 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
-                {activeAuthMode === 'reset' ? 'New Password' : 'Password'}
-              </label>
+              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Password</label>
               <input
                 type="password"
                 required
@@ -687,49 +679,66 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
               />
             </div>
 
-            {activeAuthMode === 'reset' && (
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">Confirm New Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={confirmPasswordInput}
-                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                  placeholder="Re-enter new password"
-                  className="min-h-[44px] w-full rounded-xl border border-border bg-background px-3.5 text-sm focus:border-primary focus:outline-none"
-                />
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={busy}
-              className="min-h-[44px] w-full rounded-xl bg-primary px-5 font-heading text-xs font-extrabold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 font-heading text-sm font-extrabold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
             >
-              {busy
-                ? 'Please wait...'
-                : activeAuthMode === 'register'
-                ? 'Create Account & Sync'
-                : activeAuthMode === 'reset'
-                ? 'Update Password'
-                : 'Sign In'}
+              {busy ? (
+                <>
+                  <FootballBallIcon className="h-[18px] w-[18px] gl-football-spin" />
+                  <span>Please wait...</span>
+                </>
+              ) : isRegister ? (
+                'Create Free Account'
+              ) : (
+                'Sign In'
+              )}
             </button>
           </form>
 
-          {/* Google Sign-In Option */}
-          {activeAuthMode !== 'reset' && (
-            <div className="border-t border-border/60 pt-4">
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>Google Authentication</span>
-                <span>{googleEnabled ? 'Ready' : 'Configure GOOGLE_CLIENT_ID in Secrets'}</span>
-              </div>
-              {!googleEnabled && (
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  Email &amp; password registration works immediately with persistent login. Add{' '}
-                  <code>GOOGLE_CLIENT_ID</code> in server Secrets to enable Google One-Tap Sign-In.
+          {/* Prominent Switch CTA between Login & Dedicated Sign Up Page */}
+          <div className="rounded-xl border border-border/70 bg-surface-2/70 p-4 text-center">
+            {!isRegister ? (
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  New to GoalLive? Create your free account with Gmail &amp; password.
                 </p>
-              )}
+                <Link
+                  to="/register"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/15 px-4 font-heading text-xs font-extrabold text-primary transition hover:bg-primary hover:text-primary-foreground"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Sign Up — Create New Account
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Already have a GoalLive account?
+                </p>
+                <Link
+                  to="/login"
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 font-heading text-xs font-extrabold text-foreground transition hover:border-primary hover:text-primary"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Back to Login
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {googleEnabled && (
+            <div className="border-t border-border/60 pt-3 text-center text-[11px] text-muted-foreground">
+              Google Sign-In Ready
             </div>
           )}
         </div>
@@ -894,7 +903,7 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-3 text-center md:col-span-6">
+          <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4 md:col-span-6">
             <div>
               <div className="font-heading text-lg font-extrabold tabular-nums">
                 {(profileBundle?.follows.teams.length || 0) + (profileBundle?.follows.players.length || 0)}
@@ -976,7 +985,7 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
       )}
 
       {/* MAIN WORKSPACE TABS */}
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      <HorizontalScroller ariaLabel="Profile sections" innerClassName="flex items-center gap-2 pb-1.5">
         {(
           [
             { id: 'dashboard', label: 'Personal Dashboard', icon: LayoutDashboard },
@@ -1008,7 +1017,7 @@ export const UserProfileHubPage: React.FC<{ mode?: 'account' | 'login' | 'regist
         >
           Notification Center ({profileBundle?.unreadNotifications || 0})
         </Link>
-      </div>
+      </HorizontalScroller>
 
       {/* =================================================================== */}
       {/* TAB 1: PERSONAL FOOTBALL DASHBOARD                                  */}

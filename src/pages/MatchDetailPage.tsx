@@ -15,6 +15,7 @@ import {
   Star,
   Tv,
 } from 'lucide-react';
+import { SectionLoader } from '../components/GlobalLoader';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { LiveEventAnimationBanner, LiveMatchClock, UpcomingCountdown } from '../components/MatchLiveVisuals';
 import { StandingsTable } from '../components/StandingsTable';
@@ -181,7 +182,7 @@ export const MatchDetailPage: React.FC = () => {
   }, [matchId]);
 
   if (loading) {
-    return <div className="bento-tile h-80 animate-pulse" />;
+    return <SectionLoader label="Loading live match center, lineups & stats..." />;
   }
 
   if (!match) {
@@ -262,24 +263,24 @@ export const MatchDetailPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Top Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground">
+      {/* Top Action Bar (Single-row swipeable on mobile, clean flex on desktop) */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Link to="/" className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" />
           Back to Matchday
         </Link>
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <HorizontalScroller ariaLabel="Match quick actions" innerClassName="flex items-center gap-1.5 pb-1 sm:gap-2 sm:pb-0">
           <button
             type="button"
             onClick={() => togglePinMatch(match.id)}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+            className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
               pinned
                 ? 'border-[#3B82F6] bg-[#3B82F6]/15 text-[#3B82F6]'
                 : 'border-border bg-surface text-foreground hover:border-[#3B82F6]/60'
             }`}
           >
             <Pin className="h-3.5 w-3.5" />
-            {pinned ? 'Pinned (Multi-Match)' : 'Pin Match'}
+            {pinned ? 'Pinned' : 'Pin Match'}
           </button>
           <button
             type="button"
@@ -290,7 +291,7 @@ export const MatchDetailPage: React.FC = () => {
                 location: match.venue || 'GoalLive Live Broadcast',
               })
             }
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:border-primary/50"
+            className="inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:border-primary/50"
           >
             <CalendarPlus className="h-3.5 w-3.5 text-primary" />
             .ics
@@ -303,14 +304,14 @@ export const MatchDetailPage: React.FC = () => {
             })}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:border-primary/50 sm:inline-flex"
+            className="inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:border-primary/50"
           >
             Google Cal
           </a>
           <button
             type="button"
             onClick={() => void toggleMatchAlert(match.id)}
-            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
               alertOn
                 ? 'border-primary/60 bg-primary/15 text-primary'
                 : 'border-border bg-surface text-foreground hover:border-primary/50'
@@ -322,24 +323,37 @@ export const MatchDetailPage: React.FC = () => {
           <button
             type="button"
             onClick={() => toggleFavorite('matches', match.id, matchLabel)}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:border-primary/50"
+            className="inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold hover:border-primary/50"
           >
             <Star className={`h-3.5 w-3.5 ${fav ? 'fill-primary text-primary' : ''}`} />
             {fav ? 'Following' : 'Follow'}
           </button>
-        </div>
+        </HorizontalScroller>
       </div>
 
-      {/* Animated Live Event Stage */}
-      {activeEventBanner && <LiveEventAnimationBanner event={activeEventBanner} />}
-
       {/* Match Header Scoreboard */}
-      <div className="bento-tile p-5 sm:p-7">
+      <div className="bento-tile p-4 sm:p-7">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/leagues/${match.league_slug}`} className="font-bold text-primary hover:underline">
-              {league?.name || match.league_name}
+            <Link to={`/leagues/${match.league_slug}`} className="inline-flex items-center gap-1.5 font-bold text-primary hover:underline">
+              {league?.logo && (
+                <img
+                  src={league.logo}
+                  alt={league.name}
+                  referrerPolicy="no-referrer"
+                  className="h-4 w-4 object-contain"
+                />
+              )}
+              <span>{league?.name || match.league_name}</span>
             </Link>
+            {league?.flag && (
+              <img
+                src={league.flag}
+                alt={league.country || ''}
+                referrerPolicy="no-referrer"
+                className="h-3 w-4 rounded-[2px] object-cover"
+              />
+            )}
             {match.round && <span className="text-muted-foreground">· {match.round}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-3">

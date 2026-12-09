@@ -1,17 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight,
-  Bell,
-  BellRing,
   Calendar,
-  CheckCircle2,
+  CalendarDays,
   ChevronDown,
   ChevronRight,
   Clock,
   Globe,
   LayoutGrid,
-  Newspaper,
   Pin,
   ShieldCheck,
   Smartphone,
@@ -20,16 +16,17 @@ import {
   Tv,
   X,
 } from 'lucide-react';
+import { SectionLoader } from '../components/GlobalLoader';
+import { HeroMatchSlider } from '../components/HeroMatchSlider';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { MatchCard } from '../components/MatchCard';
-import { LiveEventAnimationBanner, LiveMatchClock, UpcomingCountdown } from '../components/MatchLiveVisuals';
-import { StadiumScene } from '../components/StadiumScene';
+import { LiveMatchClock } from '../components/MatchLiveVisuals';
 import { StandingsTable } from '../components/StandingsTable';
 import { TeamCrest } from '../components/TeamCrest';
 import { useApp } from '../context/AppContext';
 import { useTvPlayer } from '../context/TvPlayerContext';
 import type { LeagueItem, MatchItem, StandingRow } from '../types';
-import { formatKickoffTime, formatMatchDate, isLiveMatch } from '../utils';
+import { formatKickoffTime, isLiveMatch } from '../utils';
 
 interface CountryGroup {
   country: string;
@@ -51,6 +48,17 @@ interface CountryDetailResponse {
 
 interface HomeData {
   featured: MatchItem | null;
+  featuredSlides?: MatchItem[];
+  heroModeUsed?: 'live' | 'upcoming' | 'manual';
+  heroConfig?: {
+    heroMode: 'auto' | 'selected_leagues' | 'manual_matches';
+    heroPrioritizeLive: boolean;
+    heroLeagueSlugs: string[];
+    heroMatchIds: string[];
+    heroIntervalSec: number;
+    heroMaxSlides: number;
+  };
+  calendarCounts?: Record<string, number>;
   live: MatchItem[];
   today: MatchItem[];
   upcoming: MatchItem[];
@@ -65,26 +73,8 @@ interface HomeData {
   syncedAt: string;
 }
 
-interface EditorialHubPreview {
-  articles: Array<{
-    id: string;
-    title: string;
-    category: string;
-    league: string;
-    readTimeMin: number;
-    publishedAt: string;
-  }>;
-  transfers: Array<{
-    id: string;
-    playerName: string;
-    fromClub: string;
-    toClub: string;
-    fee: string;
-    status: string;
-  }>;
-}
-
 type SmartFilter = 'all' | 'live' | 'on_tv' | 'free_stream' | 'favorites' | 'upcoming' | 'finished';
+type ScheduleRangeMode = 'matchdays' | 'week_fri_sat' | 'full_month';
 
 function isoDayKey(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -104,30 +94,29 @@ export const HomePage: React.FC = () => {
     isMatchAlertActive,
     toggleMatchAlert,
     liveMatchesById,
-    recentLiveEvents,
     favorites,
     toggleFavorite,
     pinnedMatchIds,
     togglePinMatch,
-    spoilerFree,
   } = useApp();
   const { playChannel } = useTvPlayer();
-  const navigate = useNavigate();
 
   const [data, setData] = useState<HomeData | null>(null);
-  const [editorial, setEditorial] = useState<EditorialHubPreview | null>(null);
   const [forYouMatches, setForYouMatches] = useState<Array<MatchItem & { matchReasons?: string[] }>>([]);
   const [loading, setLoading] = useState(true);
   const [smartFilter, setSmartFilter] = useState<SmartFilter>('all');
-  const [selectedDayOffset, setSelectedDayOffset] = useState<number | null>(null); // null = All Matchday Window
-  const [customDate, setCustomDate] = useState<string>('');
+  const [scheduleMode, setScheduleMode] = useState<ScheduleRangeMode>('matchdays');
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(''); // '' = All Matchdays / Current Range
+  const [dateFetchedMatches, setDateFetchedMatches] = useState<MatchItem[] | null>(null);
+  const [dateLoading, setDateLoading] = useState(false);
+
   const [expandedCountries, setExpandedCountries] = useState<Record<string, boolean>>({
     England: true,
     Spain: true,
     Europe: true,
   });
 
-  // Interactive Country/Region detail explorer (works identically on mobile, tablet & desktop!)
+  // Interactive Country/Region detail explorer (Mobile, Tablet & Desktop)
   const [activeCountry, setActiveCountry] = useState<string | null>(null);
   const [countryDetail, setCountryDetail] = useState<CountryDetailResponse | null>(null);
   const [countryLoading, setCountryLoading] = useState(false);
@@ -145,15 +134,38 @@ export const HomePage: React.FC = () => {
 
   useEffect(() => {
     void loadHome();
-    fetch('/api/editorial/hub')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) setEditorial(d);
-      })
-      .catch(() => {});
     const timer = window.setInterval(() => void loadHome(), 15_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  // Real-time fetch whenever user selects a specific date (guarantees zero blank upcoming days across the full month!)
+  useEffect(() => {
+    if (!selectedDateKey) {
+      setDateFetchedMatches(null);
+      return;
+    }
+    let active = true;
+    const loadDate = async () => {
+      setDateLoading(true);
+      try {
+        const res = await fetch(`/api/matches?date=${encodeURIComponent(selectedDateKey)}&limit=250`);
+        if (res.ok && active) {
+          const d = await res.json();
+          setDateFetchedMatches(Array.isArray(d.matches) ? d.matches : []);
+        }
+      } catch {
+        // Non-fatal
+      } finally {
+        if (active) setDateLoading(false);
+      }
+    };
+    void loadDate();
+    const t = window.setInterval(() => void loadDate(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(t);
+    };
+  }, [selectedDateKey]);
 
   useEffect(() => {
     if (!account.signedIn || account.isAdmin) {
@@ -191,7 +203,6 @@ export const HomePage: React.FC = () => {
   const mergeLive = (m: MatchItem): MatchItem =>
     liveMatchesById[m.id] ? { ...m, ...liveMatchesById[m.id] } : m;
 
-  const featured = data?.featured ? mergeLive(data.featured) : null;
   const liveList = useMemo(
     () => (data?.live || []).map(mergeLive).filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status)),
     [data?.live, liveMatchesById]
@@ -201,47 +212,80 @@ export const HomePage: React.FC = () => {
   const finishedList = useMemo(() => (data?.finished || []).map(mergeLive), [data?.finished, liveMatchesById]);
   const leagues = data?.leagues || [];
 
-  // Multi-Day Carousel Dates (-5 past days through Today through +7 upcoming days = 13 full days!)
-  const carouselDays = useMemo(() => {
+  // Hero Slider Slides (Live-first priority + Admin featured league/match controls)
+  const heroSlides = useMemo(() => {
+    const raw = data?.featuredSlides?.length
+      ? data.featuredSlides
+      : data?.featured
+      ? [data.featured]
+      : [];
+    return raw.map(mergeLive);
+  }, [data?.featuredSlides, data?.featured, liveMatchesById]);
+
+  // Build Date Carousel according to active Schedule Range Mode:
+  // 1) 'matchdays'    => -5 past days through Today through +10 days
+  // 2) 'week_fri_sat' => Upcoming Week (Friday -> next Saturday = 9 days)
+  // 3) 'full_month'   => Today through +30 upcoming days (full month schedule!)
+  const scheduleDays = useMemo(() => {
     const base = new Date();
-    return [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map((offset) => {
-      const d = new Date(base.getTime() + offset * 86_400_000);
+    base.setUTCHours(12, 0, 0, 0);
+    const todayKey = isoDayKey(base);
+    const yestKey = isoDayKey(new Date(base.getTime() - 86_400_000));
+    const tomKey = isoDayKey(new Date(base.getTime() + 86_400_000));
+
+    const makeDay = (d: Date) => {
+      const key = isoDayKey(d);
       return {
-        offset,
-        key: isoDayKey(d),
+        key,
+        isToday: key === todayKey,
         dayName:
-          offset === 0
+          key === todayKey
             ? 'TODAY'
-            : offset === -1
+            : key === yestKey
             ? 'YEST'
-            : offset === 1
+            : key === tomKey
             ? 'TOM'
             : d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
         dateNum: d.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }),
       };
-    });
-  }, []);
+    };
 
-  // Combined deduplicated full feed (Live + Multi-day Window + Upcoming + Finished)
+    if (scheduleMode === 'week_fri_sat') {
+      // Find upcoming (or current) Friday (day 5) through next Saturday (9 days Fri..Sat)
+      const dow = base.getUTCDay(); // 0=Sun..5=Fri..6=Sat
+      const diffToFri = dow === 5 ? 0 : dow === 6 ? -1 : (5 - dow + 7) % 7;
+      const friStart = new Date(base.getTime() + diffToFri * 86_400_000);
+      return Array.from({ length: 9 }, (_, i) => makeDay(new Date(friStart.getTime() + i * 86_400_000)));
+    }
+
+    if (scheduleMode === 'full_month') {
+      return Array.from({ length: 31 }, (_, i) => makeDay(new Date(base.getTime() + i * 86_400_000)));
+    }
+
+    // Default 'matchdays': Past 5 days + Today + Next 10 days
+    return Array.from({ length: 16 }, (_, i) => makeDay(new Date(base.getTime() + (i - 5) * 86_400_000)));
+  }, [scheduleMode]);
+
+  // Combined deduplicated feed (includes on-demand selected date fetch so no date is ever missing!)
   const combinedMatches = useMemo(() => {
     const byId = new Map<string, MatchItem>();
-    for (const m of [...liveList, ...todayList, ...upcomingList, ...finishedList]) {
+    for (const m of [...liveList, ...todayList, ...upcomingList, ...finishedList, ...(dateFetchedMatches || []).map(mergeLive)]) {
       byId.set(m.id, m);
     }
     return Array.from(byId.values());
-  }, [liveList, todayList, upcomingList, finishedList]);
+  }, [liveList, todayList, upcomingList, finishedList, dateFetchedMatches, liveMatchesById]);
 
-  // Precompute per-day fixture counts so users immediately see which dates have matches
+  // Per-day fixture counts across full month (server-wide calendarCounts merged with client combined)
   const matchCountByDay = useMemo(() => {
-    const counts: Record<string, number> = {};
+    const counts: Record<string, number> = { ...(data?.calendarCounts || {}) };
     for (const m of combinedMatches) {
       const k = (m.kickoff || '').slice(0, 10);
-      if (k) counts[k] = (counts[k] || 0) + 1;
+      if (k && !counts[k]) counts[k] = 1;
     }
     return counts;
-  }, [combinedMatches]);
+  }, [data?.calendarCounts, combinedMatches]);
 
-  // Filter counts across the full dataset
+  // Filter counts across dataset
   const filterCounts = useMemo(() => {
     const live = combinedMatches.filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status)).length;
     const onTv = combinedMatches.filter((m) => (m.recommended_channels?.length || 0) > 0).length;
@@ -262,34 +306,31 @@ export const HomePage: React.FC = () => {
   }, [combinedMatches, favorites]);
 
   const filteredMatches = useMemo(() => {
-    let list = combinedMatches;
+    let list = selectedDateKey && dateFetchedMatches ? dateFetchedMatches.map(mergeLive) : combinedMatches;
 
-    // Date filter applies on 'all', 'upcoming', 'finished'; Live / On TV / Free Stream / Favorites show across window unless user explicitly picked a custom date
-    const applyDate =
-      Boolean(customDate) ||
-      (selectedDayOffset !== null && ['all', 'upcoming', 'finished'].includes(smartFilter));
-
-    if (applyDate) {
-      if (customDate) {
-        list = list.filter((m) => (m.kickoff || '').slice(0, 10) === customDate);
-      } else if (selectedDayOffset !== null) {
-        const targetKey = carouselDays.find((d) => d.offset === selectedDayOffset)?.key;
-        if (targetKey) {
-          list = list.filter((m) => (m.kickoff || '').slice(0, 10) === targetKey);
-        }
+    if (selectedDateKey) {
+      list = list.filter((m) => (m.kickoff || '').slice(0, 10) === selectedDateKey);
+    } else if (scheduleMode === 'week_fri_sat' && scheduleDays.length > 0) {
+      const startK = scheduleDays[0].key;
+      const endK = scheduleDays[scheduleDays.length - 1].key;
+      if (['all', 'upcoming'].includes(smartFilter)) {
+        list = list.filter((m) => {
+          const dk = (m.kickoff || '').slice(0, 10);
+          return dk >= startK && dk <= endK;
+        });
       }
     }
 
     if (smartFilter === 'live') {
-      list = list.filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status));
+      list = combinedMatches.filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status));
     } else if (smartFilter === 'on_tv') {
-      list = list.filter((m) => (m.recommended_channels?.length || 0) > 0);
+      list = combinedMatches.filter((m) => (m.recommended_channels?.length || 0) > 0);
     } else if (smartFilter === 'free_stream') {
-      list = list.filter((m) =>
+      list = combinedMatches.filter((m) =>
         (m.recommended_channels || []).some((ch) => Boolean(ch.is_free_stream || ch.stream_url))
       );
     } else if (smartFilter === 'favorites') {
-      list = list.filter(
+      list = combinedMatches.filter(
         (m) =>
           favorites.matches.includes(m.id) ||
           favorites.leagues.includes(m.league_slug) ||
@@ -308,7 +349,7 @@ export const HomePage: React.FC = () => {
     }
 
     return list;
-  }, [combinedMatches, customDate, selectedDayOffset, carouselDays, smartFilter, favorites]);
+  }, [combinedMatches, dateFetchedMatches, selectedDateKey, scheduleMode, scheduleDays, smartFilter, favorites, liveMatchesById]);
 
   const groupedFixtures = useMemo(() => {
     const groupedOrder: string[] = [];
@@ -318,7 +359,7 @@ export const HomePage: React.FC = () => {
     > = {};
     const leagueLogoBySlug = new Map(leagues.map((l) => [l.slug, l.logo]));
 
-    for (const m of filteredMatches.slice(0, 120)) {
+    for (const m of filteredMatches.slice(0, 150)) {
       if (!groupedMap[m.league_slug]) {
         groupedOrder.push(m.league_slug);
         groupedMap[m.league_slug] = {
@@ -334,7 +375,7 @@ export const HomePage: React.FC = () => {
     return groupedOrder.map((slug) => groupedMap[slug]).sort((a, b) => a.rank - b.rank);
   }, [filteredMatches, leagues]);
 
-  // Country/Region Directory (from server with flags & logos, or derived cleanly)
+  // Country/Region Directory
   const countryDirectory: CountryGroup[] = useMemo(() => {
     if (data?.countries && data.countries.length > 0) return data.countries;
     const map: Record<string, CountryGroup> = {};
@@ -357,33 +398,18 @@ export const HomePage: React.FC = () => {
   );
 
   if (loading && !data) {
-    return (
-      <div className="space-y-5">
-        <div className="bento-tile h-11 animate-pulse" />
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[255px_minmax(0,1fr)_325px]">
-          <div className="bento-tile hidden h-[480px] animate-pulse xl:block" />
-          <div className="bento-tile h-[480px] animate-pulse" />
-          <div className="bento-tile hidden h-[480px] animate-pulse lg:block" />
-        </div>
-      </div>
-    );
+    return <SectionLoader label="Syncing live matches, club crests & full-month schedule..." />;
   }
-
-  const featuredFinished = featured ? isFinishedMatch(featured) : false;
-  const featuredLive = featured ? !featuredFinished && isLiveMatch(featured.status_short, featured.status) : false;
-  const featuredUpcoming = Boolean(featured && !featuredLive && !featuredFinished);
-  const latestBannerEvent = recentLiveEvents[0] || (featuredLive ? featured?.last_event || null : null);
-  const featuredChannel = featured?.recommended_channels?.[0] || null;
 
   const showTicker = siteSettings?.enableMatchTicker ?? true;
   const show3dHero = siteSettings?.enable3dHero ?? true;
   const showStandings = siteSettings?.enableStandingsWidget ?? true;
 
-  const tickerMatches = (liveList.length ? liveList : combinedMatches).slice(0, 18);
+  const tickerMatches = (liveList.length ? liveList : combinedMatches).slice(0, 20);
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
-      {/* 1. Drag-Scrollable Top Live Score Ticker */}
+      {/* 1. Drag-Scrollable Top Live Score Ticker with Real Club Logos Next to Team Names */}
       {showTicker && tickerMatches.length > 0 && (
         <HorizontalScroller ariaLabel="Live score ticker" scrollStep={280}>
           <div className="flex w-max items-center gap-2 pb-1.5 pr-4">
@@ -405,15 +431,17 @@ export const HomePage: React.FC = () => {
                       {formatKickoffTime(m.kickoff, timezone)}
                     </span>
                   )}
-                  <span className="font-heading font-bold">{m.home_short}</span>
-                  <span className="rounded bg-surface-2 px-1.5 py-0.5 font-heading font-extrabold tabular-nums text-foreground">
-                    {spoilerFree && (live || fin)
-                      ? '••'
-                      : m.home_score !== null
-                      ? `${m.home_score}-${m.away_score}`
-                      : 'vs'}
+                  <span className="inline-flex items-center gap-1 font-heading font-bold">
+                    <TeamCrest name={m.home_name} short={m.home_short} logo={m.home_logo} color={m.home_color} size="xs" />
+                    <span>{m.home_short}</span>
                   </span>
-                  <span className="font-heading font-bold">{m.away_short}</span>
+                  <span className="rounded bg-surface-2 px-1.5 py-0.5 font-heading font-extrabold tabular-nums text-foreground">
+                    {m.home_score !== null && m.away_score !== null ? `${m.home_score}-${m.away_score}` : 'vs'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-heading font-bold">
+                    <TeamCrest name={m.away_name} short={m.away_short} logo={m.away_logo} color={m.away_color} size="xs" />
+                    <span>{m.away_short}</span>
+                  </span>
                 </Link>
               );
             })}
@@ -421,16 +449,8 @@ export const HomePage: React.FC = () => {
         </HorizontalScroller>
       )}
 
-      {/* Real-time Live Event Motion Banner */}
-      {latestBannerEvent && (
-        <Link to={`/matches/${latestBannerEvent.matchId}`} className="block">
-          <LiveEventAnimationBanner event={latestBannerEvent} compact />
-        </Link>
-      )}
-
-      {/* Mobile & Tablet Quick-Access Strips for Popular Leagues & Countries/Regions (Hidden on XL where Left Sidebar shows) */}
+      {/* Mobile & Tablet Quick-Access Strips for Popular Leagues & Countries/Regions */}
       <div className="space-y-2.5 xl:hidden">
-        {/* Popular Leagues Horizontal Rail */}
         <div className="bento-tile p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -443,7 +463,7 @@ export const HomePage: React.FC = () => {
           </div>
           <HorizontalScroller ariaLabel="Popular leagues" scrollStep={240}>
             <div className="flex w-max items-center gap-2 pb-1.5 pr-4">
-              {leagues.slice(0, 14).map((lg) => (
+              {leagues.slice(0, 16).map((lg) => (
                 <Link
                   key={lg.slug}
                   to={`/leagues/${lg.slug}`}
@@ -480,7 +500,6 @@ export const HomePage: React.FC = () => {
           </HorizontalScroller>
         </div>
 
-        {/* Countries & Regions Horizontal Rail */}
         <div className="bento-tile p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -493,7 +512,7 @@ export const HomePage: React.FC = () => {
           </div>
           <HorizontalScroller ariaLabel="Countries and regions" scrollStep={240}>
             <div className="flex w-max items-center gap-2 pb-1.5 pr-4">
-              {countryDirectory.slice(0, 18).map((grp) => {
+              {countryDirectory.slice(0, 20).map((grp) => {
                 const selected = activeCountry === grp.country;
                 return (
                   <button
@@ -530,7 +549,7 @@ export const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Inline Country / Region Detail Explorer Drawer (when any Country is clicked on Mobile, Tablet or Desktop!) */}
+      {/* Inline Country / Region Detail Explorer Drawer */}
       {activeCountry && (
         <div className="bento-tile space-y-4 border-primary/40 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -578,10 +597,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           {countryLoading ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="h-14 animate-pulse rounded-xl bg-surface-2" />
-              <div className="h-14 animate-pulse rounded-xl bg-surface-2" />
-            </div>
+            <SectionLoader label={`Loading ${activeCountry} competitions...`} />
           ) : countryDetail ? (
             <div className="space-y-4">
               {countryDetail.leagues.length > 0 && (
@@ -621,7 +637,7 @@ export const HomePage: React.FC = () => {
                 </div>
               ) : (
                 <p className="rounded-xl bg-surface-2 p-4 text-xs text-muted-foreground">
-                  No scheduled fixtures in the current 16-day window for {activeCountry}. Click any league above to inspect its full season standings and club directory.
+                  Click any competition above to inspect its full season standings, clubs, and player squads for {activeCountry}.
                 </p>
               )}
             </div>
@@ -631,9 +647,9 @@ export const HomePage: React.FC = () => {
 
       {/* 2. 3-Column Responsive Workspace */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[255px_minmax(0,1fr)_325px]">
-        {/* LEFT SIDEBAR (255px on XL): Multi-Match Pinboard, Popular Leagues & Countries/Regions */}
+        {/* LEFT SIDEBAR (255px on XL) */}
         <aside className="hidden space-y-4 xl:block">
-          {/* Multi-Match Pinboard Widget */}
+          {/* Multi-Match Pinboard */}
           <div className="bento-tile p-3.5">
             <div className="mb-2.5 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -650,13 +666,15 @@ export const HomePage: React.FC = () => {
                   <Link
                     key={pm.id}
                     to={`/matches/${pm.id}`}
-                    className="flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-2 text-xs hover:border hover:border-primary/40"
+                    className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-2 text-xs hover:border hover:border-primary/40"
                   >
-                    <span className="truncate font-semibold">
-                      {pm.home_short} vs {pm.away_short}
+                    <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
+                      <TeamCrest name={pm.home_name} short={pm.home_short} logo={pm.home_logo} size="xs" />
+                      <span className="truncate">{pm.home_short} - {pm.away_short}</span>
+                      <TeamCrest name={pm.away_name} short={pm.away_short} logo={pm.away_logo} size="xs" />
                     </span>
-                    <span className="font-mono font-extrabold text-primary tabular-nums">
-                      {spoilerFree ? '••' : pm.home_score !== null ? `${pm.home_score}-${pm.away_score}` : pm.status_short}
+                    <span className="shrink-0 font-mono font-extrabold text-primary tabular-nums">
+                      {pm.home_score !== null ? `${pm.home_score}-${pm.away_score}` : pm.status_short}
                     </span>
                   </Link>
                 ))}
@@ -668,7 +686,7 @@ export const HomePage: React.FC = () => {
             )}
           </div>
 
-          {/* Popular Leagues (with Real Logos + Live Counts) */}
+          {/* Popular Leagues (Real Logos + Live Counts) */}
           <div className="bento-tile p-3.5">
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -723,7 +741,7 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Interactive Countries & Regions Directory (Flags + Expandable Leagues + Country Explorer) */}
+          {/* Interactive Countries & Regions Directory */}
           <div className="bento-tile p-3.5">
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -735,7 +753,7 @@ export const HomePage: React.FC = () => {
               </Link>
             </div>
             <div className="space-y-1">
-              {countryDirectory.slice(0, 16).map((grp) => {
+              {countryDirectory.slice(0, 18).map((grp) => {
                 const open = Boolean(expandedCountries[grp.country]);
                 return (
                   <div key={grp.country}>
@@ -811,169 +829,22 @@ export const HomePage: React.FC = () => {
           </div>
         </aside>
 
-        {/* CENTER MAIN FEED (Fluid): Featured Hero, Personalized Rail, Multi-Day Carousel, Clean Filters & Fixtures */}
+        {/* CENTER MAIN FEED: Auto-Cycling Hero Slider + Weekly (Fri–Sat) & Full Month Schedule + Smart Filters */}
         <section className="min-w-0 space-y-4 sm:space-y-5">
-          {/* Featured Stadium Hero */}
-          {featured && (
-            <div className="bento-tile relative min-h-[270px] bg-[#060910] text-white sm:min-h-[300px]">
-              {show3dHero && (
-                <div className="absolute inset-0">
-                  <StadiumScene />
-                </div>
-              )}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0B1220] via-[#0B1220]/70 to-[#0B1220]/45"
-              />
-              <div className="relative z-10 flex h-full min-h-[270px] flex-col justify-between p-4 sm:min-h-[300px] sm:p-6">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/leagues/${featured.league_slug}`}
-                      className="rounded-lg border border-white/15 bg-black/55 px-2.5 py-1 text-xs font-bold backdrop-blur hover:border-primary/60"
-                    >
-                      {featured.league_name}
-                    </Link>
-                    {featuredLive && <LiveMatchClock match={featured} variant="hero" />}
-                    {featuredFinished && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-xs font-extrabold text-emerald-300">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        MATCH ENDED · {featured.status_short || 'FT'}
-                      </span>
-                    )}
-                  </div>
-                  <span className="hidden rounded-lg border border-white/15 bg-black/45 px-2.5 py-1 text-[11px] text-white/80 backdrop-blur sm:inline-block">
-                    {featured.venue || 'Live Football Data'}
-                  </span>
-                </div>
-
-                <div className="my-auto grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-4 sm:gap-5">
-                  <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-                    <TeamCrest
-                      name={featured.home_name}
-                      short={featured.home_short}
-                      logo={featured.home_logo}
-                      color={featured.home_color}
-                      size="lg"
-                    />
-                    <span className="line-clamp-2 font-heading text-xs font-bold leading-tight sm:text-base">
-                      {featured.home_name}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 text-center">
-                    <div className="rounded-2xl border border-white/15 bg-black/60 px-3 py-2 shadow-2xl backdrop-blur-md sm:px-6 sm:py-3.5">
-                      <div className="font-heading text-2xl font-extrabold tracking-tight tabular-nums sm:text-4xl">
-                        {spoilerFree && (featuredLive || featuredFinished)
-                          ? '•• : ••'
-                          : featured.home_score !== null
-                          ? `${featured.home_score} : ${featured.away_score}`
-                          : formatKickoffTime(featured.kickoff, timezone)}
-                      </div>
-                      <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-white/75">
-                        {featuredLive
-                          ? featured.status_short === 'HT'
-                            ? 'Half Time'
-                            : featured.added_time && featured.added_time > 0
-                            ? `Stoppage +${featured.added_time}'`
-                            : 'Live In Play'
-                          : featuredFinished
-                          ? `Ended (${featured.status_short || 'FT'})`
-                          : formatMatchDate(featured.kickoff, timezone)}
-                      </div>
-                    </div>
-                    {featuredUpcoming && (
-                      <UpcomingCountdown
-                        kickoff={featured.kickoff}
-                        variant="hero"
-                        startLabel={`${formatMatchDate(featured.kickoff, timezone)} · ${formatKickoffTime(featured.kickoff, timezone)}`}
-                      />
-                    )}
-                  </div>
-
-                  <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-                    <TeamCrest
-                      name={featured.away_name}
-                      short={featured.away_short}
-                      logo={featured.away_logo}
-                      color={featured.away_color}
-                      size="lg"
-                    />
-                    <span className="line-clamp-2 font-heading text-xs font-bold leading-tight sm:text-base">
-                      {featured.away_name}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/matches/${featured.id}`}
-                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-extrabold text-primary-foreground shadow-lg transition hover:opacity-90"
-                    >
-                      Match Center
-                      <ArrowUpRight className="h-4 w-4" />
-                    </Link>
-                    {/* Strictly Admin-assigned primary broadcast channel (logo + name) */}
-                    {featuredChannel && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (featuredChannel.stream_url) {
-                            playChannel(featuredChannel);
-                            navigate(`/tv/channel/${featuredChannel.id}`);
-                          } else {
-                            navigate(`/matches/${featured.id}`);
-                          }
-                        }}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-primary/50 bg-black/65 px-3 text-xs font-bold text-white backdrop-blur hover:border-primary"
-                      >
-                        {featuredChannel.logo ? (
-                          <img
-                            src={featuredChannel.logo}
-                            alt={featuredChannel.name}
-                            referrerPolicy="no-referrer"
-                            className="h-4 w-4 rounded-sm object-contain"
-                          />
-                        ) : (
-                          <Tv className="h-3.5 w-3.5 text-primary" />
-                        )}
-                        <span className="max-w-[120px] truncate">{featuredChannel.name.replace(' p13', '')}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void toggleMatchAlert(featured.id)}
-                      className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-xs font-bold backdrop-blur transition-colors ${
-                        isMatchAlertActive(featured.id)
-                          ? 'border-primary bg-primary/25 text-white'
-                          : 'border-white/20 bg-black/55 text-white hover:border-primary/60'
-                      }`}
-                    >
-                      {isMatchAlertActive(featured.id) ? (
-                        <BellRing className="h-3.5 w-3.5 text-primary" />
-                      ) : (
-                        <Bell className="h-3.5 w-3.5 text-primary" />
-                      )}
-                      {isMatchAlertActive(featured.id) ? 'Alerts On' : 'Notify'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => togglePinMatch(featured.id)}
-                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl border border-white/20 bg-black/55 px-3 text-xs font-bold text-white backdrop-blur hover:border-[#3B82F6]"
-                    >
-                      <Pin className="h-3.5 w-3.5 text-[#3B82F6]" />
-                      Pin
-                    </button>
-                  </div>
-                  <span className="text-[11px] text-white/70">
-                    {data?.activeSourcesCount ? `${data.activeSourcesCount} live sources · ` : ''}
-                    {timezone}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Auto-Cycling Featured Match Hero Slider (Preserves exact visual design, Live-first + Admin controls) */}
+          <HeroMatchSlider
+            slides={heroSlides}
+            leagues={leagues}
+            heroModeUsed={data?.heroModeUsed}
+            intervalSec={data?.heroConfig?.heroIntervalSec || 5}
+            show3dHero={show3dHero}
+            activeSourcesCount={data?.activeSourcesCount}
+            timezone={timezone}
+            isMatchAlertActive={isMatchAlertActive}
+            onToggleAlert={(id) => void toggleMatchAlert(id)}
+            onTogglePin={togglePinMatch}
+            onPlayChannel={playChannel}
+          />
 
           {/* Personalized For You Feed (Signed-in Users) */}
           {forYouMatches.length > 0 && (
@@ -997,74 +868,98 @@ export const HomePage: React.FC = () => {
             </section>
           )}
 
-          {/* Multi-Day Interactive Date Carousel (Past 5 Days + Today + Next 7 Days) + Calendar Picker + Smart Filters */}
+          {/* Weekly (Fri–Sat) & Full-Month (30-Day) Interactive Matchday Scheduler + Smart Filters */}
           <div className="bento-tile space-y-3 p-3 sm:p-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <HorizontalScroller ariaLabel="Matchday dates" className="flex-1" scrollStep={240}>
-                <div className="flex w-max items-center gap-1.5 pb-1.5 pr-4">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedDayOffset(null);
-                      setCustomDate('');
-                    }}
-                    className={`min-h-[46px] shrink-0 rounded-lg px-3 py-1.5 text-center text-[11px] font-bold transition ${
-                      selectedDayOffset === null && !customDate
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-surface-2 text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <div>ALL DAYS</div>
-                    <div className="font-mono text-[10px] tabular-nums opacity-85">{combinedMatches.length}</div>
-                  </button>
-                  {carouselDays.map((d) => {
-                    const active = selectedDayOffset === d.offset && !customDate;
-                    const dayCnt = matchCountByDay[d.key] || 0;
-                    return (
-                      <button
-                        key={d.key}
-                        type="button"
-                        onClick={() => {
-                          setSelectedDayOffset(d.offset);
-                          setCustomDate('');
-                        }}
-                        className={`min-h-[46px] min-w-[66px] shrink-0 rounded-lg px-2.5 py-1.5 text-center text-[11px] font-bold transition ${
-                          active
-                            ? 'bg-primary text-primary-foreground'
-                            : d.offset === 0
-                            ? 'border border-primary/40 bg-surface-2 text-foreground hover:border-primary'
-                            : 'bg-surface-2 text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        <div>{d.dayName}</div>
-                        <div className="text-[10px] tabular-nums opacity-80">{d.dateNum}</div>
-                        {dayCnt > 0 && (
-                          <div className={`font-mono text-[9px] tabular-nums ${active ? 'opacity-90' : 'text-primary'}`}>
-                            {dayCnt} matches
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
+            {/* Schedule View Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <HorizontalScroller ariaLabel="Schedule range modes" scrollStep={200}>
+                <div className="flex w-max items-center gap-1.5 pb-0.5">
+                  {(
+                    [
+                      { id: 'matchdays', label: 'Recent & Upcoming' },
+                      { id: 'week_fri_sat', label: 'Upcoming Week (Fri–Sat)' },
+                      { id: 'full_month', label: 'Full Month (30 Days)' },
+                    ] as Array<{ id: ScheduleRangeMode; label: string }>
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        setScheduleMode(mode.id);
+                        setSelectedDateKey('');
+                      }}
+                      className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-bold transition ${
+                        scheduleMode === mode.id
+                          ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
+                          : 'bg-surface-2 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      {mode.label}
+                    </button>
+                  ))}
                 </div>
               </HorizontalScroller>
 
-              <label className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:border-primary/50 hover:text-foreground">
+              <label className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:border-primary/50 hover:text-foreground">
                 <Calendar className="h-3.5 w-3.5 text-primary" />
                 <input
                   type="date"
-                  value={customDate}
-                  onChange={(e) => {
-                    setCustomDate(e.target.value);
-                    setSelectedDayOffset(null);
-                  }}
-                  aria-label="Pick fixture date"
+                  value={selectedDateKey}
+                  onChange={(e) => setSelectedDateKey(e.target.value)}
+                  aria-label="Pick exact fixture date"
                   className="w-[115px] bg-transparent text-[11px] text-foreground focus:outline-none"
                 />
               </label>
             </div>
 
-            {/* Smart Filter Bar (No Odds — All, Live, On TV, Free Stream, Favorites, Upcoming, Finished) */}
+            {/* Interactive Horizontal Date Strip (Works with Mouse Drag + Touch Swipe + Arrows) */}
+            <HorizontalScroller ariaLabel="Matchday dates" scrollStep={260}>
+              <div className="flex w-max items-center gap-1.5 pb-1.5 pr-4">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey('')}
+                  className={`min-h-[48px] shrink-0 rounded-lg px-3 py-1.5 text-center text-[11px] font-bold transition ${
+                    !selectedDateKey
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-surface-2 text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <div>{scheduleMode === 'week_fri_sat' ? 'FULL WEEK' : scheduleMode === 'full_month' ? 'FULL MONTH' : 'ALL DAYS'}</div>
+                  <div className="font-mono text-[10px] tabular-nums opacity-85">{combinedMatches.length}</div>
+                </button>
+                {scheduleDays.map((d) => {
+                  const active = selectedDateKey === d.key;
+                  const dayCnt = matchCountByDay[d.key] || 0;
+                  return (
+                    <button
+                      key={d.key}
+                      type="button"
+                      onClick={() => setSelectedDateKey(d.key)}
+                      className={`min-h-[48px] min-w-[68px] shrink-0 rounded-lg px-2.5 py-1.5 text-center text-[11px] font-bold transition ${
+                        active
+                          ? 'bg-primary text-primary-foreground'
+                          : d.isToday
+                          ? 'border border-primary/45 bg-surface-2 text-foreground hover:border-primary'
+                          : 'bg-surface-2 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <div>{d.dayName}</div>
+                      <div className="text-[10px] tabular-nums opacity-80">{d.dateNum}</div>
+                      <div
+                        className={`font-mono text-[9px] tabular-nums ${
+                          active ? 'opacity-90' : dayCnt > 0 ? 'text-primary' : 'opacity-45'
+                        }`}
+                      >
+                        {dayCnt > 0 ? `${dayCnt} games` : '—'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </HorizontalScroller>
+
+            {/* Smart Filter Bar */}
             <div className="border-t border-border/60 pt-2.5">
               <HorizontalScroller ariaLabel="Match filters" scrollStep={220}>
                 <div className="flex w-max items-center gap-1.5 pb-1.5 pr-4">
@@ -1107,11 +1002,11 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* League-Grouped Smart Match Rows */}
+          {/* League-Grouped Real-Time Match Rows */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <h2 className="font-heading text-base font-extrabold sm:text-lg">
-                Matchday Scoreboard
+                {selectedDateKey ? `Fixtures · ${selectedDateKey}` : 'Matchday Scoreboard'}
                 <span className="ml-2 font-mono text-xs font-semibold text-muted-foreground tabular-nums">
                   ({filteredMatches.length} fixtures)
                 </span>
@@ -1122,7 +1017,9 @@ export const HomePage: React.FC = () => {
               </span>
             </div>
 
-            {groupedFixtures.length === 0 ? (
+            {dateLoading ? (
+              <SectionLoader label={`Loading fixtures for ${selectedDateKey}...`} />
+            ) : groupedFixtures.length === 0 ? (
               <div className="bento-tile space-y-3 p-6 text-center sm:p-8">
                 {smartFilter === 'on_tv' || smartFilter === 'free_stream' ? (
                   <>
@@ -1174,13 +1071,13 @@ export const HomePage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <p className="font-heading text-sm font-bold">No matches found for this date or filter.</p>
+                    <p className="font-heading text-sm font-bold">No scheduled fixtures on this exact date.</p>
                     <button
                       type="button"
                       onClick={() => {
                         setSmartFilter('all');
-                        setSelectedDayOffset(null);
-                        setCustomDate('');
+                        setSelectedDateKey('');
+                        setScheduleMode('matchdays');
                       }}
                       className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
                     >
@@ -1190,7 +1087,7 @@ export const HomePage: React.FC = () => {
                 )}
               </div>
             ) : (
-              groupedFixtures.slice(0, 18).map((grp) => (
+              groupedFixtures.slice(0, 22).map((grp) => (
                 <div key={grp.slug} className="space-y-2">
                   <div className="flex items-center justify-between px-1">
                     <Link
@@ -1215,7 +1112,7 @@ export const HomePage: React.FC = () => {
                     </span>
                   </div>
                   <div className="space-y-1.5">
-                    {grp.matches.slice(0, 10).map((m) => (
+                    {grp.matches.slice(0, 12).map((m) => (
                       <MatchCard key={m.id} match={m} />
                     ))}
                   </div>
@@ -1225,9 +1122,8 @@ export const HomePage: React.FC = () => {
           </div>
         </section>
 
-        {/* RIGHT SIDEBAR (325px): Mini-Standings, Breaking News & Transfers, and GoalLive Apps */}
+        {/* RIGHT SIDEBAR (325px): Mini-Standings & GoalLive Apps (News Removed!) */}
         <aside className="min-w-0 space-y-5">
-          {/* Interactive Mini-Standings */}
           {showStandings && (
             <div className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
@@ -1243,71 +1139,14 @@ export const HomePage: React.FC = () => {
             </div>
           )}
 
-          {/* Breaking Editorial News & Transfer Rumours Feed (KEPT!) */}
-          {editorial && (
-            <div className="bento-tile space-y-3 p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Newspaper className="h-4 w-4 text-primary" />
-                  <h3 className="font-heading text-sm font-extrabold">Breaking News &amp; Transfers</h3>
-                </div>
-                <Link to="/news" className="text-xs font-semibold text-primary hover:underline">
-                  All News →
-                </Link>
-              </div>
-              <div className="space-y-2">
-                {editorial.articles.slice(0, 3).map((art) => (
-                  <Link
-                    key={art.id}
-                    to="/news"
-                    className="block rounded-xl bg-surface-2 p-2.5 transition hover:border hover:border-primary/40"
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase text-primary">
-                      <span>{art.category}</span>
-                      <span className="text-muted-foreground">{art.readTimeMin} min read</span>
-                    </div>
-                    <p className="mt-1 line-clamp-2 font-heading text-xs font-bold leading-snug">{art.title}</p>
-                  </Link>
-                ))}
-              </div>
-              <div className="border-t border-border/60 pt-2.5">
-                <div className="mb-2 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">
-                  <span>Transfer Tracker</span>
-                  <Link to="/transfers" className="text-[#3B82F6] hover:underline">
-                    View All →
-                  </Link>
-                </div>
-                <div className="space-y-1.5">
-                  {editorial.transfers.slice(0, 3).map((tr) => (
-                    <Link
-                      key={tr.id}
-                      to="/transfers"
-                      className="flex items-center justify-between rounded-lg bg-surface-2 px-2.5 py-2 text-xs hover:bg-surface-2/80"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-bold">{tr.playerName}</div>
-                        <div className="truncate text-[10px] text-muted-foreground">
-                          {tr.fromClub} → {tr.toClub}
-                        </div>
-                      </div>
-                      <span className="ml-2 shrink-0 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-primary">
-                        {tr.fee}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* GoalLive Apps · TV, Android & iOS (KEPT!) */}
+          {/* GoalLive Apps · TV, Android & iOS */}
           <div className="bento-tile space-y-2.5 p-4">
             <div className="flex items-center gap-2">
               <Smartphone className="h-4 w-4 text-primary" />
-              <h3 className="font-heading text-sm font-extrabold">GoalLive Apps · TV, Android &amp; iOS</h3>
+              <h3 className="font-heading text-sm font-extrabold">GoalLive Apps · Android &amp; iOS</h3>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Native experience for Smart TV 10-foot remotes, PC, Tablet, iPhone, iPad &amp; Android APK.
+              Native experience with real-time live scores, smooth loading animations, and full match schedules on PC, Tablet, iPhone, iPad &amp; Android APK.
             </p>
             <Link
               to="/app-download"

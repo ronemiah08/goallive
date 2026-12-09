@@ -136,14 +136,6 @@ export const StandingsPage: React.FC = () => {
             </button>
           </div>
 
-          <Link
-            to="/compare"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-bold text-foreground hover:border-primary/50"
-          >
-            <Scale className="h-3.5 w-3.5 text-[#3B82F6]" />
-            Compare Players
-          </Link>
-
           <select
             value={activeLeague}
             onChange={(e) => setSearchParams({ league: e.target.value })}

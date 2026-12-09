@@ -2,22 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  ArrowLeftRight,
   Bell,
   BellRing,
   Calendar,
   Download,
-  Eye,
-  EyeOff,
   Home,
-  KeyRound,
   LayoutGrid,
-  LogIn,
   LogOut,
   Megaphone,
   Menu,
   Moon,
-  Newspaper,
   Radio,
   Search,
   Shield,
@@ -35,6 +29,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { isNativeApp, syncStatusBarTheme } from '../lib/nativeRuntime';
 import { CommandSearchModal } from './CommandSearchModal';
 import { Wordmark } from './Wordmark';
 
@@ -52,16 +47,11 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     liveNotifications,
     unreadNotifications,
     dismissLiveNotification,
-    oddsFormat,
-    cycleOddsFormat,
-    spoilerFree,
-    toggleSpoilerFree,
     pinnedMatchIds,
-    tvMode,
-    toggleTvMode,
   } = useApp();
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const runningInApk = isNativeApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [iosModalOpen, setIosModalOpen] = useState(false);
@@ -70,15 +60,27 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   const navigate = useNavigate();
 
   useEffect(() => {
+    syncStatusBarTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setDrawerOpen(false);
+        setIosModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  // Auto-close mobile drawer on route change
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [location.pathname]);
 
   const isEmbed = new URLSearchParams(location.search).get('embed') === '1';
   const isAdminRoute = location.pathname.startsWith('/admin');
@@ -98,8 +100,8 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     { to: '/live', label: 'Live', icon: Radio },
     { to: '/standings', label: 'Tables', icon: Trophy },
     ...(enableLiveTv ? [{ to: '/tv', label: 'Live TV', icon: Tv }] : []),
-    { to: '/news', label: 'News', icon: Newspaper },
-    { to: '/compare', label: 'Compare', icon: ArrowLeftRight },
+    { to: '/teams', label: 'Clubs', icon: Shield },
+    { to: '/players', label: 'Players', icon: Users },
   ];
 
   const isSafeInternalLink = (url: string) => url.startsWith('/') && !url.startsWith('//');
@@ -201,11 +203,11 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         </div>
       )}
 
-      {/* Top Header */}
+      {/* Top Header (Responsive from 320px mobile phones & Android APK to 4K desktops) */}
       <header className="safe-pt sticky top-0 z-30 border-b border-border/60 bg-background/95 backdrop-blur-md">
-        <div className="safe-px mx-auto flex h-14 max-w-[1640px] items-center justify-between gap-3 lg:h-16 lg:px-6 2xl:px-8">
+        <div className="safe-px mx-auto flex h-14 max-w-[1640px] items-center justify-between gap-2 sm:gap-3 lg:h-16 lg:px-6 2xl:px-8">
           {/* Zone 1: Brand + Primary Nav */}
-          <div className="flex min-w-0 items-center gap-4 xl:gap-6">
+          <div className="flex min-w-0 items-center gap-3 xl:gap-6">
             <Link to="/" aria-label={`${brandName} Home`} className="shrink-0">
               <Wordmark
                 name={brandName}
@@ -237,43 +239,26 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             </nav>
           </div>
 
-          {/* Zone 2: Utility & Auth Actions (Ctrl+K Search, Odds Format, Spoiler-Free, Login/Sign Up/Reset) */}
+          {/* Zone 2: Clean Utility, Real-Time Search, Install App & Sign Up */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              aria-label="Global Command Search (Ctrl+K)"
-              title="Search Matches, Teams, Players, Venues, TV Channels (Ctrl+K)"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-border/70 bg-surface px-2.5 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground sm:h-10"
+              aria-label="Advanced Real-Time Search (Ctrl+K)"
+              title="Search Teams, Players, Live Matches, Leagues & TV (Ctrl+K)"
+              className="group inline-flex h-9 items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface/90 px-2.5 text-xs text-muted-foreground shadow-sm transition-all hover:border-primary/60 hover:bg-surface-2 hover:text-foreground active:scale-[0.98] sm:h-10 sm:w-44 sm:px-3 md:w-52 lg:w-56 xl:w-64"
             >
-              <Search className="h-4 w-4 text-primary" />
-              <span className="hidden xl:inline">Search...</span>
-              <kbd className="hidden rounded border border-border/80 bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground 2xl:inline">
-                Ctrl K
-              </kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={cycleOddsFormat}
-              title={`Odds Format: ${oddsFormat.toUpperCase()} (click to switch Decimal / Fractional / American)`}
-              className="hidden h-10 items-center rounded-lg border border-border/70 bg-surface px-2.5 font-mono text-[11px] font-bold uppercase text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary md:inline-flex"
-            >
-              {oddsFormat === 'decimal' ? 'DEC' : oddsFormat === 'fractional' ? 'FRAC' : 'US'}
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleSpoilerFree}
-              aria-pressed={spoilerFree}
-              title={spoilerFree ? 'Spoiler-Free Mode ON (live scores masked)' : 'Enable Spoiler-Free Mode'}
-              className={`hidden h-10 w-10 items-center justify-center rounded-lg border transition-colors xl:inline-flex ${
-                spoilerFree
-                  ? 'border-amber-500/60 bg-amber-500/15 text-amber-400'
-                  : 'border-border/70 bg-surface text-muted-foreground hover:border-primary/50 hover:text-foreground'
-              }`}
-            >
-              {spoilerFree ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              <span className="flex min-w-0 items-center gap-2">
+                <Search className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:scale-105" />
+                <span className="hidden truncate font-medium min-[390px]:inline sm:hidden">Search</span>
+                <span className="hidden truncate font-medium sm:inline">Search clubs, players...</span>
+              </span>
+              <span className="hidden shrink-0 items-center gap-1.5 sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary live-dot" aria-hidden="true" />
+                <kbd className="hidden rounded border border-border/80 bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground lg:inline">
+                  Ctrl K
+                </kbd>
+              </span>
             </button>
 
             {pinnedMatchIds.length > 0 && (
@@ -286,19 +271,6 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 <span className="tabular-nums">{pinnedMatchIds.length}</span>
               </Link>
             )}
-
-            <button
-              type="button"
-              onClick={toggleTvMode}
-              title={tvMode ? 'Exit Smart TV 10-Foot Mode' : 'Smart TV 10-Foot Mode'}
-              className={`hidden h-10 w-10 items-center justify-center rounded-lg border transition-colors 2xl:inline-flex ${
-                tvMode
-                  ? 'border-primary bg-primary/15 text-primary'
-                  : 'border-border/70 bg-surface text-muted-foreground hover:border-primary/50 hover:text-foreground'
-              }`}
-            >
-              <Tv className="h-4 w-4" />
-            </button>
 
             <Link
               to="/notifications"
@@ -332,37 +304,46 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               {theme === 'dark' ? <Sun className="h-4 w-4 text-primary" /> : <Moon className="h-4 w-4" />}
             </button>
 
+            {!runningInApk && !isInstalled && isInstallable && (
+              <button
+                type="button"
+                onClick={() => void install()}
+                aria-label="Install GoalLive App"
+                title="Install GoalLive App"
+                className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-bold text-primary transition hover:bg-primary hover:text-primary-foreground sm:inline-flex sm:h-10 sm:px-3"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Install App</span>
+              </button>
+            )}
+
+            {!runningInApk && !isInstalled && !isInstallable && isIOS && (
+              <button
+                type="button"
+                onClick={() => setIosModalOpen(true)}
+                aria-label="Install on iOS"
+                title="Install on iPhone / iPad"
+                className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-xs font-bold text-primary sm:inline-flex sm:h-10 sm:px-3"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Install iOS</span>
+              </button>
+            )}
+
             {!account.signedIn ? (
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                <Link
-                  to="/login"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-border/70 bg-surface px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary sm:h-10 sm:px-3"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span>Login</span>
-                </Link>
-                <Link
-                  to="/register"
-                  className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-2.5 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90 sm:h-10 sm:px-3.5"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Sign Up</span>
-                </Link>
-                <Link
-                  to="/reset-password"
-                  title="Reset Password"
-                  className="hidden h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground xl:inline-flex"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  <span>Reset</span>
-                </Link>
-              </div>
+              <Link
+                to="/register"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3 text-xs font-extrabold text-primary-foreground shadow-sm shadow-primary/25 transition-all hover:opacity-95 active:scale-[0.98] sm:h-10 sm:px-4"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Sign Up</span>
+              </Link>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5">
                 {isAdminUser && (
                   <Link
                     to="/admin"
-                    className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 text-xs font-bold text-primary-foreground transition-opacity hover:opacity-90 sm:h-10"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-primary px-2.5 text-[11px] font-bold text-primary-foreground transition-opacity hover:opacity-90 sm:h-10 sm:px-3 sm:text-xs"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
                     <span>Admin</span>
@@ -370,7 +351,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 )}
                 <Link
                   to="/account"
-                  className="inline-flex h-9 max-w-[155px] shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-surface px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 sm:h-10 sm:px-3"
+                  className="inline-flex h-9 max-w-[110px] shrink-0 items-center gap-1.5 rounded-lg border border-border/70 bg-surface px-2 text-xs font-semibold text-foreground transition-colors hover:border-primary/50 sm:h-10 sm:max-w-[160px] sm:px-3"
                 >
                   {account.avatarUrl ? (
                     <img
@@ -394,28 +375,6 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 </button>
               </div>
             )}
-
-            {!isInstalled && isInstallable && (
-              <button
-                type="button"
-                onClick={() => void install()}
-                className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary transition hover:bg-primary hover:text-primary-foreground 2xl:inline-flex"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Install
-              </button>
-            )}
-
-            {!isInstalled && !isInstallable && isIOS && (
-              <button
-                type="button"
-                onClick={() => setIosModalOpen(true)}
-                className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary 2xl:inline-flex"
-              >
-                <Download className="h-3.5 w-3.5" />
-                iOS App
-              </button>
-            )}
           </div>
         </div>
       </header>
@@ -437,8 +396,8 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="safe-px mx-auto max-w-[1640px] pb-24 pt-4 sm:px-6 lg:pb-12 lg:pt-6 2xl:px-8">
+      {/* Main Content (Safe-area aware for notched iOS, Android APK & gesture bars) */}
+      <main className="safe-px safe-main-pb mx-auto max-w-[1640px] pt-3 sm:pt-4 lg:pt-6 2xl:px-8">
         {children}
       </main>
 
@@ -461,11 +420,12 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             </div>
             <div className="flex flex-wrap items-center gap-5">
               <Link to="/leagues" className="hover:text-foreground">Competitions</Link>
+              <Link to="/teams" className="hover:text-foreground">Clubs</Link>
+              <Link to="/players" className="hover:text-foreground">Players</Link>
               {enableLiveTv && <Link to="/tv" className="hover:text-foreground">Live TV</Link>}
               {enableLiveTv && <Link to="/iptv" className="hover:text-foreground">IPTV Playlists</Link>}
               <Link to="/app-download" className="hover:text-foreground">Apps (APK, iOS &amp; TV)</Link>
               <Link to="/notifications" className="hover:text-foreground">Match Alerts</Link>
-              <Link to="/reset-password" className="hover:text-foreground">Reset Password</Link>
               {isAdminUser && (
                 <Link to="/admin" className="font-semibold text-primary hover:underline">
                   Admin Dashboard
@@ -477,49 +437,74 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         </footer>
       )}
 
-      {/* Mobile & Tablet Bottom Thumb-Zone Navigation Dock (< 1024px) */}
+      {/* Mobile, Tablet & Android APK Bottom Thumb-Zone Navigation Dock (< 1024px) */}
       <nav
         aria-label="Mobile Navigation"
-        className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 backdrop-blur-lg lg:hidden"
+        className="safe-pb fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-background/95 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.45)] backdrop-blur-lg lg:hidden"
       >
-        <div className="grid grid-cols-5 items-center">
+        <div className="mx-auto grid max-w-2xl grid-cols-5 items-center">
           {[
             { to: '/', label: 'Matches', icon: Home },
             { to: '/live', label: 'Live', icon: Radio },
+            { to: '/standings', label: 'Tables', icon: Trophy },
             ...(enableLiveTv
-              ? [{ to: '/tv', label: 'TV Guide', icon: Tv }]
-              : [{ to: '/standings', label: 'Tables', icon: Trophy }]),
-            { to: '/news', label: 'News', icon: Newspaper },
+              ? [{ to: '/tv', label: 'Live TV', icon: Tv }]
+              : [{ to: '/teams', label: 'Clubs', icon: Shield }]),
           ].map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `tap-44 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold ${
-                  isActive ? 'text-primary' : 'text-muted-foreground'
+                `tap-44 relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-semibold transition-colors sm:text-[11px] ${
+                  isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 }`
               }
             >
-              <item.icon className="h-5 w-5" />
-              <span>{item.label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 h-0.5 w-9 rounded-full bg-primary shadow-[0_0_8px_rgba(34,197,94,0.75)]"
+                    />
+                  )}
+                  <span
+                    className={`grid h-7 w-11 place-items-center rounded-xl transition-colors ${
+                      isActive ? 'bg-primary/15' : ''
+                    }`}
+                  >
+                    <item.icon className={`h-[18px] w-[18px] transition-transform ${isActive ? 'scale-105' : ''}`} />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="tap-44 flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+            aria-label="Open More Menu"
+            className="tap-44 relative flex flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:text-foreground active:scale-95 sm:text-[11px]"
           >
-            <Menu className="h-5 w-5" />
+            <span className="grid h-7 w-11 place-items-center rounded-xl">
+              <Menu className="h-[18px] w-[18px]" />
+            </span>
             <span>More</span>
           </button>
         </div>
       </nav>
 
-      {/* Mobile More Drawer (Admin tile strictly visible ONLY to Admin) */}
+      {/* Mobile & APK Bottom Sheet Drawer (Admin tile strictly visible ONLY to Admin) */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/65 backdrop-blur-sm lg:hidden">
-          <div className="safe-pb max-h-[84dvh] overflow-y-auto rounded-t-3xl border-t border-border bg-surface p-5">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDrawerOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex flex-col justify-end bg-black/65 backdrop-blur-sm lg:hidden"
+        >
+          <div className="safe-pb max-h-[86dvh] overflow-y-auto rounded-t-3xl border-t border-border bg-surface px-4 pb-6 pt-3 sm:px-6">
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />
             <div className="mb-4 flex items-center justify-between">
               <Wordmark
                 name={brandName}
@@ -537,26 +522,37 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 <X className="h-5 w-5" />
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false);
+                setCmdOpen(true);
+              }}
+              className="mb-3 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border border-primary/35 bg-background/90 px-3.5 text-xs font-semibold text-muted-foreground transition hover:border-primary/60 hover:text-foreground"
+            >
+              <span className="flex items-center gap-2">
+                <Search className="h-4 w-4 text-primary" />
+                <span>Search clubs, players, live matches...</span>
+              </span>
+              <span className="rounded-md bg-primary/15 px-1.5 py-0.5 text-[10px] font-bold text-primary">
+                LIVE
+              </span>
+            </button>
+
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {[
                 { to: '/matches', label: 'All Fixtures', icon: Calendar },
                 { to: '/multi-match', label: 'Multi-Match Pinboard', icon: LayoutGrid },
                 { to: '/standings', label: 'Tables & Brackets', icon: Trophy },
                 { to: '/leagues', label: 'Competitions', icon: Users },
-                { to: '/transfers', label: 'Transfer Centre', icon: Newspaper },
-                { to: '/compare', label: 'Player Compare', icon: ArrowLeftRight },
-                { to: '/teams', label: 'Clubs', icon: Users },
-                { to: '/players', label: 'Top Scorers', icon: Star },
+                { to: '/teams', label: 'Clubs & Squads', icon: Shield },
+                { to: '/players', label: 'Players Directory', icon: Star },
                 ...(enableLiveTv ? [{ to: '/iptv', label: 'IPTV Playlists', icon: Tv }] : []),
                 { to: '/favorites', label: 'Favorites', icon: Star },
                 { to: '/notifications', label: `Alerts${matchAlerts.length ? ` (${matchAlerts.length})` : ''}`, icon: Bell },
                 { to: '/app-download', label: 'Apps (APK / iOS / TV)', icon: Smartphone },
                 ...(!account.signedIn
-                  ? [
-                      { to: '/login', label: 'Login', icon: LogIn },
-                      { to: '/register', label: 'Sign Up', icon: UserPlus },
-                      { to: '/reset-password', label: 'Reset Password', icon: KeyRound },
-                    ]
+                  ? [{ to: '/register', label: 'Sign Up', icon: UserPlus }]
                   : [{ to: '/account', label: 'My Profile', icon: User }]),
                 ...(isAdminUser ? [{ to: '/admin', label: 'Admin Dashboard', icon: ShieldCheck }] : []),
                 { to: '/privacy', label: 'Privacy Policy', icon: Shield },
@@ -565,7 +561,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   key={item.to}
                   to={item.to}
                   onClick={() => setDrawerOpen(false)}
-                  className="bento-tile flex min-h-[48px] items-center gap-2.5 px-3 py-2.5 text-sm font-semibold hover:border-primary/40"
+                  className="bento-tile flex min-h-[48px] items-center gap-2.5 px-3 py-2.5 text-xs font-semibold hover:border-primary/40 sm:text-sm"
                 >
                   <item.icon className="h-4 w-4 shrink-0 text-primary" />
                   <span className="truncate">{item.label}</span>
@@ -585,7 +581,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 Sign Out ({account.email})
               </button>
             )}
-            {appRelease?.hasDirectApk && appRelease.directApkUrl && !isIOS && (
+            {!runningInApk && appRelease?.hasDirectApk && appRelease.directApkUrl && !isIOS && (
               <a
                 href={appRelease.directApkUrl}
                 download={`GoalLive-v${appRelease.version}.apk`}
@@ -596,7 +592,7 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 Download Android APK (v{appRelease.version})
               </a>
             )}
-            {!isInstalled && isInstallable && (
+            {!runningInApk && !isInstalled && isInstallable && (
               <button
                 type="button"
                 onClick={() => {
@@ -607,6 +603,19 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               >
                 <Download className="h-4 w-4" />
                 Install App on Device
+              </button>
+            )}
+            {!runningInApk && !isInstalled && !isInstallable && isIOS && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setIosModalOpen(true);
+                }}
+                className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/15 font-heading text-sm font-bold text-primary"
+              >
+                <Download className="h-4 w-4" />
+                Install on iPhone / iPad
               </button>
             )}
           </div>

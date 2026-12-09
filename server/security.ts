@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import type express from 'express';
+import { db } from './db/database.ts';
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days (1 month) persistent login
 const AUTH_STORE_PATH = path.resolve(process.cwd(), 'server/data/admin-auth.json');
 
 interface AdminAuthState {
@@ -39,7 +41,16 @@ function saveAdminAuthState(state: AdminAuthState): void {
 
 const adminState: AdminAuthState = loadAdminAuthState();
 
-const activeTokens = new Map<string, { role: 'admin'; email: string; issuedAt: number; expiresAt: number }>();
+function hashAdminToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function normalizeToken(authHeaderOrToken?: string | null): string {
+  if (!authHeaderOrToken) return '';
+  return authHeaderOrToken.startsWith('Bearer ')
+    ? authHeaderOrToken.slice(7).trim()
+    : authHeaderOrToken.trim();
+}
 
 export function extractClientIp(req: express.Request): string {
   const xff = req.headers['x-forwarded-for'];
@@ -250,36 +261,49 @@ export function changeAdminPasscode(currentPasscode: string, newPasscode: string
   adminState.claimedSalt = salt;
   adminState.claimedHash = hashSecret(newPasscode.trim(), salt);
   saveAdminAuthState(adminState);
-  activeTokens.clear();
+  db.prepare(`UPDATE admin_sessions SET revoked_at = ? WHERE revoked_at IS NULL`).run(Date.now());
   return { token: issueAdminToken(targetEmail), email: targetEmail };
 }
 
 function issueAdminToken(email: string): string {
-  const nonce = crypto.randomBytes(24).toString('hex');
+  const nonce = crypto.randomBytes(32).toString('hex');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(`${nonce}:${email}`).digest('hex');
-  const token = `${nonce}.${sig}`;
+  const token = `adm_${nonce}.${sig}`;
   const now = Date.now();
-  activeTokens.set(token, { role: 'admin', email, issuedAt: now, expiresAt: now + 1000 * 60 * 60 * 12 });
+  const expiresAt = now + ADMIN_SESSION_TTL_MS;
+  const tokenHash = hashAdminToken(token);
+  db.prepare(
+    `INSERT OR REPLACE INTO admin_sessions (token_hash, email, issued_at, expires_at, revoked_at)
+     VALUES (?, ?, ?, ?, NULL)`
+  ).run(tokenHash, email, now, expiresAt);
   return token;
 }
 
-export function getAdminSessionInfo(authHeader?: string): { email: string; issuedAt: number; expiresAt: number } | null {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.slice(7).trim();
-  const rec = activeTokens.get(token);
-  if (!rec) return null;
-  if (Date.now() > rec.expiresAt) {
-    activeTokens.delete(token);
+export function getAdminSessionInfo(authHeaderOrToken?: string | null): { email: string; issuedAt: number; expiresAt: number } | null {
+  const token = normalizeToken(authHeaderOrToken);
+  if (!token) return null;
+  const tokenHash = hashAdminToken(token);
+  const rec = db
+    .prepare(`SELECT email, issued_at, expires_at, revoked_at FROM admin_sessions WHERE token_hash = ?`)
+    .get(tokenHash) as { email: string; issued_at: number; expires_at: number; revoked_at: number | null } | undefined;
+  if (!rec || rec.revoked_at) return null;
+  if (Date.now() > rec.expires_at) {
+    db.prepare(`UPDATE admin_sessions SET revoked_at = ? WHERE token_hash = ?`).run(Date.now(), tokenHash);
     return null;
   }
-  return { email: rec.email, issuedAt: rec.issuedAt, expiresAt: rec.expiresAt };
+  return { email: rec.email, issuedAt: rec.issued_at, expiresAt: rec.expires_at };
 }
 
-export function isValidAdminToken(authHeader?: string): boolean {
-  return Boolean(getAdminSessionInfo(authHeader));
+export function isValidAdminToken(authHeaderOrToken?: string | null): boolean {
+  return Boolean(getAdminSessionInfo(authHeaderOrToken));
 }
 
-export function revokeAdminToken(authHeader?: string): void {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return;
-  activeTokens.delete(authHeader.slice(7).trim());
+export function revokeAdminToken(authHeaderOrToken?: string | null): void {
+  const token = normalizeToken(authHeaderOrToken);
+  if (!token) return;
+  const tokenHash = hashAdminToken(token);
+  db.prepare(`UPDATE admin_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL`).run(
+    Date.now(),
+    tokenHash
+  );
 }

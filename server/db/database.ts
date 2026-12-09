@@ -22,6 +22,14 @@ db.exec(`
     filename TEXT NOT NULL UNIQUE,
     applied_at TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    issued_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    revoked_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_admin_sessions_expires ON admin_sessions(expires_at);
 `);
 
 function runMigrations(): void {

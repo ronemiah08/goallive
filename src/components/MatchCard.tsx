@@ -78,10 +78,10 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-2">
-        <Link to={`/matches/${match.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+        <Link to={`/matches/${match.id}`} className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           {/* Status / Live Clock / Clear ENDED / Upcoming Date+Time+Countdown Column */}
-          <div className="w-[74px] shrink-0 text-center sm:w-[92px]">
+          <div className="w-[66px] shrink-0 text-center sm:w-[92px]">
             {live ? (
               <LiveMatchClock match={match} variant="compact" />
             ) : finished ? (

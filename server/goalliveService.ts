@@ -12,6 +12,7 @@ import {
   type NormalizedMatch,
   type NormalizedStandingRow,
 } from './footballSourcesService.ts';
+import { footballMediaService, resolveCountryFlag } from './footballMediaService.ts';
 import { iptvService, type TvChannel } from './iptvService.ts';
 import { matchTvAssignmentService, type AssignedMatchChannel } from './matchTvAssignmentService.ts';
 import { siteSettingsService } from './siteSettingsService.ts';
@@ -120,7 +121,8 @@ const COUNTRY_FLAG_CODES: Record<string, string> = {
 export function getCountryFlagUrl(country?: string): string {
   const key = String(country || '').trim().toLowerCase();
   const code = COUNTRY_FLAG_CODES[key];
-  return code ? `https://flagcdn.com/w40/${code}.png` : '';
+  if (code) return `https://flagcdn.com/w40/${code}.png`;
+  return resolveCountryFlag(country);
 }
 
 export function getLeagueLogoUrl(slug: string): string {
@@ -1210,20 +1212,25 @@ class GoalLiveDataService {
 
   async getHomeBundle() {
     void this.refreshHomeIfStale();
+    void footballMediaService.refreshIfStale();
     const settings = siteSettingsService.getSettings();
     const hiddenLeagues = new Set(settings.hiddenLeagueSlugs || []);
     const effective = this.getEffectiveMatches(false);
-    // Attach ONLY Admin-assigned TV channels (empty [] when Admin hasn't assigned one!)
+    // Attach real club logos & ONLY Admin-assigned TV channels (empty [] when Admin hasn't assigned one!)
     const enriched = effective.map((m) => ({
       ...m,
+      home_logo: footballMediaService.resolveTeamLogo(m.home_name, m.home_logo),
+      away_logo: footballMediaService.resolveTeamLogo(m.away_name, m.away_logo),
       recommended_channels: matchTvAssignmentService.getChannelsForMatch(m.id),
     }));
 
     const nowMs = Date.now();
     const windowMinMs = nowMs - 7 * 86_400_000;
-    const windowMaxMs = nowMs + 11 * 86_400_000;
+    const windowMaxMs = nowMs + 32 * 86_400_000;
 
-    const live = enriched.filter((m) => isLiveStatus(m));
+    const live = enriched
+      .filter((m) => isLiveStatus(m))
+      .sort((a, b) => (a.league_rank ?? 99) - (b.league_rank ?? 99));
     const upcoming = enriched
       .filter((m) => !isLiveStatus(m) && !isFinishedStatus(m))
       .sort((a, b) => {
@@ -1232,32 +1239,107 @@ class GoalLiveDataService {
         const aFuture = at >= nowMs - 30 * 60_000 ? 0 : 1;
         const bFuture = bt >= nowMs - 30 * 60_000 ? 0 : 1;
         if (aFuture !== bFuture) return aFuture - bFuture;
+        if (Math.abs(at - bt) < 4 * 3600_000) {
+          const rankDiff = (a.league_rank ?? 99) - (b.league_rank ?? 99);
+          if (rankDiff !== 0) return rankDiff;
+        }
         return at - bt;
       });
     const finished = enriched
       .filter((m) => isFinishedStatus(m))
       .sort((a, b) => Date.parse(b.kickoff || '') - Date.parse(a.kickoff || ''));
 
-    // Multi-day balanced window (past 6 days + today + next 10 days) so every date & filter tab has real matches!
+    // Exact fixture count per YYYY-MM-DD across the full month so calendar & weekly view never look blank
+    const calendarCounts: Record<string, number> = {};
+    for (const m of enriched) {
+      const dayKey = (m.kickoff || '').slice(0, 10);
+      if (dayKey) calendarCounts[dayKey] = (calendarCounts[dayKey] || 0) + 1;
+    }
+
+    // Multi-day balanced window (past 7 days + today + full upcoming month)
     const inWindow = enriched.filter((m) => {
       const ko = Date.parse(m.kickoff || '');
       return Number.isFinite(ko) && ko >= windowMinMs && ko <= windowMaxMs;
     });
     const tvAssigned = enriched.filter((m) => m.recommended_channels && m.recommended_channels.length > 0);
     const todayById = new Map<string, MatchItem>();
-    for (const m of [...live, ...tvAssigned, ...inWindow.slice(0, 220), ...upcoming.slice(0, 80), ...finished.slice(0, 80)]) {
+    for (const m of [...live, ...tvAssigned, ...inWindow.slice(0, 320), ...upcoming.slice(0, 140), ...finished.slice(0, 90)]) {
       todayById.set(m.id, m);
     }
     const balancedToday = Array.from(todayById.values());
 
-    const pinnedFeatured = settings.featuredMatchId
-      ? enriched.find((m) => m.id === settings.featuredMatchId) || null
-      : null;
-    const famousLive = live.find((m) => (m.league_rank ?? 99) <= 12) || null;
-    const famousUpcoming = upcoming.find((m) => (m.league_rank ?? 99) <= 8 && Date.parse(m.kickoff || '') >= nowMs - 30 * 60_000) || null;
-    const famousFinished = finished.find((m) => (m.league_rank ?? 99) <= 8) || null;
-    const featured =
-      pinnedFeatured || famousLive || live[0] || famousUpcoming || famousFinished || upcoming[0] || finished[0] || enriched[0] || null;
+    // Build Hero Featured Slider with Live-First Priority + Admin Hero Overrides
+    const heroMaxSlides = Math.min(Math.max(settings.heroMaxSlides || 8, 1), 15);
+    const heroIntervalSec = Math.min(Math.max(settings.heroIntervalSec || 5, 3), 20);
+    const heroLeagueSet = new Set(settings.heroLeagueSlugs || []);
+    const heroMode = settings.heroMode || 'auto';
+    const prioritizeLive = settings.heroPrioritizeLive !== false;
+
+    const manualIds = [
+      ...(settings.featuredMatchId ? [settings.featuredMatchId] : []),
+      ...(settings.heroMatchIds || []),
+    ];
+    const manualMatches: MatchItem[] = [];
+    const manualSeen = new Set<string>();
+    for (const mid of manualIds) {
+      if (manualSeen.has(mid)) continue;
+      const found = enriched.find((m) => m.id === mid);
+      if (found) {
+        manualSeen.add(mid);
+        manualMatches.push(found);
+      }
+    }
+
+    const slideMap = new Map<string, MatchItem>();
+    const addSlides = (items: MatchItem[]) => {
+      for (const item of items) {
+        if (slideMap.size >= heroMaxSlides) break;
+        if (!slideMap.has(item.id)) slideMap.set(item.id, item);
+      }
+    };
+
+    let heroModeUsed: 'live' | 'upcoming' | 'manual' = 'upcoming';
+
+    if (heroMode === 'manual_matches' && manualMatches.length > 0) {
+      heroModeUsed = 'manual';
+      if (prioritizeLive) {
+        addSlides(manualMatches.filter((m) => isLiveStatus(m)));
+        addSlides(live.filter((m) => heroLeagueSet.size === 0 || heroLeagueSet.has(m.league_slug)));
+      }
+      addSlides(manualMatches);
+    } else if (live.length > 0 && prioritizeLive) {
+      // Strictly LIVE matches when live matches exist:
+      // 1) Admin pinned live matches
+      // 2) Live matches from Admin-selected leagues / top-tier leagues
+      // 3) Live matches from ANY other leagues (fallback when no top-tier league is live!)
+      heroModeUsed = 'live';
+      const topOrSelectedLive = live.filter((m) =>
+        heroMode === 'selected_leagues' && heroLeagueSet.size > 0
+          ? heroLeagueSet.has(m.league_slug)
+          : (m.league_rank ?? 99) <= 12 || heroLeagueSet.has(m.league_slug)
+      );
+      const otherLive = live.filter((m) => !topOrSelectedLive.some((t) => t.id === m.id));
+      addSlides(manualMatches.filter((m) => isLiveStatus(m)));
+      addSlides(topOrSelectedLive);
+      addSlides(otherLive);
+    } else {
+      // Zero live matches anywhere: show Upcoming matches (Admin selected matches -> Admin selected leagues -> Top-rated upcoming)
+      heroModeUsed = 'upcoming';
+      const futureUpcoming = upcoming.filter((m) => Date.parse(m.kickoff || '') >= nowMs - 30 * 60_000);
+      const upcomingPool = futureUpcoming.length > 0 ? futureUpcoming : upcoming;
+      addSlides(manualMatches.filter((m) => !isFinishedStatus(m)));
+      if (heroLeagueSet.size > 0) {
+        addSlides(upcomingPool.filter((m) => heroLeagueSet.has(m.league_slug)));
+      }
+      addSlides(upcomingPool.filter((m) => (m.league_rank ?? 99) <= 12));
+      addSlides(upcomingPool);
+      if (slideMap.size === 0) {
+        addSlides(finished.slice(0, heroMaxSlides));
+      }
+    }
+
+    const featuredSlides = Array.from(slideMap.values());
+    const featured = featuredSlides[0] || enriched[0] || null;
     const plTable = (this.standingsByLeague.get('premier-league') || []).slice(0, 8);
 
     const matchCounts = new Map<string, number>();
@@ -1329,10 +1411,21 @@ class GoalLiveDataService {
 
     return {
       featured,
-      live: live.slice(0, 40),
+      featuredSlides,
+      heroModeUsed,
+      heroConfig: {
+        heroMode,
+        heroPrioritizeLive: prioritizeLive,
+        heroLeagueSlugs: settings.heroLeagueSlugs || [],
+        heroMatchIds: settings.heroMatchIds || [],
+        heroIntervalSec,
+        heroMaxSlides,
+      },
+      calendarCounts,
+      live: live.slice(0, 50),
       today: balancedToday,
-      upcoming: upcoming.slice(0, 90),
-      finished: finished.slice(0, 90),
+      upcoming: upcoming.slice(0, 160),
+      finished: finished.slice(0, 100),
       leagues: visibleLeagues,
       countries,
       table: plTable,
@@ -1464,7 +1557,7 @@ class GoalLiveDataService {
       }));
   }
 
-  getMatches(params: { status?: string; league?: string; q?: string; limit?: number }) {
+  getMatches(params: { status?: string; league?: string; q?: string; date?: string; fromDate?: string; toDate?: string; limit?: number }) {
     void this.refreshHomeIfStale();
     let list = this.getEffectiveMatches(false);
     if (params.status && params.status !== 'all') {
@@ -1472,10 +1565,23 @@ class GoalLiveDataService {
       if (s === 'live') {
         list = list.filter((m) => isLiveStatus(m));
       } else if (s === 'upcoming') {
-        list = list.filter((m) => m.status_short === 'NS' || m.status === 'upcoming');
+        list = list
+          .filter((m) => !isLiveStatus(m) && !isFinishedStatus(m))
+          .sort((a, b) => (Date.parse(a.kickoff || '') || 0) - (Date.parse(b.kickoff || '') || 0));
       } else if (s === 'finished') {
-        list = list.filter((m) => isFinishedStatus(m));
+        list = list
+          .filter((m) => isFinishedStatus(m))
+          .sort((a, b) => (Date.parse(b.kickoff || '') || 0) - (Date.parse(a.kickoff || '') || 0));
       }
+    }
+    if (params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) {
+      list = list.filter((m) => (m.kickoff || '').slice(0, 10) === params.date);
+    }
+    if (params.fromDate && /^\d{4}-\d{2}-\d{2}$/.test(params.fromDate)) {
+      list = list.filter((m) => (m.kickoff || '').slice(0, 10) >= params.fromDate!);
+    }
+    if (params.toDate && /^\d{4}-\d{2}-\d{2}$/.test(params.toDate)) {
+      list = list.filter((m) => (m.kickoff || '').slice(0, 10) <= params.toDate!);
     }
     if (params.league && params.league !== 'all') {
       list = list.filter((m) => m.league_slug === params.league);
@@ -1489,9 +1595,11 @@ class GoalLiveDataService {
           m.league_name.toLowerCase().includes(q)
       );
     }
-    const limit = Math.min(Math.max(params.limit || 180, 1), 500);
+    const limit = Math.min(Math.max(params.limit || 220, 1), 600);
     return list.slice(0, limit).map((m) => ({
       ...m,
+      home_logo: footballMediaService.resolveTeamLogo(m.home_name, m.home_logo),
+      away_logo: footballMediaService.resolveTeamLogo(m.away_name, m.away_logo),
       recommended_channels: matchTvAssignmentService.getChannelsForMatch(m.id),
     }));
   }
@@ -1704,96 +1812,263 @@ class GoalLiveDataService {
   }
 
   getTeams(q?: string) {
+    void footballMediaService.refreshIfStale();
+    const toTeamKey = (raw: string) =>
+      String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'club';
+
     const teamMap = new Map<string, any>();
+
+    // 1. Seed with full real ESPN clubs (official logos, venues, countries, flags)
+    for (const c of footballMediaService.getAllClubs()) {
+      const id = toTeamKey(c.id || c.name);
+      const prev = teamMap.get(id);
+      teamMap.set(id, {
+        ...prev,
+        id,
+        espnId: c.espnId || prev?.espnId,
+        name: c.name || prev?.name,
+        short: c.short || prev?.short,
+        logo: c.logo || prev?.logo,
+        color: c.color || prev?.color || '#22C55E',
+        league_slug: c.league_slug || prev?.league_slug,
+        league_name: c.league_name || prev?.league_name,
+        league_logo: getLeagueLogoUrl(c.league_slug || prev?.league_slug || ''),
+        country: c.country || prev?.country || 'International',
+        country_flag: c.country_flag || prev?.country_flag || getCountryFlagUrl(c.country || prev?.country),
+        venue: c.venue || prev?.venue || '',
+      });
+    }
+
+    // 2. Merge live standings stats (position, points, W/D/L, form)
+    const leagueMetaBySlug = new Map(this.leagues.map((l) => [l.slug, l]));
     for (const rows of this.standingsByLeague.values()) {
       for (const r of rows) {
-        const id = encodeURIComponent(r.team_name.toLowerCase().replace(/\s+/g, '-'));
-        teamMap.set(r.team_name, {
+        const id = toTeamKey(r.team_name);
+        const existing = teamMap.get(id);
+        const lg = leagueMetaBySlug.get(r.league_slug);
+        const country = existing?.country || lg?.country || 'International';
+        teamMap.set(id, {
+          ...existing,
           id,
-          name: r.team_name,
-          short: r.team_short,
-          logo: r.team_logo,
-          color: r.team_color || '#DFFF00',
+          name: existing?.name || r.team_name,
+          short: r.team_short || existing?.short || r.team_name.slice(0, 3).toUpperCase(),
+          logo: footballMediaService.resolveTeamLogo(r.team_name, r.team_logo || existing?.logo),
+          color: r.team_color || existing?.color || '#22C55E',
           league_slug: r.league_slug,
+          league_name: lg?.name || existing?.league_name || r.league_slug,
+          league_logo: getLeagueLogoUrl(r.league_slug),
+          country,
+          country_flag: existing?.country_flag || getCountryFlagUrl(country),
           position: r.position,
           points: r.points,
+          played: r.played,
+          won: r.won,
+          drawn: r.drawn,
+          lost: r.lost,
+          form: r.form,
         });
       }
     }
+
+    // 3. Merge any clubs appearing in current fixtures
     for (const m of this.matches) {
-      if (!teamMap.has(m.home_name)) {
-        teamMap.set(m.home_name, {
-          id: encodeURIComponent(m.home_name.toLowerCase().replace(/\s+/g, '-')),
-          name: m.home_name,
-          short: m.home_short,
-          logo: m.home_logo,
-          color: m.home_color,
-          league_slug: m.league_slug,
-        });
-      }
-      if (!teamMap.has(m.away_name)) {
-        teamMap.set(m.away_name, {
-          id: encodeURIComponent(m.away_name.toLowerCase().replace(/\s+/g, '-')),
-          name: m.away_name,
-          short: m.away_short,
-          logo: m.away_logo,
-          color: m.away_color,
-          league_slug: m.league_slug,
-        });
+      const lg = leagueMetaBySlug.get(m.league_slug);
+      const country = lg?.country || 'International';
+      for (const side of [
+        { name: m.home_name, short: m.home_short, logo: m.home_logo, color: m.home_color },
+        { name: m.away_name, short: m.away_short, logo: m.away_logo, color: m.away_color },
+      ]) {
+        if (!side.name) continue;
+        const id = toTeamKey(side.name);
+        if (!teamMap.has(id)) {
+          teamMap.set(id, {
+            id,
+            name: side.name,
+            short: side.short,
+            logo: footballMediaService.resolveTeamLogo(side.name, side.logo),
+            color: side.color || '#22C55E',
+            league_slug: m.league_slug,
+            league_name: m.league_name,
+            league_logo: getLeagueLogoUrl(m.league_slug),
+            country,
+            country_flag: getCountryFlagUrl(country),
+          });
+        }
       }
     }
+
     let teams = Array.from(teamMap.values());
     if (q) {
       const lq = q.toLowerCase();
-      teams = teams.filter((t) => t.name.toLowerCase().includes(lq) || t.short.toLowerCase().includes(lq));
+      teams = teams.filter(
+        (t) =>
+          t.name.toLowerCase().includes(lq) ||
+          (t.short || '').toLowerCase().includes(lq) ||
+          (t.country || '').toLowerCase().includes(lq) ||
+          (t.league_name || '').toLowerCase().includes(lq)
+      );
     }
-    return teams.slice(0, 120);
+    return teams
+      .sort((a, b) => {
+        const aLogo = a.logo ? 0 : 1;
+        const bLogo = b.logo ? 0 : 1;
+        if (aLogo !== bLogo) return aLogo - bLogo;
+        return getLeagueRank(a.league_slug || '') - getLeagueRank(b.league_slug || '') || a.name.localeCompare(b.name);
+      })
+      .slice(0, 320);
   }
 
-  getTeamById(teamId: string) {
-    const normalized = decodeURIComponent(teamId).toLowerCase();
+  async getTeamById(teamId: string) {
+    const norm = (raw: string) =>
+      String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    const normalized = norm(decodeURIComponent(teamId));
     const teams = this.getTeams();
     const team =
       teams.find(
         (t) =>
           t.id === teamId ||
-          t.name.toLowerCase().replace(/\s+/g, '-') === normalized ||
-          t.name.toLowerCase() === normalized
+          t.id.toLowerCase() === normalized ||
+          norm(t.name) === normalized
       ) || null;
     if (!team) return null;
+    const teamNorm = norm(team.name);
     const fixtures = this.matches
-      .filter((m) => m.home_name === team.name || m.away_name === team.name)
-      .slice(0, 15);
-    const players = this.getPlayers().filter((p) => p.team_name.toLowerCase() === team.name.toLowerCase());
+      .filter((m) => norm(m.home_name) === teamNorm || norm(m.away_name) === teamNorm)
+      .map((m) => ({
+        ...m,
+        home_logo: footballMediaService.resolveTeamLogo(m.home_name, m.home_logo),
+        away_logo: footballMediaService.resolveTeamLogo(m.away_name, m.away_logo),
+        recommended_channels: matchTvAssignmentService.getChannelsForMatch(m.id),
+      }))
+      .slice(0, 20);
+
+    // Pull full live club roster with real headshots & stats on-demand!
+    const rosterPlayers = await footballMediaService.getClubRosterByName(team.name);
+    const scorerPlayers = this.getPlayers().filter((p) => norm(p.team_name) === teamNorm);
+    const playerById = new Map<string, any>();
+    for (const p of [...rosterPlayers, ...scorerPlayers]) {
+      const k = String(p.id || norm(p.name));
+      if (!playerById.has(k)) {
+        playerById.set(k, { ...p, id: k });
+      } else {
+        const prev = playerById.get(k);
+        playerById.set(k, {
+          ...prev,
+          ...p,
+          id: k,
+          photo: p.photo || prev.photo,
+          goals: Math.max(prev.goals || 0, p.goals || 0),
+          assists: Math.max(prev.assists || 0, p.assists || 0),
+        });
+      }
+    }
+    const players = Array.from(playerById.values()).sort(
+      (a, b) => (b.goals || 0) - (a.goals || 0) || (b.appearances || 0) - (a.appearances || 0) || a.name.localeCompare(b.name)
+    );
     return { team, fixtures, players };
   }
 
   getPlayers(q?: string) {
-    const players: any[] = [];
-    const seen = new Set<string>();
+    void footballMediaService.refreshIfStale();
+    const norm = (raw: string) =>
+      String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    const playerByKey = new Map<string, any>();
+
+    // 1. Real full ESPN squad players with official headshots, club crests, nationality flags & season stats
+    for (const p of footballMediaService.getAllPlayers()) {
+      const key = `${norm(p.name)}::${norm(p.team_name)}`;
+      playerByKey.set(key, {
+        ...p,
+        league_logo: getLeagueLogoUrl(p.league_slug),
+      });
+    }
+
+    // 2. Merge top scorers from leagues
     for (const lg of this.leagues) {
       for (const sc of lg.top_scorers || []) {
-        const key = `${sc.name}::${sc.team_name}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        players.push({
-          id: String(sc.player_id || deterministicHash(key)),
+        const key = `${norm(sc.name)}::${norm(sc.team_name)}`;
+        const existing = playerByKey.get(key);
+        const teamLogo = footballMediaService.resolveTeamLogo(sc.team_name, sc.team_logo || existing?.team_logo);
+        playerByKey.set(key, {
+          id: existing?.id || String(sc.player_id || deterministicHash(key)),
           name: sc.name,
-          photo: sc.photo || '',
+          photo: existing?.photo || sc.photo || '',
+          team_id: existing?.team_id || norm(sc.team_name),
           team_name: sc.team_name,
-          team_logo: sc.team_logo || '',
+          team_logo: teamLogo,
           league_name: lg.name,
           league_slug: lg.slug,
-          goals: sc.goals,
-          assists: sc.assists ?? 0,
+          league_logo: getLeagueLogoUrl(lg.slug),
+          position: existing?.position || 'Forward',
+          jersey: existing?.jersey,
+          age: existing?.age,
+          height: existing?.height,
+          weight: existing?.weight,
+          nationality: existing?.nationality || lg.country || 'International',
+          nationality_flag: existing?.nationality_flag || getCountryFlagUrl(lg.country),
+          goals: Math.max(existing?.goals || 0, sc.goals || 0),
+          assists: Math.max(existing?.assists || 0, sc.assists ?? 0),
+          appearances: existing?.appearances || 0,
         });
       }
     }
+
+    // 3. Final pass guaranteeing strictly unique `id` across all players
+    const uniqueById = new Map<string, any>();
+    for (const p of playerByKey.values()) {
+      const pid = String(p.id || deterministicHash(`${p.name}::${p.team_name}`));
+      const prev = uniqueById.get(pid);
+      if (!prev) {
+        uniqueById.set(pid, { ...p, id: pid });
+      } else {
+        uniqueById.set(pid, {
+          ...prev,
+          ...p,
+          id: pid,
+          photo: p.photo || prev.photo,
+          goals: Math.max(prev.goals || 0, p.goals || 0),
+          assists: Math.max(prev.assists || 0, p.assists || 0),
+          appearances: Math.max(prev.appearances || 0, p.appearances || 0),
+        });
+      }
+    }
+
+    let players = Array.from(uniqueById.values());
     if (q) {
       const lq = q.toLowerCase();
-      return players.filter((p) => p.name.toLowerCase().includes(lq) || p.team_name.toLowerCase().includes(lq));
+      players = players.filter(
+        (p) =>
+          p.name.toLowerCase().includes(lq) ||
+          (p.team_name || '').toLowerCase().includes(lq) ||
+          (p.nationality || '').toLowerCase().includes(lq) ||
+          (p.position || '').toLowerCase().includes(lq) ||
+          (p.league_name || '').toLowerCase().includes(lq)
+      );
     }
-    return players.sort((a, b) => b.goals - a.goals).slice(0, 120);
+    return players
+      .sort((a, b) => {
+        const aHasPhoto = a.photo ? 0 : 1;
+        const bHasPhoto = b.photo ? 0 : 1;
+        if (aHasPhoto !== bHasPhoto) return aHasPhoto - bHasPhoto;
+        return (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0) || (b.appearances || 0) - (a.appearances || 0);
+      })
+      .slice(0, 300);
   }
 
   getPlayerById(id: string) {
@@ -1802,17 +2077,163 @@ class GoalLiveDataService {
 
   searchAll(q: string) {
     const query = (q || '').trim().toLowerCase();
-    if (!query) {
-      return { matches: [], leagues: [], teams: [], players: [], channels: [] };
+
+    const rankText = (text: string, needle: string): number => {
+      const hay = (text || '').toLowerCase();
+      if (!hay) return 0;
+      if (hay === needle) return 100;
+      if (hay.startsWith(needle)) return 85;
+      // Match start of any word (e.g. "a" matches "FC Arsenal" or "Lionel Andres Messi")
+      const words = hay.split(/[\s\-./]+/);
+      if (words.some((w) => w.startsWith(needle))) return 65;
+      if (hay.includes(needle)) return 40;
+      return 0;
+    };
+
+    const allLeagues = this.getLeagues(false);
+    const leagueLogoMap = new Map<string, { logo?: string; flag?: string; country?: string }>();
+    for (const lg of allLeagues) {
+      leagueLogoMap.set(lg.slug, { logo: lg.logo, flag: lg.flag, country: lg.country });
+      leagueLogoMap.set(lg.name.toLowerCase(), { logo: lg.logo, flag: lg.flag, country: lg.country });
     }
+
+    const enrichTeam = (t: ReturnType<GoalLiveDataService['getTeams']>[number]) => ({
+      ...t,
+      logo: t.logo || footballMediaService.resolveTeamLogo(t.name) || '',
+      country_flag: t.country_flag || getCountryFlagUrl(t.country),
+    });
+
+    const enrichPlayer = (p: ReturnType<GoalLiveDataService['getPlayers']>[number]) => ({
+      ...p,
+      team_name: p.team,
+      team_logo: p.team_logo || footballMediaService.resolveTeamLogo(p.team) || '',
+      nationality_flag: p.nationality_flag || getCountryFlagUrl(p.nationality),
+    });
+
+    const enrichMatch = (m: MatchItem) => {
+      const lg = leagueLogoMap.get(m.league_slug) || leagueLogoMap.get((m.league_name || '').toLowerCase());
+      return {
+        ...m,
+        home_logo: m.home_logo || footballMediaService.resolveTeamLogo(m.home_name) || '',
+        away_logo: m.away_logo || footballMediaService.resolveTeamLogo(m.away_name) || '',
+        league_logo: lg?.logo || '',
+        league_flag: lg?.flag || '',
+      };
+    };
+
+    // Empty query => return real-time trending live snapshot so the advanced search modal feels alive immediately
+    if (!query) {
+      const liveMatches = this.getMatches({ status: 'live', limit: 6 });
+      const upcomingMatches = this.getMatches({ status: 'upcoming', limit: 6 });
+      const trendingMatches = [...liveMatches, ...upcomingMatches].slice(0, 8).map(enrichMatch);
+      const trendingTeams = this.getTeams().slice(0, 10).map(enrichTeam);
+      const trendingPlayers = this.getPlayers().slice(0, 10).map(enrichPlayer);
+      const trendingLeagues = allLeagues.slice(0, 10);
+      const trendingChannels = iptvService.queryChannels({ limit: 8 }).channels;
+      return {
+        query: '',
+        trending: true,
+        matches: trendingMatches,
+        leagues: trendingLeagues,
+        teams: trendingTeams,
+        players: trendingPlayers,
+        channels: trendingChannels,
+        totals: {
+          matches: trendingMatches.length,
+          teams: trendingTeams.length,
+          players: trendingPlayers.length,
+          leagues: trendingLeagues.length,
+          channels: trendingChannels.length,
+        },
+        syncedAt: this.lastHomeSync ? new Date(this.lastHomeSync).toISOString() : new Date().toISOString(),
+      };
+    }
+
+    // 1. Real-time Teams ranked by starts-with -> word-start -> contains
+    const allTeams = this.getTeams();
+    const matchedTeams = allTeams
+      .map((t) => {
+        const score = Math.max(
+          rankText(t.name, query) * 1.2,
+          rankText(t.short, query),
+          rankText(t.country, query) * 0.75,
+          rankText(t.league_name, query) * 0.65
+        );
+        return { item: t, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || (b.item.liveCount || 0) - (a.item.liveCount || 0) || a.item.name.localeCompare(b.item.name))
+      .slice(0, 24)
+      .map((x) => enrichTeam(x.item));
+
+    // 2. Real-time Players ranked by starts-with -> word-start -> team/nationality
+    const allPlayers = this.getPlayers();
+    const matchedPlayers = allPlayers
+      .map((p) => {
+        const score = Math.max(
+          rankText(p.name, query) * 1.25,
+          rankText(p.team, query) * 0.85,
+          rankText(p.nationality, query) * 0.7,
+          rankText(p.position, query) * 0.5,
+          rankText(p.league, query) * 0.55
+        );
+        return { item: p, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || (b.item.goals || 0) - (a.item.goals || 0) || a.item.name.localeCompare(b.item.name))
+      .slice(0, 24)
+      .map((x) => enrichPlayer(x.item));
+
+    // 3. Real-time Matches (live first, then starts-with team/league/venue)
+    const allMatches = this.getMatches({ limit: 800 });
+    const matchedMatches = allMatches
+      .map((m) => {
+        const liveBonus = m.status === 'live' ? 35 : 0;
+        const textScore = Math.max(
+          rankText(m.home_name, query) * 1.2,
+          rankText(m.away_name, query) * 1.2,
+          rankText(m.home_short, query),
+          rankText(m.away_short, query),
+          rankText(m.league_name, query) * 0.9,
+          rankText(m.venue || '', query) * 0.7
+        );
+        return { item: m, score: textScore > 0 ? textScore + liveBonus : 0 };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 20)
+      .map((x) => enrichMatch(x.item));
+
+    // 4. Real-time Leagues & Countries
+    const matchedLeagues = allLeagues
+      .map((l) => {
+        const score = Math.max(rankText(l.name, query) * 1.2, rankText(l.country, query));
+        return { item: l, score };
+      })
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score || (b.item.liveCount || 0) - (a.item.liveCount || 0))
+      .slice(0, 16)
+      .map((x) => x.item);
+
+    // 5. Real-time Live TV Channels
+    const matchedChannels = iptvService.queryChannels({ q: query, limit: 16 }).channels;
+
     return {
-      matches: this.getMatches({ q: query, limit: 15 }),
-      leagues: this.leagues
-        .filter((l) => l.name.toLowerCase().includes(query) || l.country.toLowerCase().includes(query))
-        .slice(0, 12),
-      teams: this.getTeams(query).slice(0, 15),
-      players: this.getPlayers(query).slice(0, 15),
-      channels: iptvService.queryChannels({ q: query, limit: 18 }).channels,
+      query,
+      trending: false,
+      matches: matchedMatches,
+      leagues: matchedLeagues,
+      teams: matchedTeams,
+      players: matchedPlayers,
+      channels: matchedChannels,
+      totals: {
+        matches: matchedMatches.length,
+        teams: matchedTeams.length,
+        players: matchedPlayers.length,
+        leagues: matchedLeagues.length,
+        channels: matchedChannels.length,
+      },
+      syncedAt: this.lastHomeSync ? new Date(this.lastHomeSync).toISOString() : new Date().toISOString(),
     };
   }
 }

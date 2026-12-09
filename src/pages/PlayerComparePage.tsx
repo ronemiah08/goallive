@@ -245,14 +245,17 @@ export const PlayerComparePage: React.FC = () => {
       {/* Career History Comparison */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {[p1, p2].map((pl, idx) => (
-          <div key={pl.id} className="bento-tile p-4">
+          <div key={`slot-${idx}-${pl.id}`} className="bento-tile p-4">
             <div className="mb-3 flex items-center gap-2">
               <History className={`h-4 w-4 ${idx === 0 ? 'text-[#22C55E]' : 'text-[#3B82F6]'}`} />
               <h3 className="font-heading text-sm font-extrabold">{pl.name} · Season History</h3>
             </div>
             <div className="space-y-1.5 text-xs">
-              {pl.career.map((row) => (
-                <div key={`${pl.id}-${row.season}`} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
+              {pl.career.map((row, rowIdx) => (
+                <div
+                  key={`slot-${idx}-${pl.id}-${row.season}-${rowIdx}`}
+                  className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2"
+                >
                   <span className="font-mono font-bold text-muted-foreground tabular-nums">{row.season}</span>
                   <span className="font-semibold">{row.club}</span>
                   <span className="font-mono font-bold tabular-nums">

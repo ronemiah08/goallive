@@ -1248,25 +1248,35 @@ class FootballSourcesService {
 
     const nowMs = Date.now();
     const fmtYmd = (ms: number) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
-    const dateWindow = `${fmtYmd(nowMs - 6 * 86_400_000)}-${fmtYmd(nowMs + 10 * 86_400_000)}`;
+    const primaryWindow = `${fmtYmd(nowMs - 7 * 86_400_000)}-${fmtYmd(nowMs + 14 * 86_400_000)}`;
+    const monthWindow = `${fmtYmd(nowMs + 15 * 86_400_000)}-${fmtYmd(nowMs + 32 * 86_400_000)}`;
+    const seenEventIds = new Set<string>();
 
     await Promise.allSettled(
       leagues.map(async (lg) => {
-        try {
-          const sbRes = await fetch(
-            `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${dateWindow}`,
-            { headers: FETCH_HEADERS, signal: AbortSignal.timeout(7500) }
-          );
-          if (sbRes.ok) {
-            const sb = await sbRes.json();
-            for (const ev of sb?.events || []) {
-              const mapped = mapEspnEvent(ev, lg.slug, lg.name, lg.code, sourceId);
-              if (mapped) matches.push(mapped);
+        const windows = [primaryWindow, monthWindow];
+        await Promise.allSettled(
+          windows.map(async (win) => {
+            try {
+              const sbRes = await fetch(
+                `https://site.api.espn.com/apis/site/v2/sports/soccer/${lg.code}/scoreboard?dates=${win}`,
+                { headers: FETCH_HEADERS, signal: AbortSignal.timeout(8000) }
+              );
+              if (sbRes.ok) {
+                const sb = await sbRes.json();
+                for (const ev of sb?.events || []) {
+                  const dedupeKey = `${lg.code}:${ev?.id || ''}`;
+                  if (seenEventIds.has(dedupeKey)) continue;
+                  seenEventIds.add(dedupeKey);
+                  const mapped = mapEspnEvent(ev, lg.slug, lg.name, lg.code, sourceId);
+                  if (mapped) matches.push(mapped);
+                }
+              }
+            } catch {
+              // Continue with remaining leagues/windows
             }
-          }
-        } catch {
-          // Continue with remaining leagues
-        }
+          })
+        );
 
         if (includeStandings) {
           try {

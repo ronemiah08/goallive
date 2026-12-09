@@ -309,31 +309,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return 'iphone';
   });
 
-  const [tvMode, setTvModeState] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('goallive:tvMode') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const [oddsFormat, setOddsFormatState] = useState<OddsFormat>(() => {
-    try {
-      const saved = localStorage.getItem('goallive:oddsFormat');
-      if (saved === 'decimal' || saved === 'fractional' || saved === 'american') return saved;
-    } catch {
-      // Ignore
-    }
-    return 'decimal';
-  });
-
-  const [spoilerFree, setSpoilerFreeState] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('goallive:spoilerFree') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Smart TV 10-Foot Mode & Spoiler-Free Mode permanently disabled per site configuration
+  const [tvMode] = useState<boolean>(false);
+  const [oddsFormat, setOddsFormatState] = useState<OddsFormat>('decimal');
+  const [spoilerFree] = useState<boolean>(false);
 
   const [pinnedMatchIds, setPinnedMatchIds] = useState<string[]>(() => {
     try {
@@ -519,9 +498,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (!localStorage.getItem('goallive:splitMobilePreview')) {
             setSplitMobilePreviewState(Boolean(next.showSplitPreviewByDefault));
           }
-          if (!localStorage.getItem('goallive:tvMode')) {
-            setTvModeState(Boolean(next.tvFocusModeDefault));
-          }
         } catch {
           // Ignore storage error
         }
@@ -585,16 +561,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [userToken]
   );
 
-  // Hydrate persistent HttpOnly session across page reloads & Web/Android launches
+  // Hydrate 30-day persistent HttpOnly session across page reloads & Web/Android APK launches
+  const hydratedRef = useRef(false);
   useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
     let mounted = true;
     void (async () => {
       try {
         const res = await apiFetch('/api/auth/me');
         if (!mounted || !res.ok) return;
         const data = await res.json();
-        if (data?.user && !data.user.isAdmin) {
-          if (data.token) setUserToken(data.token);
+        if (data?.user) {
+          const isAdmin = Boolean(data.user.isAdmin);
+          if (data.token) {
+            setUserToken(data.token);
+            if (isAdmin) setAdminTokenState(data.token);
+          }
           setAccount({
             id: data.user.id,
             name: data.user.name,
@@ -605,10 +588,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             accountStatus: data.user.accountStatus,
             subscriptionTier: data.user.subscriptionTier,
             signedIn: true,
-            isAdmin: false,
+            isAdmin,
           });
-          setProfileType('account');
-          await refreshProfileBundle(data.token || null);
+          setProfileType(isAdmin ? 'guest_ip' : 'account');
+          if (!isAdmin) {
+            await refreshProfileBundle(data.token || null);
+          }
         }
       } catch {
         // Guest session
@@ -1217,58 +1202,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  const setTvMode = useCallback((enabled: boolean) => {
-    setTvModeState(enabled);
+  const setTvMode = useCallback((_enabled: boolean) => {
     try {
-      localStorage.setItem('goallive:tvMode', String(enabled));
+      localStorage.removeItem('goallive:tvMode');
     } catch {
       // Ignore
     }
   }, []);
 
   const toggleTvMode = useCallback(() => {
-    setTvModeState((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('goallive:tvMode', String(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
-  }, []);
-
-  const setOddsFormat = useCallback((fmt: OddsFormat) => {
-    setOddsFormatState(fmt);
     try {
-      localStorage.setItem('goallive:oddsFormat', fmt);
+      localStorage.removeItem('goallive:tvMode');
     } catch {
       // Ignore
     }
   }, []);
 
+  const setOddsFormat = useCallback((fmt: OddsFormat) => {
+    setOddsFormatState(fmt);
+  }, []);
+
   const cycleOddsFormat = useCallback(() => {
-    setOddsFormatState((prev) => {
-      const next: OddsFormat = prev === 'decimal' ? 'fractional' : prev === 'fractional' ? 'american' : 'decimal';
-      try {
-        localStorage.setItem('goallive:oddsFormat', next);
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
+    setOddsFormatState('decimal');
   }, []);
 
   const toggleSpoilerFree = useCallback(() => {
-    setSpoilerFreeState((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('goallive:spoilerFree', String(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
+    try {
+      localStorage.removeItem('goallive:spoilerFree');
+    } catch {
+      // Ignore
+    }
   }, []);
 
   const togglePinMatch = useCallback((matchId: string) => {

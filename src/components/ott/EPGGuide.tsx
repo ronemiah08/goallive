@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, BellRing, CalendarPlus, Globe, Play, Tv } from 'lucide-react';
+import { HorizontalScroller } from '../HorizontalScroller';
 import { useApp } from '../../context/AppContext';
 import type { TvChannel } from '../../types';
 import { buildGoogleCalendarUrl, downloadMatchIcs, formatKickoffTime } from '../../utils';
@@ -116,8 +117,8 @@ export const EPGGuide: React.FC<EPGGuideProps> = ({ channels, onZapChannel }) =>
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-border/70">
-          <div className="min-w-[820px]">
+        <HorizontalScroller ariaLabel="Live TV EPG schedule" showArrows className="rounded-xl border border-border/70">
+          <div className="min-w-[780px]">
             {/* Time Header */}
             <div className="grid grid-cols-[190px_repeat(5,1fr)] border-b border-border/70 bg-surface-2 text-[11px] font-extrabold text-muted-foreground">
               <div className="px-3 py-2.5">Channel #</div>
@@ -207,7 +208,7 @@ export const EPGGuide: React.FC<EPGGuideProps> = ({ channels, onZapChannel }) =>
               ))}
             </div>
           </div>
-        </div>
+        </HorizontalScroller>
       </div>
 
       {/* Global Where-to-Watch Broadcast Guide (Sky Sports, TNT, DAZN, ESPN+, Sony LIV, BBC, Official Club TV) */}

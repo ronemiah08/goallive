@@ -80,7 +80,8 @@ function requireUser(req: express.Request, res: express.Response, next: express.
 }
 
 function requireAdminAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
-  if (!isValidAdminToken(req.headers.authorization)) {
+  const tok = extractAuthTokenFromRequest(req);
+  if (!isValidAdminToken(tok)) {
     res.status(401).json({ error: 'Administrator session required.' });
     return;
   }

@@ -17,6 +17,19 @@
   "footballSyncIntervalSec": 45,
   "hiddenLeagueSlugs": [],
   "featuredMatchId": null,
+  "heroMode": "auto",
+  "heroPrioritizeLive": true,
+  "heroLeagueSlugs": [
+    "premier-league",
+    "laliga",
+    "champions-league",
+    "bundesliga",
+    "serie-a",
+    "ligue-1"
+  ],
+  "heroMatchIds": [],
+  "heroIntervalSec": 5,
+  "heroMaxSlides": 8,
   "customMatches": [],
   "matchOverrides": {},
   "iosAppStoreUrl": "",
@@ -25,5 +38,5 @@
   "androidTvApkUrl": "",
   "appleTeamId": "",
   "androidSha256Fingerprint": "",
-  "updatedAt": "2026-12-08T15:39:41.675Z"
+  "updatedAt": "2026-12-09T00:15:39.932Z"
 }

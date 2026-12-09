@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BarChart3, CheckCircle2, Flame, MessageSquare, TrendingDown, TrendingUp, Trophy, Vote } from 'lucide-react';
+import { HorizontalScroller } from '../HorizontalScroller';
 import { useApp } from '../../context/AppContext';
 import type { MatchItem } from '../../types';
 import { formatOdds } from '../../utils';
@@ -150,57 +151,59 @@ export const H2HAndTimingTab: React.FC<{ match: MatchItem; tactical: TacticalPac
 
 export const LiveInPlayStandingsTab: React.FC<{ tactical: TacticalPackData }> = ({ tactical }) => {
   return (
-    <div className="bento-tile overflow-x-auto p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between">
+    <div className="bento-tile p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Trophy className="h-4 w-4 text-primary" />
           <h3 className="font-heading text-base font-extrabold">Live In-Play Standings</h3>
         </div>
         <span className="text-[11px] text-muted-foreground">Dynamic rank deltas reflect current match score</span>
       </div>
-      <table className="w-full min-w-[540px] text-left text-xs">
-        <thead className="border-b border-border/70 text-[10px] uppercase tracking-wider text-muted-foreground">
-          <tr>
-            <th className="py-2 pr-2">#</th>
-            <th className="py-2">Club</th>
-            <th className="py-2 text-center">P</th>
-            <th className="py-2 text-center">W</th>
-            <th className="py-2 text-center">D</th>
-            <th className="py-2 text-center">L</th>
-            <th className="py-2 text-center">GD</th>
-            <th className="py-2 text-right">Live Pts</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/50">
-          {tactical.liveStandings.map((row) => (
-            <tr key={row.team_name} className={row.isPlaying ? 'bg-primary/10 font-bold' : ''}>
-              <td className="py-2.5 pr-2 font-mono tabular-nums">
-                <div className="flex items-center gap-1">
-                  <span>{row.position}</span>
-                  {row.rankDelta > 0 && <span className="text-[10px] text-[#22C55E]">▲{row.rankDelta}</span>}
-                  {row.rankDelta < 0 && <span className="text-[10px] text-[#EF4444]">▼{Math.abs(row.rankDelta)}</span>}
-                </div>
-              </td>
-              <td className="py-2.5">
-                <span className="font-heading font-bold">{row.team_name}</span>
-                {row.isPlaying && (
-                  <span className="ml-2 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[9px] font-extrabold text-[#EF4444]">
-                    LIVE
-                  </span>
-                )}
-              </td>
-              <td className="py-2.5 text-center font-mono tabular-nums">{row.played}</td>
-              <td className="py-2.5 text-center font-mono tabular-nums">{row.won}</td>
-              <td className="py-2.5 text-center font-mono tabular-nums">{row.drawn}</td>
-              <td className="py-2.5 text-center font-mono tabular-nums">{row.lost}</td>
-              <td className="py-2.5 text-center font-mono tabular-nums">{row.goals_for - row.goals_against}</td>
-              <td className="py-2.5 text-right font-mono text-sm font-extrabold text-primary tabular-nums">
-                {row.livePoints}
-              </td>
+      <HorizontalScroller ariaLabel="Live in-play standings table" showArrows>
+        <table className="w-full min-w-[540px] text-left text-xs">
+          <thead className="border-b border-border/70 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <tr>
+              <th className="py-2 pr-2">#</th>
+              <th className="py-2">Club</th>
+              <th className="py-2 text-center">P</th>
+              <th className="py-2 text-center">W</th>
+              <th className="py-2 text-center">D</th>
+              <th className="py-2 text-center">L</th>
+              <th className="py-2 text-center">GD</th>
+              <th className="py-2 text-right">Live Pts</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-border/50">
+            {tactical.liveStandings.map((row) => (
+              <tr key={row.team_name} className={row.isPlaying ? 'bg-primary/10 font-bold' : ''}>
+                <td className="py-2.5 pr-2 font-mono tabular-nums">
+                  <div className="flex items-center gap-1">
+                    <span>{row.position}</span>
+                    {row.rankDelta > 0 && <span className="text-[10px] text-[#22C55E]">▲{row.rankDelta}</span>}
+                    {row.rankDelta < 0 && <span className="text-[10px] text-[#EF4444]">▼{Math.abs(row.rankDelta)}</span>}
+                  </div>
+                </td>
+                <td className="py-2.5">
+                  <span className="font-heading font-bold">{row.team_name}</span>
+                  {row.isPlaying && (
+                    <span className="ml-2 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[9px] font-extrabold text-[#EF4444]">
+                      LIVE
+                    </span>
+                  )}
+                </td>
+                <td className="py-2.5 text-center font-mono tabular-nums">{row.played}</td>
+                <td className="py-2.5 text-center font-mono tabular-nums">{row.won}</td>
+                <td className="py-2.5 text-center font-mono tabular-nums">{row.drawn}</td>
+                <td className="py-2.5 text-center font-mono tabular-nums">{row.lost}</td>
+                <td className="py-2.5 text-center font-mono tabular-nums">{row.goals_for - row.goals_against}</td>
+                <td className="py-2.5 text-right font-mono text-sm font-extrabold text-primary tabular-nums">
+                  {row.livePoints}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </HorizontalScroller>
     </div>
   );
 };

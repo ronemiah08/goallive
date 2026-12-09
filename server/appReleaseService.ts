@@ -71,16 +71,41 @@ class AppReleaseService {
   }
 
   private loadConfig(): AppReleaseConfig {
+    let loaded: AppReleaseConfig = { ...DEFAULT_CONFIG };
     try {
       if (fs.existsSync(CONFIG_PATH)) {
         const parsed = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-        return { ...DEFAULT_CONFIG, ...parsed };
+        loaded = { ...DEFAULT_CONFIG, ...parsed };
       }
     } catch {
-      // Fallback to default config
+      loaded = { ...DEFAULT_CONFIG };
     }
-    this.saveConfigFile(DEFAULT_CONFIG);
-    return { ...DEFAULT_CONFIG };
+
+    // Auto-sync compiled/hosted GoalLive.apk if present on disk
+    if (fs.existsSync(APK_PATH)) {
+      try {
+        const stat = fs.statSync(APK_PATH);
+        if (stat.size >= 1024 && (loaded.uploadedApkFile !== APK_FILENAME || loaded.uploadedApkSize !== stat.size || !loaded.uploadedApkSha256)) {
+          const buf = fs.readFileSync(APK_PATH);
+          if (buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+            const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+            loaded = {
+              ...loaded,
+              uploadedApkFile: APK_FILENAME,
+              uploadedApkSize: buf.length,
+              uploadedApkSha256: sha256,
+              uploadedAt: loaded.uploadedAt || new Date(stat.mtimeMs).toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+          }
+        }
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    this.saveConfigFile(loaded);
+    return loaded;
   }
 
   private saveConfigFile(next: AppReleaseConfig): void {

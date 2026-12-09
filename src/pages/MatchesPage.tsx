@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Radio, Search } from 'lucide-react';
+import { SectionLoader } from '../components/GlobalLoader';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { MatchCard } from '../components/MatchCard';
 import type { LeagueItem, MatchItem } from '../types';
@@ -110,11 +111,7 @@ export const MatchesPage: React.FC<MatchesPageProps> = ({
       </div>
 
       {loading && !matches.length ? (
-        <div className="space-y-2.5">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="bento-tile h-16 animate-pulse" />
-          ))}
-        </div>
+        <SectionLoader label="Loading live matches & fixtures..." />
       ) : matches.length === 0 ? (
         <div className="bento-tile p-8 text-center text-sm text-muted-foreground">
           No matches matched your current filter. Try switching to All or clearing the search box.

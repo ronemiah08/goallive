@@ -224,8 +224,11 @@ app.get('/api/matches', (req, res) => {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const league = typeof req.query.league === 'string' ? req.query.league : undefined;
   const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+  const date = typeof req.query.date === 'string' ? req.query.date : undefined;
+  const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
+  const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
-  res.json({ matches: goalLiveService.getMatches({ status, league, q, limit }) });
+  res.json({ matches: goalLiveService.getMatches({ status, league, q, date, fromDate, toDate, limit }) });
 });
 
 app.get('/api/matches/stream', (req, res) => {
@@ -334,8 +337,8 @@ app.get('/api/teams', (req, res) => {
   res.json({ teams: goalLiveService.getTeams(q) });
 });
 
-app.get('/api/teams/:id', (req, res) => {
-  const detail = goalLiveService.getTeamById(req.params.id);
+app.get('/api/teams/:id', async (req, res) => {
+  const detail = await goalLiveService.getTeamById(req.params.id);
   if (!detail) {
     res.status(404).json({ error: 'Club not found' });
     return;
@@ -359,14 +362,8 @@ app.get('/api/players/:id', (req, res) => {
 
 app.get('/api/search', (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : '';
-  const base = goalLiveService.searchAll(q);
-  const needle = q.trim().toLowerCase();
-  const hub = editorialService.getHub();
-  const articles = needle
-    ? hub.articles.filter((a) => `${a.title} ${a.league} ${a.category} ${a.author}`.toLowerCase().includes(needle)).slice(0, 6)
-    : hub.articles.slice(0, 4);
-  const tv = iptvService.queryChannels({ q: needle || undefined, limit: 8 });
-  res.json({ ...base, articles, channels: tv.channels });
+  const data = goalLiveService.searchAll(q);
+  res.json(data);
 });
 
 // Editorial News, Transfers, Team of the Week, Tactical Match Center, Polls, EPG, Watch Party, Brackets & Comparison
@@ -771,9 +768,7 @@ app.post('/api/auth/login', (req, res) => {
       res.status(401).json({ error: 'Invalid email or password' });
       return;
     }
-    if (!result.user.isAdmin) {
-      setPersistentSessionCookie(res, result.token);
-    }
+    setPersistentSessionCookie(res, result.token);
     const profile = !result.user.isAdmin
       ? trackingService.mergeGuestIpIntoUser({
           ip,
@@ -834,7 +829,7 @@ app.get('/api/auth/me', (req, res) => {
     return;
   }
   const tok = extractAuthTokenFromRequest(req);
-  res.json({ user: resolved.user, token: tok || undefined });
+  res.json({ user: resolved.user, token: tok || undefined, expiresAt: resolved.expiresAt });
 });
 
 app.put('/api/auth/profile', (req, res) => {
@@ -851,7 +846,7 @@ app.put('/api/auth/profile', (req, res) => {
 app.post('/api/auth/logout', (req, res) => {
   const tok = extractAuthTokenFromRequest(req);
   userAuthService.revokeToken(tok);
-  revokeAdminToken(req.headers.authorization);
+  revokeAdminToken(tok);
   clearPersistentSessionCookie(res);
   res.json({ loggedOut: true });
 });
@@ -964,7 +959,8 @@ app.get('/api/visitor/alerts-poll', (req, res) => {
 
 // Admin Authentication & Full-Access Control Center Routes
 function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction): void {
-  if (!isValidAdminToken(req.headers.authorization)) {
+  const tok = extractAuthTokenFromRequest(req);
+  if (!isValidAdminToken(tok)) {
     res.status(401).json({ error: 'Admin authentication required' });
     return;
   }
@@ -973,11 +969,13 @@ function requireAdmin(req: express.Request, res: express.Response, next: express
 
 app.get('/api/admin/status', (req, res) => {
   const status = getAdminAuthStatus();
-  const session = getAdminSessionInfo(req.headers.authorization);
+  const tok = extractAuthTokenFromRequest(req);
+  const session = getAdminSessionInfo(tok);
   res.json({
     ...status,
     authenticated: Boolean(session),
     adminEmail: session ? session.email : undefined,
+    expiresAt: session ? new Date(session.expiresAt).toISOString() : undefined,
   });
 });
 
@@ -985,6 +983,7 @@ app.post('/api/admin/bootstrap', (req, res) => {
   try {
     const { email, passcode } = req.body || {};
     const result = bootstrapAdminPasscode(passcode, email);
+    setPersistentSessionCookie(res, result.token);
     res.json({ token: result.token, email: result.email });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to configure admin credentials' });
@@ -998,6 +997,7 @@ app.post('/api/admin/login', (req, res) => {
     res.status(401).json({ error: 'Invalid admin email or password' });
     return;
   }
+  setPersistentSessionCookie(res, result.token);
   const ip = extractClientIp(req);
   trackingService.recordAuthEvent({
     type: 'user_login',
@@ -1011,7 +1011,9 @@ app.post('/api/admin/login', (req, res) => {
 });
 
 app.post('/api/admin/logout', (req, res) => {
-  revokeAdminToken(req.headers.authorization);
+  const tok = extractAuthTokenFromRequest(req);
+  revokeAdminToken(tok);
+  clearPersistentSessionCookie(res);
   res.json({ loggedOut: true });
 });
 
@@ -1194,6 +1196,7 @@ app.post('/api/admin/passcode', requireAdmin, (req, res) => {
   try {
     const { currentPasscode, newPasscode, newEmail } = req.body || {};
     const result = changeAdminPasscode(currentPasscode, newPasscode, newEmail);
+    setPersistentSessionCookie(res, result.token);
     res.json({ token: result.token, email: result.email, updated: true });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to change admin credentials' });
@@ -1592,6 +1595,50 @@ app.delete('/api/admin/match-broadcasts/:matchId', requireAdmin, (req, res) => {
   matchTvAssignmentService.clearMatchChannels(matchId);
   goalLiveService.emitBroadcastRefresh();
   res.json({ ok: true, matchId, assignedChannels: [] });
+});
+
+// Admin Hero Slider & Featured Match Controls
+app.get('/api/admin/hero-config', requireAdmin, (_req, res) => {
+  const s = siteSettingsService.getSettings();
+  res.json({
+    heroMode: s.heroMode,
+    heroPrioritizeLive: s.heroPrioritizeLive,
+    heroLeagueSlugs: s.heroLeagueSlugs,
+    heroMatchIds: s.heroMatchIds,
+    heroIntervalSec: s.heroIntervalSec,
+    heroMaxSlides: s.heroMaxSlides,
+    featuredMatchId: s.featuredMatchId,
+    availableLeagues: goalLiveService.getLeagues(true).slice(0, 60),
+    matches: goalLiveService.getAdminMatchesSummary(180),
+  });
+});
+
+app.put('/api/admin/hero-config', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const updated = await siteSettingsService.updateSettings({
+      heroMode: body.heroMode,
+      heroPrioritizeLive: body.heroPrioritizeLive,
+      heroLeagueSlugs: body.heroLeagueSlugs,
+      heroMatchIds: body.heroMatchIds,
+      heroIntervalSec: typeof body.heroIntervalSec === 'number' ? body.heroIntervalSec : Number(body.heroIntervalSec),
+      heroMaxSlides: typeof body.heroMaxSlides === 'number' ? body.heroMaxSlides : Number(body.heroMaxSlides),
+      featuredMatchId: body.featuredMatchId !== undefined ? body.featuredMatchId : undefined,
+    });
+    goalLiveService.emitBroadcastRefresh();
+    res.json({
+      ok: true,
+      heroMode: updated.heroMode,
+      heroPrioritizeLive: updated.heroPrioritizeLive,
+      heroLeagueSlugs: updated.heroLeagueSlugs,
+      heroMatchIds: updated.heroMatchIds,
+      heroIntervalSec: updated.heroIntervalSec,
+      heroMaxSlides: updated.heroMaxSlides,
+      featuredMatchId: updated.featuredMatchId,
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to save hero slider configuration' });
+  }
 });
 
 mountUserAccountRoutes(app);

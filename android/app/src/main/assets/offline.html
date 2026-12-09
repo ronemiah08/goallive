@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GoalLive — Offline</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        height: 100%;
+        background: #0b1220;
+        color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 360px;
+        background: #111827;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 24px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      }
+      .ball-wrap {
+        width: 72px;
+        height: 76px;
+        margin: 0 auto 18px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+      }
+      .ball {
+        width: 56px;
+        height: 56px;
+        animation: bounce 0.9s cubic-bezier(0.36, 0, 0.66, 1) infinite;
+      }
+      .ball svg {
+        width: 100%;
+        height: 100%;
+        animation: spin 1.6s linear infinite;
+      }
+      .shadow {
+        width: 40px;
+        height: 7px;
+        margin-top: 6px;
+        border-radius: 9999px;
+        background: radial-gradient(ellipse at center, rgba(34, 197, 94, 0.55) 0%, rgba(34, 197, 94, 0) 75%);
+        animation: shadowPulse 0.9s cubic-bezier(0.36, 0, 0.66, 1) infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @keyframes bounce {
+        0%, 100% { transform: translateY(0) scaleY(0.95); }
+        48% { transform: translateY(-13px) scaleY(1.03); }
+      }
+      @keyframes shadowPulse {
+        0%, 100% { transform: scaleX(1.1); opacity: 0.75; }
+        48% { transform: scaleX(0.65); opacity: 0.35; }
+      }
+      h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 8px; }
+      p { font-size: 13px; line-height: 1.55; color: #94a3b8; margin-bottom: 24px; }
+      button {
+        width: 100%;
+        min-height: 48px;
+        border: 0;
+        border-radius: 14px;
+        background: #22c55e;
+        color: #052e16;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        letter-spacing: 0.01em;
+      }
+      button:active { opacity: 0.85; transform: scale(0.98); }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="ball-wrap">
+        <div class="ball">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="32" cy="32" r="29" fill="#F8FAFC" stroke="#22C55E" stroke-width="2.5" />
+            <polygon points="32,20 42,27.5 38.2,39 25.8,39 22,27.5" fill="#0B1220" />
+            <polygon points="32,4 40,9 36.5,14 27.5,14 24,9" fill="#0B1220" />
+            <polygon points="55,21 59,30 52,33 48,25" fill="#0B1220" />
+            <polygon points="9,21 16,25 12,33 5,30" fill="#0B1220" />
+            <polygon points="48,46 53,52 44,57 40,50" fill="#0B1220" />
+            <polygon points="16,46 24,50 20,57 11,52" fill="#0B1220" />
+            <path d="M32 20V14M42 27.5L48 25M22 27.5L16 25M38.2 39L43 47M25.8 39L21 47" stroke="#0B1220" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="shadow"></div>
+      </div>
+      <h1>Connection Paused</h1>
+      <p>GoalLive needs an active internet connection to sync live football scores, player stats, and Live TV streams.</p>
+      <button type="button" onclick="retry()">Retry Connection</button>
+    </div>
+    <script>
+      function retry() {
+        if (window.GoalLiveNative && window.GoalLiveNative.retryConnection) {
+          window.GoalLiveNative.retryConnection();
+        } else {
+          window.location.reload();
+        }
+      }
+      window.addEventListener('online', retry);
+    </script>
+  </body>
+</html>

@@ -10,6 +10,8 @@ import {
   Star,
   Tv,
 } from 'lucide-react';
+import { SectionLoader } from '../components/GlobalLoader';
+import { HorizontalScroller } from '../components/HorizontalScroller';
 import { AdvancedLivePlayer } from '../components/ott/AdvancedLivePlayer';
 import { EPGGuide } from '../components/ott/EPGGuide';
 import { MultiViewGrid } from '../components/ott/MultiViewGrid';
@@ -55,7 +57,9 @@ export const LiveTvPage: React.FC<{ initialCategory?: string }> = ({ initialCate
   const { activeChannel, playChannel } = useTvPlayer();
 
   const [workspaceTab, setWorkspaceTab] = useState<OttWorkspaceTab>('watch');
-  const [sportsDrawerOpen, setSportsDrawerOpen] = useState(true);
+  const [sportsDrawerOpen, setSportsDrawerOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1280 : false
+  );
   const [channels, setChannels] = useState<TvChannel[]>([]);
   const [total, setTotal] = useState(0);
   const [category, setCategory] = useState(() => mapCategorySlug(initialCategory || routeCategory));
@@ -181,7 +185,7 @@ export const LiveTvPage: React.FC<{ initialCategory?: string }> = ({ initialCate
       </div>
 
       {/* OTT Workspace Navigation Tabs */}
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-b border-border/70 pb-2">
+      <HorizontalScroller ariaLabel="OTT workspace tabs" className="border-b border-border/70 pb-2" innerClassName="flex items-center gap-1.5">
         {(
           [
             { id: 'watch', label: 'Watch Live Studio', icon: Play },
@@ -194,7 +198,7 @@ export const LiveTvPage: React.FC<{ initialCategory?: string }> = ({ initialCate
             key={t.id}
             type="button"
             onClick={() => setWorkspaceTab(t.id)}
-            className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-4 text-xs font-extrabold transition ${
+            className={`inline-flex min-h-[40px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl px-4 text-xs font-extrabold transition ${
               workspaceTab === t.id
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-surface text-muted-foreground hover:bg-surface-2 hover:text-foreground'
@@ -204,7 +208,7 @@ export const LiveTvPage: React.FC<{ initialCategory?: string }> = ({ initialCate
             {t.label}
           </button>
         ))}
-      </div>
+      </HorizontalScroller>
 
       {/* TAB 1: WATCH LIVE STUDIO (AdvancedLivePlayer + Collapsible SportsMatchDrawer + Channel Grid) */}
       {workspaceTab === 'watch' && (
@@ -256,29 +260,25 @@ export const LiveTvPage: React.FC<{ initialCategory?: string }> = ({ initialCate
               </button>
             </div>
 
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+            <HorizontalScroller ariaLabel="Channel categories" innerClassName="flex items-center gap-1.5 pb-1">
               {CATEGORIES.map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setCategory(c)}
-                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     category === c ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {c}
                 </button>
               ))}
-            </div>
+            </HorizontalScroller>
           </div>
 
           {/* Channel Directory Grid with Quick-Dial Channel Numbers (101+) */}
           {loading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="bento-tile h-28 animate-pulse" />
-              ))}
-            </div>
+            <SectionLoader label="Loading live sports & TV channels..." />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {visibleChannels.map((ch, idx) => {

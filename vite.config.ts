@@ -18,10 +18,10 @@ export default defineConfig(() => {
           name: 'GoalLive — Live Football & TV',
           short_name: 'GoalLive',
           description: 'Live football scores, today fixtures, league tables, 3D stadium hero, and Live TV & Sports IPTV channels.',
-          theme_color: '#0A0B10',
-          background_color: '#0A0B10',
+          theme_color: '#0B1220',
+          background_color: '#0B1220',
           display: 'standalone',
-          orientation: 'portrait-primary',
+          orientation: 'any',
           start_url: '/',
           scope: '/',
           icons: [

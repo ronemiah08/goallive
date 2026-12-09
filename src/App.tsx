@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { GlobalLoader } from './components/GlobalLoader';
 import { Shell } from './components/Shell';
 import { AppProvider, useApp } from './context/AppContext';
 import { TvPlayerProvider } from './context/TvPlayerContext';
@@ -18,8 +19,6 @@ import { LiveTvPage } from './pages/LiveTvPage';
 import { MatchDetailPage } from './pages/MatchDetailPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { MultiMatchPage } from './pages/MultiMatchPage';
-import { NewsTransfersPage } from './pages/NewsTransfersPage';
-import { PlayerComparePage } from './pages/PlayerComparePage';
 import { PublicProfilePage } from './pages/PublicProfilePage';
 import { FavoritesPage, SearchPage } from './pages/SearchFavoritesPage';
 import { StandingsPage } from './pages/StandingsPage';
@@ -64,6 +63,7 @@ export default function App() {
   return (
     <AppProvider>
       <BrowserRouter>
+        <GlobalLoader />
         <RouteVisitTracker />
         <TvPlayerProvider>
           <Shell>
@@ -84,10 +84,12 @@ export default function App() {
               <Route path="/teams/:teamId" element={<TeamsPage />} />
               <Route path="/players" element={<PlayersPage />} />
               <Route path="/players/:playerId" element={<PlayersPage />} />
-              <Route path="/compare" element={<PlayerComparePage />} />
 
-              <Route path="/news" element={<NewsTransfersPage />} />
-              <Route path="/transfers" element={<NewsTransfersPage />} />
+              {/* Removed News, Transfers, Compare & Reset routes redirect cleanly */}
+              <Route path="/compare" element={<Navigate to="/" replace />} />
+              <Route path="/news" element={<Navigate to="/" replace />} />
+              <Route path="/transfers" element={<Navigate to="/" replace />} />
+              <Route path="/reset-password" element={<Navigate to="/login" replace />} />
 
               <Route path="/tv" element={<LiveTvPage />} />
               <Route path="/tv-guide" element={<LiveTvPage />} />
@@ -106,7 +108,6 @@ export default function App() {
               <Route path="/login" element={<AccountPage mode="login" />} />
               <Route path="/register" element={<AccountPage mode="register" />} />
               <Route path="/signup" element={<AccountPage mode="register" />} />
-              <Route path="/reset-password" element={<AccountPage mode="reset" />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/app-download" element={<AppDownloadPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

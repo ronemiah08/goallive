@@ -55,6 +55,12 @@ export interface SiteSettings {
   footballSyncIntervalSec: number;
   hiddenLeagueSlugs: string[];
   featuredMatchId: string | null;
+  heroMode: 'auto' | 'selected_leagues' | 'manual_matches';
+  heroPrioritizeLive: boolean;
+  heroLeagueSlugs: string[];
+  heroMatchIds: string[];
+  heroIntervalSec: number;
+  heroMaxSlides: number;
   customMatches: CustomMatchRecord[];
   matchOverrides: Record<string, MatchOverrideRecord>;
   iosAppStoreUrl: string;
@@ -88,6 +94,12 @@ const DEFAULT_SETTINGS: SiteSettings = {
   footballSyncIntervalSec: 45,
   hiddenLeagueSlugs: [],
   featuredMatchId: null,
+  heroMode: 'auto',
+  heroPrioritizeLive: true,
+  heroLeagueSlugs: ['premier-league', 'laliga', 'champions-league', 'bundesliga', 'serie-a', 'ligue-1'],
+  heroMatchIds: [],
+  heroIntervalSec: 5,
+  heroMaxSlides: 8,
   customMatches: [],
   matchOverrides: {},
   iosAppStoreUrl: '',
@@ -139,6 +151,24 @@ class SiteSettingsService {
           ...DEFAULT_SETTINGS,
           ...parsed,
           hiddenLeagueSlugs: Array.isArray(parsed?.hiddenLeagueSlugs) ? parsed.hiddenLeagueSlugs : [],
+          heroMode:
+            parsed?.heroMode === 'selected_leagues' || parsed?.heroMode === 'manual_matches'
+              ? parsed.heroMode
+              : 'auto',
+          heroPrioritizeLive:
+            typeof parsed?.heroPrioritizeLive === 'boolean' ? parsed.heroPrioritizeLive : true,
+          heroLeagueSlugs: Array.isArray(parsed?.heroLeagueSlugs)
+            ? parsed.heroLeagueSlugs
+            : [...DEFAULT_SETTINGS.heroLeagueSlugs],
+          heroMatchIds: Array.isArray(parsed?.heroMatchIds) ? parsed.heroMatchIds : [],
+          heroIntervalSec:
+            typeof parsed?.heroIntervalSec === 'number' && Number.isFinite(parsed.heroIntervalSec)
+              ? Math.min(Math.max(Math.round(parsed.heroIntervalSec), 3), 20)
+              : 5,
+          heroMaxSlides:
+            typeof parsed?.heroMaxSlides === 'number' && Number.isFinite(parsed.heroMaxSlides)
+              ? Math.min(Math.max(Math.round(parsed.heroMaxSlides), 1), 15)
+              : 8,
           customMatches: Array.isArray(parsed?.customMatches) ? parsed.customMatches : [],
           matchOverrides:
             parsed?.matchOverrides && typeof parsed.matchOverrides === 'object' ? parsed.matchOverrides : {},
@@ -162,6 +192,8 @@ class SiteSettingsService {
     return {
       ...this.settings,
       hiddenLeagueSlugs: [...this.settings.hiddenLeagueSlugs],
+      heroLeagueSlugs: [...this.settings.heroLeagueSlugs],
+      heroMatchIds: [...this.settings.heroMatchIds],
       customMatches: this.settings.customMatches.map((m) => ({ ...m })),
       matchOverrides: { ...this.settings.matchOverrides },
     };
@@ -188,6 +220,12 @@ class SiteSettingsService {
       footballSyncIntervalSec: s.footballSyncIntervalSec,
       hiddenLeagueSlugs: [...s.hiddenLeagueSlugs],
       featuredMatchId: s.featuredMatchId,
+      heroMode: s.heroMode,
+      heroPrioritizeLive: s.heroPrioritizeLive,
+      heroLeagueSlugs: [...s.heroLeagueSlugs],
+      heroMatchIds: [...s.heroMatchIds],
+      heroIntervalSec: s.heroIntervalSec,
+      heroMaxSlides: s.heroMaxSlides,
       iosAppStoreUrl: s.iosAppStoreUrl,
       iosTestFlightUrl: s.iosTestFlightUrl,
       androidPlayStoreUrl: s.androidPlayStoreUrl,
@@ -287,6 +325,32 @@ class SiteSettingsService {
           : typeof patch.featuredMatchId === 'string'
           ? patch.featuredMatchId.trim() || null
           : this.settings.featuredMatchId,
+      heroMode:
+        patch.heroMode === 'auto' || patch.heroMode === 'selected_leagues' || patch.heroMode === 'manual_matches'
+          ? patch.heroMode
+          : this.settings.heroMode,
+      heroPrioritizeLive:
+        typeof patch.heroPrioritizeLive === 'boolean' ? patch.heroPrioritizeLive : this.settings.heroPrioritizeLive,
+      heroLeagueSlugs: Array.isArray(patch.heroLeagueSlugs)
+        ? patch.heroLeagueSlugs
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim())
+            .slice(0, 40)
+        : this.settings.heroLeagueSlugs,
+      heroMatchIds: Array.isArray(patch.heroMatchIds)
+        ? patch.heroMatchIds
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim())
+            .slice(0, 20)
+        : this.settings.heroMatchIds,
+      heroIntervalSec:
+        typeof patch.heroIntervalSec === 'number' && Number.isFinite(patch.heroIntervalSec)
+          ? Math.min(Math.max(Math.round(patch.heroIntervalSec), 3), 20)
+          : this.settings.heroIntervalSec,
+      heroMaxSlides:
+        typeof patch.heroMaxSlides === 'number' && Number.isFinite(patch.heroMaxSlides)
+          ? Math.min(Math.max(Math.round(patch.heroMaxSlides), 1), 15)
+          : this.settings.heroMaxSlides,
       iosAppStoreUrl,
       iosTestFlightUrl,
       androidPlayStoreUrl,

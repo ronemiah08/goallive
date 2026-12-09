@@ -31,6 +31,7 @@ import {
 import { AdminIptvAggregatorPanel } from '../components/AdminIptvAggregatorPanel';
 import { AdminBrandStudioPanel } from '../components/admin/AdminBrandStudioPanel';
 import { AdminContentHubPanel } from '../components/admin/AdminContentHubPanel';
+import { AdminHeroSliderPanel } from '../components/admin/AdminHeroSliderPanel';
 import { AdminMatchBroadcastPanel } from '../components/admin/AdminMatchBroadcastPanel';
 import { AdminMatchControlPanel } from '../components/admin/AdminMatchControlPanel';
 import { AdminSiteControlPanel } from '../components/admin/AdminSiteControlPanel';
@@ -91,7 +92,7 @@ interface AdminOverview {
   analytics?: AdminAnalyticsData;
 }
 
-type AdminTab = 'overview' | 'tracking' | 'users' | 'football' | 'broadcasts' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
+type AdminTab = 'overview' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
 
 const NAV_GROUPS: Array<{
   title: string;
@@ -109,6 +110,7 @@ const NAV_GROUPS: Array<{
     title: 'Live Operations',
     items: [
       { id: 'football', label: 'Football & Matches', subtitle: 'Custom matches, overrides & 12 live score APIs', icon: Radio },
+      { id: 'hero', label: 'Hero Slider & Featured', subtitle: 'Featured leagues, highlighted matches & live priority', icon: Activity },
       { id: 'broadcasts', label: 'Match TV & Broadcasts', subtitle: 'Assign per-match TV channels, logos & live schedule', icon: Tv },
       { id: 'iptv', label: 'Live TV & IPTV Engine', subtitle: 'Channels, failover sources, deduplication & health', icon: Tv },
       { id: 'editorial', label: 'News, Transfers & TV Guide', subtitle: 'Breaking stories, transfer tracker & regional broadcasters', icon: Newspaper },
@@ -766,7 +768,7 @@ export const AdminConsolePage: React.FC = () => {
       {/* Mobile Slide-Over Sidebar */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex bg-black/60 backdrop-blur-sm lg:hidden">
-          <div className="h-full w-72 max-w-[85vw] border-r border-border bg-surface">
+          <div className="safe-pt safe-pb h-full w-72 max-w-[85vw] border-r border-border bg-surface">
             {renderSidebarContent()}
           </div>
           <button
@@ -781,13 +783,13 @@ export const AdminConsolePage: React.FC = () => {
       {/* Main Workspace Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Contextual Workspace Header */}
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-border/80 bg-background/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="safe-pt sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-border/80 bg-background/95 px-3 backdrop-blur-md sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open admin navigation"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-foreground lg:hidden"
+              className="tap-44 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface text-foreground lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -803,7 +805,7 @@ export const AdminConsolePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={toggleTheme}
@@ -816,16 +818,17 @@ export const AdminConsolePage: React.FC = () => {
               type="button"
               disabled={busy}
               onClick={() => void refreshAllControlData()}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:border-primary/60 disabled:opacity-60"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-foreground hover:border-primary/60 disabled:opacity-60 sm:px-3"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin text-primary' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
             <Link
               to="/"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:opacity-90"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-2.5 text-xs font-bold text-primary-foreground hover:opacity-90 sm:px-3.5"
             >
-              <span>View Site</span>
+              <span className="hidden xs:inline sm:inline">View Site</span>
+              <span className="sm:hidden">Site</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -1316,6 +1319,21 @@ export const AdminConsolePage: React.FC = () => {
                 </div>
               )}
             </div>
+          )}
+
+          {/* TAB 5A: HERO SLIDER & FEATURED MATCH CONTROLS */}
+          {activeTab === 'hero' && adminToken && (
+            <AdminHeroSliderPanel
+              adminToken={adminToken}
+              onNotice={(m) => {
+                setError(null);
+                setNotice(m);
+              }}
+              onError={(m) => {
+                setNotice(null);
+                setError(m);
+              }}
+            />
           )}
 
           {/* TAB 5B: PER-MATCH TV CHANNELS & BROADCAST SCHEDULE */}
