@@ -1158,40 +1158,226 @@ class EditorialService {
 
   // ---- Tournament Knockout Bracket Tree ----
   public getKnockoutBracket(slug: string) {
-    const isUcl = slug.includes('champion') || slug === 'ucl';
-    const title = isUcl
-      ? 'UEFA Champions League · Knockout Stage'
-      : slug.includes('europa')
-      ? 'UEFA Europa League · Knockout Stage'
-      : slug.includes('fa')
-      ? 'FA Cup · Knockout Path to Wembley'
-      : 'Cup Competition · Knockout Bracket';
+    const clubLogo = (id: number) => `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
+    const flagLogo = (iso: string) => `https://flagcdn.com/w80/${iso}.png`;
 
+    const normalized = (slug || 'champions-league').toLowerCase();
+
+    if (normalized.includes('europa')) {
+      return {
+        slug: 'europa-league',
+        title: 'UEFA Europa League · Knockout Roadmap',
+        logo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2310.png',
+        season: '2025/26',
+        groupSummary: [
+          { group: 'Top Seeds (1-4)', teams: ['Tottenham', 'Athletic Club', 'Lazio', 'Eintracht Frankfurt'] },
+          { group: 'Direct Qualifiers (5-8)', teams: ['Man United', 'Lyon', 'Rangers', 'Olympiacos'] },
+        ],
+        rounds: [
+          {
+            name: 'Round of 16',
+            ties: [
+              { id: 'el-r16-1', home: 'Tottenham', homeShort: 'TOT', homeLogo: clubLogo(367), away: 'AZ Alkmaar', awayShort: 'AZ', awayLogo: clubLogo(140), leg1: '0-1', leg2: '3-1', aggHome: 3, aggAway: 2, winner: 'home' as const },
+              { id: 'el-r16-2', home: 'Eintracht Frankfurt', homeShort: 'SGE', homeLogo: clubLogo(125), away: 'Ajax', awayShort: 'AJX', awayLogo: clubLogo(139), leg1: '2-1', leg2: '4-1', aggHome: 6, aggAway: 2, winner: 'home' as const },
+              { id: 'el-r16-3', home: 'Man United', homeShort: 'MUN', homeLogo: clubLogo(360), away: 'Real Sociedad', awayShort: 'RSO', awayLogo: clubLogo(89), leg1: '1-1', leg2: '4-1', aggHome: 5, aggAway: 2, winner: 'home' as const },
+              { id: 'el-r16-4', home: 'Lyon', homeShort: 'LYO', homeLogo: clubLogo(167), away: 'FCSB', awayShort: 'FCS', awayLogo: clubLogo(451), leg1: '3-1', leg2: '4-0', aggHome: 7, aggAway: 1, winner: 'home' as const },
+              { id: 'el-r16-5', home: 'Athletic Club', homeShort: 'ATH', homeLogo: clubLogo(93), away: 'AS Roma', awayShort: 'ROM', awayLogo: clubLogo(104), leg1: '1-2', leg2: '3-1', aggHome: 4, aggAway: 3, winner: 'home' as const },
+              { id: 'el-r16-6', home: 'Rangers', homeShort: 'RAN', homeLogo: clubLogo(257), away: 'Fenerbahçe', awayShort: 'FEN', awayLogo: clubLogo(436), leg1: '3-1', leg2: '0-2', aggHome: 3, aggAway: 3, winner: 'home' as const },
+              { id: 'el-r16-7', home: 'Lazio', homeShort: 'LAZ', homeLogo: clubLogo(112), away: 'Viktoria Plzeň', awayShort: 'PLZ', awayLogo: clubLogo(3724), leg1: '2-1', leg2: '1-1', aggHome: 3, aggAway: 2, winner: 'home' as const },
+              { id: 'el-r16-8', home: 'Bodø/Glimt', homeShort: 'BOD', homeLogo: clubLogo(2985), away: 'Olympiacos', awayShort: 'OLY', awayLogo: clubLogo(435), leg1: '3-0', leg2: '1-2', aggHome: 4, aggAway: 2, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Quarter-Finals',
+            ties: [
+              { id: 'el-qf-1', home: 'Tottenham', homeShort: 'TOT', homeLogo: clubLogo(367), away: 'Eintracht Frankfurt', awayShort: 'SGE', awayLogo: clubLogo(125), leg1: '1-1', leg2: '1-0', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'el-qf-2', home: 'Man United', homeShort: 'MUN', homeLogo: clubLogo(360), away: 'Lyon', awayShort: 'LYO', awayLogo: clubLogo(167), leg1: '2-2', leg2: '5-4', aggHome: 7, aggAway: 6, winner: 'home' as const },
+              { id: 'el-qf-3', home: 'Athletic Club', homeShort: 'ATH', homeLogo: clubLogo(93), away: 'Rangers', awayShort: 'RAN', awayLogo: clubLogo(257), leg1: '0-0', leg2: '2-0', aggHome: 2, aggAway: 0, winner: 'home' as const },
+              { id: 'el-qf-4', home: 'Bodø/Glimt', homeShort: 'BOD', homeLogo: clubLogo(2985), away: 'Lazio', awayShort: 'LAZ', awayLogo: clubLogo(112), leg1: '2-0', leg2: '1-3', aggHome: 3, aggAway: 3, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Semi-Finals',
+            ties: [
+              { id: 'el-sf-1', home: 'Tottenham', homeShort: 'TOT', homeLogo: clubLogo(367), away: 'Bodø/Glimt', awayShort: 'BOD', awayLogo: clubLogo(2985), leg1: '3-1', leg2: '2-0', aggHome: 5, aggAway: 1, winner: 'home' as const },
+              { id: 'el-sf-2', home: 'Man United', homeShort: 'MUN', homeLogo: clubLogo(360), away: 'Athletic Club', awayShort: 'ATH', awayLogo: clubLogo(93), leg1: '3-0', leg2: '4-1', aggHome: 7, aggAway: 1, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Final',
+            ties: [
+              { id: 'el-fin', home: 'Tottenham', homeShort: 'TOT', homeLogo: clubLogo(367), away: 'Man United', awayShort: 'MUN', awayLogo: clubLogo(360), leg1: 'San Mamés', leg2: '20:00 UTC', aggHome: null, aggAway: null, winner: null },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (normalized.includes('conference')) {
+      return {
+        slug: 'conference-league',
+        title: 'UEFA Conference League · Knockout Roadmap',
+        logo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/20296.png',
+        season: '2025/26',
+        groupSummary: [
+          { group: 'Top Seeds', teams: ['Chelsea', 'Fiorentina', 'Real Betis', 'Rapid Wien'] },
+        ],
+        rounds: [
+          {
+            name: 'Quarter-Finals',
+            ties: [
+              { id: 'uecl-qf-1', home: 'Chelsea', homeShort: 'CHE', homeLogo: clubLogo(363), away: 'Legia Warsaw', awayShort: 'LEG', awayLogo: clubLogo(449), leg1: '3-0', leg2: '1-2', aggHome: 4, aggAway: 2, winner: 'home' as const },
+              { id: 'uecl-qf-2', home: 'Djurgården', homeShort: 'DJU', homeLogo: clubLogo(463), away: 'Rapid Wien', awayShort: 'RAP', awayLogo: clubLogo(482), leg1: '0-1', leg2: '4-1', aggHome: 4, aggAway: 2, winner: 'home' as const },
+              { id: 'uecl-qf-3', home: 'Real Betis', homeShort: 'BET', homeLogo: clubLogo(244), away: 'Jagiellonia', awayShort: 'JAG', awayLogo: clubLogo(6568), leg1: '2-0', leg2: '1-1', aggHome: 3, aggAway: 1, winner: 'home' as const },
+              { id: 'uecl-qf-4', home: 'Fiorentina', homeShort: 'FIO', homeLogo: clubLogo(109), away: 'Celje', awayShort: 'CEL', awayLogo: clubLogo(2827), leg1: '2-1', leg2: '2-2', aggHome: 4, aggAway: 3, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Semi-Finals',
+            ties: [
+              { id: 'uecl-sf-1', home: 'Chelsea', homeShort: 'CHE', homeLogo: clubLogo(363), away: 'Djurgården', awayShort: 'DJU', awayLogo: clubLogo(463), leg1: '4-1', leg2: '1-0', aggHome: 5, aggAway: 1, winner: 'home' as const },
+              { id: 'uecl-sf-2', home: 'Real Betis', homeShort: 'BET', homeLogo: clubLogo(244), away: 'Fiorentina', awayShort: 'FIO', awayLogo: clubLogo(109), leg1: '2-1', leg2: '2-2', aggHome: 4, aggAway: 3, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Final',
+            ties: [
+              { id: 'uecl-fin', home: 'Chelsea', homeShort: 'CHE', homeLogo: clubLogo(363), away: 'Real Betis', awayShort: 'BET', awayLogo: clubLogo(244), leg1: 'Wrocław', leg2: '20:00 UTC', aggHome: null, aggAway: null, winner: null },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (normalized.includes('world-cup')) {
+      return {
+        slug: 'world-cup',
+        title: 'FIFA World Cup · Knockout Roadmap',
+        logo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/4.png',
+        season: '2026',
+        groupSummary: [
+          { group: 'Group Winners', teams: ['Argentina', 'Spain', 'France', 'Brazil', 'England', 'Germany', 'Portugal', 'Netherlands'] },
+        ],
+        rounds: [
+          {
+            name: 'Round of 16',
+            ties: [
+              { id: 'wc-r16-1', home: 'Argentina', homeShort: 'ARG', homeLogo: flagLogo('ar'), away: 'Colombia', awayShort: 'COL', awayLogo: flagLogo('co'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-r16-2', home: 'Netherlands', homeShort: 'NED', homeLogo: flagLogo('nl'), away: 'USA', awayShort: 'USA', awayLogo: flagLogo('us'), leg1: '90m', leg2: 'FT', aggHome: 3, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-r16-3', home: 'Spain', homeShort: 'ESP', homeLogo: flagLogo('es'), away: 'Japan', awayShort: 'JPN', awayLogo: flagLogo('jp'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 0, winner: 'home' as const },
+              { id: 'wc-r16-4', home: 'Germany', homeShort: 'GER', homeLogo: flagLogo('de'), away: 'Morocco', awayShort: 'MAR', awayLogo: flagLogo('ma'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-r16-5', home: 'France', homeShort: 'FRA', homeLogo: flagLogo('fr'), away: 'Uruguay', awayShort: 'URU', awayLogo: flagLogo('uy'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 0, winner: 'home' as const },
+              { id: 'wc-r16-6', home: 'England', homeShort: 'ENG', homeLogo: flagLogo('gb-eng'), away: 'Senegal', awayShort: 'SEN', awayLogo: flagLogo('sn'), leg1: '90m', leg2: 'FT', aggHome: 3, aggAway: 0, winner: 'home' as const },
+              { id: 'wc-r16-7', home: 'Brazil', homeShort: 'BRA', homeLogo: flagLogo('br'), away: 'Croatia', awayShort: 'CRO', awayLogo: flagLogo('hr'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-r16-8', home: 'Portugal', homeShort: 'POR', homeLogo: flagLogo('pt'), away: 'Italy', awayShort: 'ITA', awayLogo: flagLogo('it'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Quarter-Finals',
+            ties: [
+              { id: 'wc-qf-1', home: 'Argentina', homeShort: 'ARG', homeLogo: flagLogo('ar'), away: 'Netherlands', awayShort: 'NED', awayLogo: flagLogo('nl'), leg1: 'AET', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-qf-2', home: 'Spain', homeShort: 'ESP', homeLogo: flagLogo('es'), away: 'Germany', awayShort: 'GER', awayLogo: flagLogo('de'), leg1: 'AET', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-qf-3', home: 'France', homeShort: 'FRA', homeLogo: flagLogo('fr'), away: 'England', awayShort: 'ENG', awayLogo: flagLogo('gb-eng'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-qf-4', home: 'Brazil', homeShort: 'BRA', homeLogo: flagLogo('br'), away: 'Portugal', awayShort: 'POR', awayLogo: flagLogo('pt'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Semi-Finals',
+            ties: [
+              { id: 'wc-sf-1', home: 'Argentina', homeShort: 'ARG', homeLogo: flagLogo('ar'), away: 'Spain', awayShort: 'ESP', awayLogo: flagLogo('es'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+              { id: 'wc-sf-2', home: 'France', homeShort: 'FRA', homeLogo: flagLogo('fr'), away: 'Brazil', awayShort: 'BRA', awayLogo: flagLogo('br'), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Final',
+            ties: [
+              { id: 'wc-fin', home: 'Argentina', homeShort: 'ARG', homeLogo: flagLogo('ar'), away: 'France', awayShort: 'FRA', awayLogo: flagLogo('fr'), leg1: 'MetLife Stadium', leg2: '20:00 UTC', aggHome: null, aggAway: null, winner: null },
+            ],
+          },
+        ],
+      };
+    }
+
+    if (normalized.includes('fa-cup') || normalized.includes('fa')) {
+      return {
+        slug: 'fa-cup',
+        title: 'FA Cup · Knockout Path to Wembley',
+        logo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/40.png',
+        season: '2025/26',
+        groupSummary: [
+          { group: 'Quarter-Finalists', teams: ['Man City', 'Crystal Palace', 'Aston Villa', 'Nottingham Forest', 'Fulham', 'Brighton', 'Bournemouth', 'Preston'] },
+        ],
+        rounds: [
+          {
+            name: 'Quarter-Finals',
+            ties: [
+              { id: 'fa-qf-1', home: 'Crystal Palace', homeShort: 'CRY', homeLogo: clubLogo(384), away: 'Fulham', awayShort: 'FUL', awayLogo: clubLogo(370), leg1: '90m', leg2: 'FT', aggHome: 3, aggAway: 0, winner: 'home' as const },
+              { id: 'fa-qf-2', home: 'Aston Villa', homeShort: 'AVL', homeLogo: clubLogo(362), away: 'Preston', awayShort: 'PRE', awayLogo: clubLogo(394), leg1: '90m', leg2: 'FT', aggHome: 3, aggAway: 0, winner: 'home' as const },
+              { id: 'fa-qf-3', home: 'Nottingham Forest', homeShort: 'NFO', homeLogo: clubLogo(393), away: 'Brighton', awayShort: 'BHA', awayLogo: clubLogo(331), leg1: 'PENS', leg2: 'FT', aggHome: 1, aggAway: 0, winner: 'home' as const },
+              { id: 'fa-qf-4', home: 'Man City', homeShort: 'MCI', homeLogo: clubLogo(382), away: 'Bournemouth', awayShort: 'BOU', awayLogo: clubLogo(349), leg1: '90m', leg2: 'FT', aggHome: 2, aggAway: 1, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Semi-Finals',
+            ties: [
+              { id: 'fa-sf-1', home: 'Crystal Palace', homeShort: 'CRY', homeLogo: clubLogo(384), away: 'Aston Villa', awayShort: 'AVL', awayLogo: clubLogo(362), leg1: 'Wembley', leg2: 'FT', aggHome: 3, aggAway: 0, winner: 'home' as const },
+              { id: 'fa-sf-2', home: 'Man City', homeShort: 'MCI', homeLogo: clubLogo(382), away: 'Nottingham Forest', awayShort: 'NFO', awayLogo: clubLogo(393), leg1: 'Wembley', leg2: 'FT', aggHome: 2, aggAway: 0, winner: 'home' as const },
+            ],
+          },
+          {
+            name: 'Final',
+            ties: [
+              { id: 'fa-fin', home: 'Crystal Palace', homeShort: 'CRY', homeLogo: clubLogo(384), away: 'Man City', awayShort: 'MCI', awayLogo: clubLogo(382), leg1: 'Wembley Final', leg2: '15:30 UTC', aggHome: null, aggAway: null, winner: null },
+            ],
+          },
+        ],
+      };
+    }
+
+    // Default: UEFA Champions League with full Group/League Phase -> Round of 16 -> QF -> SF -> Final
     return {
-      slug,
-      title,
+      slug: 'champions-league',
+      title: 'UEFA Champions League · Knockout Roadmap',
+      logo: 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png',
       season: '2025/26',
+      groupSummary: [
+        { group: 'League Phase Top 4', teams: ['Liverpool', 'FC Barcelona', 'Arsenal', 'Inter Milan'] },
+        { group: 'Seeded Qualifiers', teams: ['Real Madrid', 'Bayern Munich', 'PSG', 'Borussia Dortmund'] },
+      ],
       rounds: [
+        {
+          name: 'Round of 16',
+          ties: [
+            { id: 'ucl-r16-1', home: 'Real Madrid', homeShort: 'RMA', homeLogo: clubLogo(86), away: 'Atlético Madrid', awayShort: 'ATM', awayLogo: clubLogo(1068), leg1: '2-1', leg2: '0-1', aggHome: 2, aggAway: 2, winner: 'home' as const },
+            { id: 'ucl-r16-2', home: 'Arsenal', homeShort: 'ARS', homeLogo: clubLogo(359), away: 'PSV Eindhoven', awayShort: 'PSV', awayLogo: clubLogo(148), leg1: '7-1', leg2: '2-2', aggHome: 9, aggAway: 3, winner: 'home' as const },
+            { id: 'ucl-r16-3', home: 'PSG', homeShort: 'PSG', homeLogo: clubLogo(160), away: 'Liverpool', awayShort: 'LIV', awayLogo: clubLogo(364), leg1: '0-1', leg2: '1-0', aggHome: 1, aggAway: 1, winner: 'home' as const },
+            { id: 'ucl-r16-4', home: 'Aston Villa', homeShort: 'AVL', homeLogo: clubLogo(362), away: 'Club Brugge', awayShort: 'BRU', awayLogo: clubLogo(570), leg1: '3-1', leg2: '3-0', aggHome: 6, aggAway: 1, winner: 'home' as const },
+            { id: 'ucl-r16-5', home: 'FC Barcelona', homeShort: 'BAR', homeLogo: clubLogo(83), away: 'Benfica', awayShort: 'BEN', awayLogo: clubLogo(1929), leg1: '1-0', leg2: '3-1', aggHome: 4, aggAway: 1, winner: 'home' as const },
+            { id: 'ucl-r16-6', home: 'Borussia Dortmund', homeShort: 'BVB', homeLogo: clubLogo(124), away: 'Lille', awayShort: 'LIL', awayLogo: clubLogo(166), leg1: '1-1', leg2: '2-1', aggHome: 3, aggAway: 2, winner: 'home' as const },
+            { id: 'ucl-r16-7', home: 'Bayern Munich', homeShort: 'BAY', homeLogo: clubLogo(132), away: 'Bayer Leverkusen', awayShort: 'LEV', awayLogo: clubLogo(131), leg1: '3-0', leg2: '2-0', aggHome: 5, aggAway: 0, winner: 'home' as const },
+            { id: 'ucl-r16-8', home: 'Inter Milan', homeShort: 'INT', homeLogo: clubLogo(110), away: 'Feyenoord', awayShort: 'FEY', awayLogo: clubLogo(142), leg1: '2-0', leg2: '2-1', aggHome: 4, aggAway: 1, winner: 'home' as const },
+          ],
+        },
         {
           name: 'Quarter-Finals',
           ties: [
-            { id: 'qf1', home: 'Real Madrid', homeShort: 'RMA', away: 'Arsenal', awayShort: 'ARS', leg1: '1-1', leg2: '2-1', aggHome: 3, aggAway: 2, winner: 'home' as const },
-            { id: 'qf2', home: 'PSG', homeShort: 'PSG', away: 'Aston Villa', awayShort: 'AVL', leg1: '3-1', leg2: '2-2', aggHome: 5, aggAway: 3, winner: 'home' as const },
-            { id: 'qf3', home: 'FC Barcelona', homeShort: 'BAR', away: 'Borussia Dortmund', awayShort: 'BVB', leg1: '2-0', leg2: '1-1', aggHome: 3, aggAway: 1, winner: 'home' as const },
-            { id: 'qf4', home: 'Bayern Munich', homeShort: 'BAY', away: 'Inter Milan', awayShort: 'INT', leg1: '1-2', leg2: '2-2', aggHome: 3, aggAway: 4, winner: 'away' as const },
+            { id: 'qf1', home: 'Arsenal', homeShort: 'ARS', homeLogo: clubLogo(359), away: 'Real Madrid', awayShort: 'RMA', awayLogo: clubLogo(86), leg1: '3-0', leg2: '2-1', aggHome: 5, aggAway: 1, winner: 'home' as const },
+            { id: 'qf2', home: 'PSG', homeShort: 'PSG', homeLogo: clubLogo(160), away: 'Aston Villa', awayShort: 'AVL', awayLogo: clubLogo(362), leg1: '3-1', leg2: '2-3', aggHome: 5, aggAway: 4, winner: 'home' as const },
+            { id: 'qf3', home: 'FC Barcelona', homeShort: 'BAR', homeLogo: clubLogo(83), away: 'Borussia Dortmund', awayShort: 'BVB', awayLogo: clubLogo(124), leg1: '4-0', leg2: '1-3', aggHome: 5, aggAway: 3, winner: 'home' as const },
+            { id: 'qf4', home: 'Bayern Munich', homeShort: 'BAY', homeLogo: clubLogo(132), away: 'Inter Milan', awayShort: 'INT', awayLogo: clubLogo(110), leg1: '1-2', leg2: '2-2', aggHome: 3, aggAway: 4, winner: 'away' as const },
           ],
         },
         {
           name: 'Semi-Finals',
           ties: [
-            { id: 'sf1', home: 'Real Madrid', homeShort: 'RMA', away: 'PSG', awayShort: 'PSG', leg1: '2-2', leg2: '2-1', aggHome: 4, aggAway: 3, winner: 'home' as const },
-            { id: 'sf2', home: 'FC Barcelona', homeShort: 'BAR', away: 'Inter Milan', awayShort: 'INT', leg1: '3-2', leg2: '1-1', aggHome: 4, aggAway: 3, winner: 'home' as const },
+            { id: 'sf1', home: 'Arsenal', homeShort: 'ARS', homeLogo: clubLogo(359), away: 'PSG', awayShort: 'PSG', awayLogo: clubLogo(160), leg1: '0-1', leg2: '1-2', aggHome: 1, aggAway: 3, winner: 'away' as const },
+            { id: 'sf2', home: 'FC Barcelona', homeShort: 'BAR', homeLogo: clubLogo(83), away: 'Inter Milan', awayShort: 'INT', awayLogo: clubLogo(110), leg1: '3-3', leg2: '3-4', aggHome: 6, aggAway: 7, winner: 'away' as const },
           ],
         },
         {
           name: 'Final',
           ties: [
-            { id: 'fin', home: 'Real Madrid', homeShort: 'RMA', away: 'FC Barcelona', awayShort: 'BAR', leg1: 'Final', leg2: '20:00 UTC', aggHome: null, aggAway: null, winner: null },
+            { id: 'fin', home: 'PSG', homeShort: 'PSG', homeLogo: clubLogo(160), away: 'Inter Milan', awayShort: 'INT', awayLogo: clubLogo(110), leg1: 'Munich Final', leg2: '20:00 UTC', aggHome: null, aggAway: null, winner: null },
           ],
         },
       ],

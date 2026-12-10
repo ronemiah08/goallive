@@ -238,44 +238,6 @@ export function classifyCategory(
   const lowerGroup = group.toLowerCase();
   const cUp = country.toUpperCase();
 
-  if (
-    lowerGroup.includes('documentary') ||
-    lowerGroup.includes('science') ||
-    lowerGroup.includes('nature') ||
-    /\b(discovery|national geographic|nat geo|animal planet|history channel|smithsonian|curiosity)\b/.test(lowerName)
-  ) {
-    return 'Documentary';
-  }
-
-  if (
-    lowerGroup.includes('news') ||
-    /\b(bbc news|bbc world|cnn|al jazeera|sky news|euronews|france 24|dw news|cnbc|bloomberg|somoy|jamuna|ekattor|independent tv|channel 24|atn news|dbc news)\b/.test(
-      lowerName
-    )
-  ) {
-    if (cUp === 'BD' || sourcePack === 'bdix-iptv' || sourcePack.includes('playztv') || sourcePack.includes('toffee')) {
-      return /\b(t[\s-]?sports?|gtv|gazi[\s_]?tv)\b/.test(lowerName) ? 'Sports' : 'Bangladesh';
-    }
-    return 'News';
-  }
-
-  if (
-    lowerGroup === 'cn' ||
-    lowerGroup.includes('movie') ||
-    lowerGroup.includes('entertain') ||
-    lowerGroup.includes('music') ||
-    lowerGroup.includes('cinema') ||
-    lowerGroup.includes('vod') ||
-    lowerGroup.includes('drama') ||
-    lowerName.includes('爱奇艺') ||
-    /\b(zee tv|zee bangla|star jalsha|sony entertainment|colors tv|star plus|hbo|movie)\b/.test(lowerName)
-  ) {
-    if (cUp === 'BD' && /\b(zee bangla|star jalsha)\b/.test(lowerName) === false) {
-      return 'Bangladesh';
-    }
-    return 'Entertainment';
-  }
-
   if (sourcePack === 'uk-sports-uhd' || /\b(4k|uhd)\b/.test(lowerName)) {
     if (
       lowerGroup.includes('sport') ||
@@ -301,11 +263,75 @@ export function classifyCategory(
   }
 
   if (
+    lowerGroup.includes('documentary') ||
+    lowerGroup.includes('science') ||
+    lowerGroup.includes('nature') ||
+    /\b(discovery|national geographic|nat geo|animal planet|history channel|smithsonian|curiosity)\b/.test(lowerName)
+  ) {
+    return 'Documentary';
+  }
+
+  if (
+    lowerGroup.includes('kids') ||
+    lowerGroup.includes('cartoon') ||
+    lowerGroup.includes('animation') ||
+    /\b(cartoon network|nickelodeon|nick jr|disney channel|disney jr|boomerang|duronto|pogo|baby tv|cbeebies|cbbc|gulli|spacetoon|mbc 3|mbc3|hungama|sonic nick)\b/.test(
+      lowerName
+    )
+  ) {
+    return 'Kids';
+  }
+
+  if (
+    lowerGroup.includes('movie') ||
+    lowerGroup.includes('cinema') ||
+    lowerGroup.includes('film') ||
+    /\b(movies|movie|cinema|cinemax|hbo|star movies|star gold|sony max|zee cinema|zee action|rotana cinema|rotana aflam|mbc 2|mbc2|mbc max|mbc action|fox movies|b4u movies|colors cineplex|filmy|hollywood|bollywood|movistar cine|canal\+ cine|sky cinema|paramount network|tcm)\b/.test(
+      lowerName
+    )
+  ) {
+    return 'Movies';
+  }
+
+  if (
+    lowerGroup.includes('music') ||
+    /\b(mtv|vh1|trace urban|trace hits|9xm|b4u music|mezzo|stingray|m2o|deluxe music|kiss tv|capital tv|clubbing tv|music box|gaan bangla)\b/.test(
+      lowerName
+    )
+  ) {
+    return 'Music';
+  }
+
+  if (
+    lowerGroup.includes('news') ||
+    /\b(bbc news|bbc world|cnn|al jazeera|sky news|euronews|france 24|dw news|cnbc|bloomberg|fox news|msnbc|ndtv|aaj tak|republic|somoy|jamuna|ekattor|independent tv|channel 24|atn news|dbc news|news 24|alarabiya|al hadath|asharq|trtworld|trt world|nhk world|cgtn|wion)\b/.test(
+      lowerName
+    )
+  ) {
+    return 'News';
+  }
+
+  if (
+    lowerGroup === 'cn' ||
+    lowerGroup.includes('entertain') ||
+    lowerGroup.includes('vod') ||
+    lowerGroup.includes('drama') ||
+    lowerGroup.includes('comedy') ||
+    lowerGroup.includes('series') ||
+    lowerName.includes('爱奇艺') ||
+    /\b(zee tv|zee bangla|star jalsha|sony entertainment|colors tv|star plus|mbc 1|mbc 4|mbc drama|rotana drama|comedy central|tlc|bravo|syfy)\b/.test(
+      lowerName
+    )
+  ) {
+    return 'Entertainment';
+  }
+
+  if (
     cUp === 'BD' ||
     sourcePack === 'bdix-iptv' ||
     lowerGroup.includes('bangladesh') ||
     lowerGroup.includes('bdix') ||
-    /\b(maasranga|atn bangla|atn news|rtv|ntv|channel i|channel 9|my tv|ananda|asian tv|bijoy|duronto|dbc|banglavision|boishakhi|desh tv|btv|ekushey|iscreen)\b/.test(
+    /\b(maasranga|atn bangla|rtv|ntv|channel i|channel 9|my tv|ananda|asian tv|bijoy|dbc|banglavision|boishakhi|desh tv|btv|ekushey|iscreen)\b/.test(
       lowerName
     )
   ) {

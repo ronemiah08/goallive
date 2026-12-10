@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "buildNumber": "100",
+  "apkMirrorUrl": "",
+  "uploadedApkFile": "GoalLive.apk",
+  "uploadedApkSize": 518203,
+  "uploadedApkSha256": "8266c54220785047e0f46b5012308b23ffd1b82b73b4484260ca9dc987811438",
+  "uploadedAt": "2026-12-10T11:59:17.081Z",
+  "releaseNotes": "GoalLive Mobile Android App — Live football scores, 50+ leagues, 3D stadium hero, and 4,690+ Live TV & Sports IPTV channels.",
+  "showMobileApkBanner": true,
+  "appDisplayName": "GoalLive",
+  "supportEmail": "support@goallive.app",
+  "updatedAt": "2026-12-10T11:59:21.972Z"
+}

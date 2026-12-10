@@ -13,12 +13,15 @@ export type ConnectionQualityLabel =
 export type ChannelCategory =
   | 'Sports 4K'
   | 'Sports'
+  | 'Movies'
+  | 'News'
+  | 'Entertainment'
+  | 'Kids'
+  | 'Documentary'
+  | 'Music'
   | 'Bangladesh'
   | 'Middle East'
   | 'India / JioTV'
-  | 'News'
-  | 'Entertainment'
-  | 'Documentary'
   | 'Public TV';
 
 export interface StreamHeaders {

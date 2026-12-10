@@ -16,6 +16,8 @@ import {
 } from './server/brandIdentityService.ts';
 import { footballSourcesService, type FootballSourceId } from './server/footballSourcesService.ts';
 import { goalLiveService } from './server/goalliveService.ts';
+import { ballTrackingService, type TrackerEventType } from './server/ballTrackingService.ts';
+import { sourceIntelligenceService } from './server/sourceIntelligenceService.ts';
 import { channelAggregator } from './server/iptv/channelAggregator.ts';
 import { getIptvOrgMetadata } from './server/iptv/sourceParsers.ts';
 import { iptvService } from './server/iptvService.ts';
@@ -233,6 +235,7 @@ app.get('/api/matches', async (req, res) => {
   const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
   const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
+  await goalLiveService.ensureInitialSyncReady(3500).catch(() => {});
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     await goalLiveService.ensureDateSynced(date).catch(() => {});
   }
@@ -260,12 +263,15 @@ app.get('/api/realtime/health', (_req, res) => {
   });
 });
 
-app.get('/api/matches/stream', (req, res) => {
+app.get('/api/matches/stream', async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
+
+  await goalLiveService.ensureInitialSyncReady(2500).catch(() => {});
+  if (res.writableEnded) return;
 
   const matchIdFilter = typeof req.query.matchId === 'string' ? req.query.matchId : null;
 
@@ -278,7 +284,7 @@ app.get('/api/matches/stream', (req, res) => {
   };
 
   // Send immediate live snapshot upon connection
-  const initialLive = goalLiveService.getMatches({ status: 'live', limit: 24 });
+  const initialLive = goalLiveService.getMatches({ status: 'live', limit: 40 });
   const targetMatch = matchIdFilter
     ? goalLiveService.getMatches({ status: 'all', limit: 250 }).find((m) => m.id === matchIdFilter) || null
     : null;
@@ -351,14 +357,27 @@ app.get('/api/leagues', (_req, res) => {
 });
 
 app.get('/api/leagues/:slug', async (req, res) => {
-  const detail = await goalLiveService.getLeagueDetail(req.params.slug);
+  const season = typeof req.query.season === 'string' ? req.query.season : undefined;
+  const detail = await goalLiveService.getLeagueDetail(req.params.slug, season);
   res.json(detail);
 });
 
 app.get('/api/standings', async (req, res) => {
   const league = typeof req.query.league === 'string' ? req.query.league : 'premier-league';
-  const rows = await goalLiveService.getStandings(league);
-  res.json({ league, rows });
+  const season = typeof req.query.season === 'string' ? req.query.season : undefined;
+  const rows = await goalLiveService.getStandings(league, season);
+  res.json({
+    league,
+    season: season || 'current',
+    availableSeasons: [
+      { value: 'current', label: 'Current (2026/27)' },
+      { value: '2025', label: '2025/26' },
+      { value: '2024', label: '2024/25' },
+      { value: '2023', label: '2023/24' },
+      { value: '2022', label: '2022/23' },
+    ],
+    rows,
+  });
 });
 
 app.get('/api/teams', (req, res) => {
@@ -367,7 +386,8 @@ app.get('/api/teams', (req, res) => {
 });
 
 app.get('/api/teams/:id', async (req, res) => {
-  const detail = await goalLiveService.getTeamById(req.params.id);
+  const season = typeof req.query.season === 'string' ? req.query.season : undefined;
+  const detail = await goalLiveService.getTeamById(req.params.id, season);
   if (!detail) {
     res.status(404).json({ error: 'Club not found' });
     return;
@@ -414,6 +434,71 @@ app.get('/api/matches/:id/tactical', async (req, res) => {
   res.json(pack);
 });
 
+app.get('/api/matches/:id/tracker', async (req, res) => {
+  await goalLiveService.ensureInitialSyncReady();
+  const frame = await ballTrackingService.getFrame(req.params.id);
+  if (!frame) {
+    res.status(404).json({ error: 'Match not found for tracker' });
+    return;
+  }
+  res.json({ frame });
+});
+
+app.get('/api/matches/:id/tracker/stream', async (req, res) => {
+  const matchId = req.params.id;
+  await goalLiveService.ensureInitialSyncReady();
+  const initialFrame = await ballTrackingService.getFrame(matchId);
+  if (!initialFrame) {
+    res.status(404).json({ error: 'Match not found for tracker stream' });
+    return;
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  ballTrackingService.addViewer(matchId);
+  let closed = false;
+
+  const pushFrame = async () => {
+    if (closed) return;
+    try {
+      const frame = await ballTrackingService.getFrame(matchId);
+      if (frame && !closed) {
+        res.write(`data: ${JSON.stringify({ frame })}\n\n`);
+      }
+    } catch {
+      // Keep SSE connection healthy across transient ticks
+    }
+  };
+
+  res.write(`data: ${JSON.stringify({ frame: initialFrame })}\n\n`);
+
+  const tickMs = Math.max(500, Math.min(3000, ballTrackingService.getConfig().tickIntervalMs || 1000));
+  const timer = setInterval(() => {
+    void pushFrame();
+  }, tickMs);
+
+  const keepAlive = setInterval(() => {
+    if (!closed) {
+      res.write(': keepalive\n\n');
+    }
+  }, 20_000);
+
+  req.on('close', () => {
+    closed = true;
+    clearInterval(timer);
+    clearInterval(keepAlive);
+    ballTrackingService.removeViewer(matchId);
+  });
+});
+
+app.get('/api/sources/speed-rank', (_req, res) => {
+  res.json(sourceIntelligenceService.getSummary());
+});
+
 app.post('/api/matches/:id/poll', (req, res) => {
   const { pick, exactScore } = req.body || {};
   const validPick = pick === 'home' || pick === 'draw' || pick === 'away' ? pick : undefined;
@@ -455,8 +540,11 @@ app.get('/api/compare/players', (_req, res) => {
   res.json({ players: editorialService.getComparisonPlayers() });
 });
 
-app.get('/api/competitions/:slug/bracket', (req, res) => {
-  res.json(editorialService.getKnockoutBracket(req.params.slug));
+app.get('/api/competitions/:slug/bracket', async (req, res) => {
+  const seasonParam = typeof req.query.season === 'string' ? Number(req.query.season) : undefined;
+  const validSeason = seasonParam && Number.isFinite(seasonParam) && seasonParam >= 2018 && seasonParam <= 2027 ? seasonParam : undefined;
+  const realBracket = await footballSourcesService.fetchRealKnockoutBracket(req.params.slug, validSeason);
+  res.json(realBracket);
 });
 
 // Live TV & Multi-Source IPTV APIs
@@ -472,15 +560,29 @@ app.get('/api/tv/metadata', (_req, res) => {
   });
 });
 
+app.get('/api/tv/countries', async (_req, res) => {
+  try {
+    const catalog = await channelAggregator.getWorldCountriesCatalog();
+    res.json(catalog);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load world countries' });
+  }
+});
+
 app.get('/api/tv/channels', (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : undefined;
   const category = typeof req.query.category === 'string' ? req.query.category : undefined;
   const country = typeof req.query.country === 'string' ? req.query.country : undefined;
   const pack = typeof req.query.pack === 'string' ? req.query.pack : undefined;
+  const letter = typeof req.query.letter === 'string' ? req.query.letter : undefined;
+  const sort =
+    req.query.sort === 'az' || req.query.sort === 'za' || req.query.sort === 'health'
+      ? req.query.sort
+      : undefined;
   const hlsOnly = req.query.hlsOnly === 'true';
   const limit = req.query.limit ? Number(req.query.limit) : 60;
   const offset = req.query.offset ? Number(req.query.offset) : 0;
-  res.json(iptvService.queryChannels({ q, category, country, pack, hlsOnly, limit, offset }));
+  res.json(iptvService.queryChannels({ q, category, country, pack, letter, sort, hlsOnly, limit, offset }));
 });
 
 app.get('/api/tv/channels/:id', (req, res) => {
@@ -1964,13 +2066,62 @@ app.delete('/api/admin/iptv/references/:id', requireAdmin, (req, res) => {
   res.json({ removed: true, overview: channelAggregator.getAdminOverview() });
 });
 
+app.get('/api/admin/iptv/countries', requireAdmin, async (_req, res) => {
+  try {
+    const catalog = await channelAggregator.getWorldCountriesCatalog();
+    res.json(catalog);
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load world countries' });
+  }
+});
+
+app.post('/api/admin/iptv/countries/:code/import', requireAdmin, async (req, res) => {
+  try {
+    const result = await channelAggregator.importCountryChannels(req.params.code);
+    res.json({ ...result, overview: channelAggregator.getAdminOverview() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to import country channels' });
+  }
+});
+
+app.post('/api/admin/iptv/countries/import-batch', requireAdmin, async (req, res) => {
+  try {
+    const codes = Array.isArray(req.body?.codes)
+      ? req.body.codes.filter((c: unknown): c is string => typeof c === 'string')
+      : [];
+    const result = await channelAggregator.importCountriesBatch(codes);
+    res.json({ ...result, overview: channelAggregator.getAdminOverview() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to batch import countries' });
+  }
+});
+
 app.get('/api/admin/iptv/channels', requireAdmin, (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : undefined;
   const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+  const country = typeof req.query.country === 'string' ? req.query.country : undefined;
+  const letter = typeof req.query.letter === 'string' ? req.query.letter : undefined;
+  const sort =
+    req.query.sort === 'az' || req.query.sort === 'za' || req.query.sort === 'health'
+      ? req.query.sort
+      : undefined;
   const multiSourceOnly = req.query.multiSourceOnly === 'true';
   const workableOnly = req.query.workableOnly === 'true';
-  const limit = req.query.limit ? Number(req.query.limit) : 60;
-  res.json({ channels: channelAggregator.getAdminChannels({ q, category, multiSourceOnly, workableOnly, limit }) });
+  const offset = req.query.offset ? Number(req.query.offset) : 0;
+  const limit = req.query.limit ? Number(req.query.limit) : 80;
+  res.json(
+    channelAggregator.queryAdminChannels({
+      q,
+      category,
+      country,
+      letter,
+      sort,
+      multiSourceOnly,
+      workableOnly,
+      offset,
+      limit,
+    })
+  );
 });
 
 app.post('/api/admin/iptv/channels', requireAdmin, async (req, res) => {
@@ -1998,7 +2149,7 @@ app.post('/api/admin/iptv/channels', requireAdmin, async (req, res) => {
 
 app.put('/api/admin/iptv/channels/:id', requireAdmin, async (req, res) => {
   try {
-    const { name, category, country, group, logo, is_uhd } = req.body || {};
+    const { name, category, country, group, logo, is_uhd, stream_url } = req.body || {};
     const channel = await channelAggregator.updateChannel(req.params.id, {
       name: typeof name === 'string' ? name : undefined,
       category,
@@ -2006,6 +2157,7 @@ app.put('/api/admin/iptv/channels/:id', requireAdmin, async (req, res) => {
       group: typeof group === 'string' ? group : undefined,
       logo: typeof logo === 'string' ? logo : undefined,
       is_uhd: typeof is_uhd === 'boolean' ? is_uhd : undefined,
+      stream_url: typeof stream_url === 'string' ? stream_url : undefined,
     });
     res.json({ channel, overview: channelAggregator.getAdminOverview() });
   } catch (err) {
@@ -2485,6 +2637,96 @@ app.post('/api/admin/streams/scan-dead', requireAdmin, async (_req, res) => {
   res.json({ ok: true, ...summary, channels: streamHealthProber.getChannels(false) });
 });
 
+// Admin Live Ball Tracker Engine & Pluggable External Telemetry Ingestion
+app.get('/api/admin/tracker/overview', requireAdmin, (_req, res) => {
+  res.json(ballTrackingService.getAdminOverview());
+});
+
+app.patch('/api/admin/tracker/config', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const config = ballTrackingService.updateConfig({
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+    tickIntervalMs: body.tickIntervalMs !== undefined ? Number(body.tickIntervalMs) : undefined,
+    showPlayerNames: typeof body.showPlayerNames === 'boolean' ? body.showPlayerNames : undefined,
+    showBallTrail: typeof body.showBallTrail === 'boolean' ? body.showBallTrail : undefined,
+    disabledMatchIds: Array.isArray(body.disabledMatchIds) ? body.disabledMatchIds.map(String) : undefined,
+  });
+  res.json({ ok: true, config, overview: ballTrackingService.getAdminOverview() });
+});
+
+app.post('/api/admin/tracker/event/:matchId', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const validTypes: TrackerEventType[] = [
+    'goal',
+    'yellow_card',
+    'red_card',
+    'corner',
+    'dangerous_attack',
+    'shot',
+    'var',
+    'free_kick',
+    'half_time',
+    'full_time',
+    'kickoff',
+  ];
+  const type = validTypes.includes(body.type) ? (body.type as TrackerEventType) : 'dangerous_attack';
+  const ev = ballTrackingService.triggerAdminEvent(req.params.matchId, {
+    type,
+    side: body.side === 'away' ? 'away' : body.side === 'neutral' ? 'neutral' : 'home',
+    player: typeof body.player === 'string' ? body.player.trim().slice(0, 80) : undefined,
+    title: typeof body.title === 'string' ? body.title.trim().slice(0, 80) : undefined,
+    subtitle: typeof body.subtitle === 'string' ? body.subtitle.trim().slice(0, 120) : undefined,
+  });
+  if (!ev) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  res.json({ ok: true, event: ev });
+});
+
+app.post('/api/admin/tracker/ingest/:matchId', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const result = ballTrackingService.ingestExternalTelemetry(req.params.matchId, body);
+  if (!result) {
+    res.status(404).json({ error: 'Match not found' });
+    return;
+  }
+  res.json(result);
+});
+
+// Admin Real-Time Source Speed Ranking & Polling Intelligence
+app.get('/api/admin/sources/intelligence', requireAdmin, (_req, res) => {
+  res.json(sourceIntelligenceService.getSummary());
+});
+
+app.patch('/api/admin/sources/intelligence', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const config = sourceIntelligenceService.updateConfig({
+    fastPollIntervalSec: body.fastPollIntervalSec !== undefined ? Number(body.fastPollIntervalSec) : undefined,
+    autoPrioritizeFastest: typeof body.autoPrioritizeFastest === 'boolean' ? body.autoPrioritizeFastest : undefined,
+    sourceBoosts: body.sourceBoosts && typeof body.sourceBoosts === 'object' ? body.sourceBoosts : undefined,
+    disabledSources: Array.isArray(body.disabledSources) ? body.disabledSources.map(String) : undefined,
+    allowIsraelInUefaCompetitions:
+      typeof body.allowIsraelInUefaCompetitions === 'boolean' ? body.allowIsraelInUefaCompetitions : undefined,
+  });
+  res.json({ ok: true, config, summary: sourceIntelligenceService.getSummary() });
+});
+
+app.post('/api/admin/sources/boost', requireAdmin, (req, res) => {
+  const { sourceId, delta } = req.body || {};
+  if (typeof sourceId !== 'string' || !sourceId.trim()) {
+    res.status(400).json({ error: 'sourceId is required' });
+    return;
+  }
+  const config = sourceIntelligenceService.boostSource(sourceId.trim(), Number(delta) || 0);
+  res.json({ ok: true, config, summary: sourceIntelligenceService.getSummary() });
+});
+
+app.post('/api/admin/sources/sync-now', requireAdmin, async (_req, res) => {
+  const result = await goalLiveService.forceFastSyncNow();
+  res.json({ ok: true, ...result, summary: sourceIntelligenceService.getSummary() });
+});
+
 // Unmatched API routes return clean JSON 404 instead of SPA HTML
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });
@@ -2556,17 +2798,25 @@ export class ErrorOverlay extends HTMLElement {}
   });
 }
 
-// Connect GoalLive live fixtures feed into the 24/7 Multi-Source Consensus Engine
+// Connect GoalLive REAL live + today's verified fixtures & per-source votes into the 24/7 Multi-Source Consensus Engine
 consensusEngine.registerExternalFeedProvider(() => {
   try {
-    const live = goalLiveService.getMatches({ status: 'live' });
-    return live.slice(0, 6).map((m) => ({
+    const live = goalLiveService.getMatches({ status: 'live', limit: 24 });
+    const today = goalLiveService.getMatches({ status: 'today', limit: 24 });
+    const seen = new Set<string>();
+    const combined = [...live, ...today].filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+    return combined.slice(0, 20).map((m) => ({
       id: m.id,
       league: m.league_name || 'Live Football',
+      leagueSlug: m.league_slug,
       leagueCountry: 'International',
       venue: m.venue || 'Stadium',
       kickoffIso: m.kickoff || new Date().toISOString(),
-      status: m.status || 'LIVE',
+      status: m.status_short || m.status || 'LIVE',
       minute: Number(m.minute || 0),
       homeName: m.home_name,
       awayName: m.away_name,
@@ -2574,9 +2824,36 @@ consensusEngine.registerExternalFeedProvider(() => {
       awayScore: Number(m.away_score ?? 0),
       homeLogo: m.home_logo,
       awayLogo: m.away_logo,
+      sourceVotes: (m.source_votes || []).map((v) => ({
+        sourceId: v.sourceId,
+        sourceName: v.sourceName,
+        homeScore: Number(v.homeScore ?? m.home_score ?? 0),
+        awayScore: Number(v.awayScore ?? m.away_score ?? 0),
+        minute: Number(v.minute ?? m.minute ?? 0),
+        status:
+          v.status === 'finished'
+            ? 'FT'
+            : v.statusShort === 'HT'
+            ? 'HT'
+            : v.status === 'live'
+            ? 'LIVE'
+            : 'SCHEDULED',
+        latencyMs: v.latencyMs || 120,
+        fetchedAt: v.fetchedAt || new Date().toISOString(),
+        isStale: false,
+      })),
     }));
   } catch {
     return [];
+  }
+});
+
+let lastConsensusSyncMs = 0;
+goalLiveService.liveEvents.on('live-update', () => {
+  const now = Date.now();
+  if (now - lastConsensusSyncMs > 6000) {
+    lastConsensusSyncMs = now;
+    void consensusEngine.runConsensusCycle();
   }
 });
 

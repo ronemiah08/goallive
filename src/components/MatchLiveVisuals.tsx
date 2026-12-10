@@ -62,7 +62,7 @@ export function computeLiveClockParts(match: MatchItem, nowMs: number): {
 } {
   const statusShort = (match.status_short || '').toUpperCase();
   const isFinished =
-    ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED', 'CANC', 'PST'].includes(statusShort) ||
+    ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED', 'CANC', 'PST', 'ABD', 'AWD'].includes(statusShort) ||
     match.status === 'finished';
   const isLive = !isFinished && isLiveMatch(match.status_short, match.status);
   const isHalftime = isLive && statusShort === 'HT';
@@ -77,16 +77,21 @@ export function computeLiveClockParts(match: MatchItem, nowMs: number): {
       mainMinute: isHalftime ? 45 : 0,
       addedMinute: null,
       seconds: 0,
-      displayFull: isFinished ? `ENDED · ${statusShort || 'FT'}` : isHalftime ? 'HALF TIME' : match.clock_display || statusShort || 'NS',
-      displayCompact: isFinished ? statusShort || 'FT' : isHalftime ? 'HT' : match.clock_display || statusShort || 'NS',
+      displayFull: isFinished ? `Finished · ${statusShort || 'FT'}` : isHalftime ? 'HALF TIME' : match.clock_display || statusShort || 'NS',
+      displayCompact: isFinished ? 'Finished' : isHalftime ? 'HT' : match.clock_display || statusShort || 'NS',
     };
   }
 
   const syncedAtMs = match.clock_synced_at ? Date.parse(match.clock_synced_at) : NaN;
-  // Cap drift between server polls at 59 seconds so clock never runs away ahead of real upstream updates
-  const elapsedSec = Number.isFinite(syncedAtMs)
+  const kickoffMs = match.kickoff ? Date.parse(match.kickoff) : NaN;
+
+  // Guard against stale feed: if kickoff was > 165 minutes ago and status isn't ET, freeze clock instead of fake counting
+  const staleFeed = Number.isFinite(kickoffMs) && nowMs - kickoffMs > 165 * 60_000 && !isExtraTime;
+  const elapsedSec = staleFeed
+    ? 0
+    : Number.isFinite(syncedAtMs)
     ? Math.max(0, Math.min(59, Math.floor((nowMs - syncedAtMs) / 1000)))
-    : Math.floor((nowMs / 1000) % 60);
+    : 0;
 
   const baseMinute = match.minute ?? (typeof match.clock_seconds === 'number' ? Math.floor(match.clock_seconds / 60) : 1);
   const baseSec =
@@ -95,15 +100,22 @@ export function computeLiveClockParts(match: MatchItem, nowMs: number): {
       : elapsedSec;
 
   const overflowMin = Math.floor(baseSec / 60);
-  const seconds = baseSec % 60;
+  let seconds = baseSec % 60;
 
   let mainMinute = baseMinute;
   let addedMinute = typeof match.added_time === 'number' && match.added_time > 0 ? match.added_time : null;
 
   if (addedMinute !== null) {
-    addedMinute += overflowMin;
+    addedMinute = Math.min(15, addedMinute + overflowMin);
   } else {
     mainMinute += overflowMin;
+  }
+
+  // Strictly cap extrapolation at real regulation boundaries (45' in 1H, 90' in 2H, 120' in ET)
+  const capMinute = isExtraTime ? 120 : statusShort === '1H' ? 45 : 90;
+  if (addedMinute === null && mainMinute >= capMinute) {
+    mainMinute = capMinute;
+    seconds = 0;
   }
 
   const isStoppage = addedMinute !== null && addedMinute > 0;
@@ -458,3 +470,85 @@ export const LiveEventAnimationBanner: React.FC<{
     </AnimatePresence>
   );
 };
+
+/**
+ * Global floating 3D "GOAL!" Celebration Popup Overlay.
+ * Triggered automatically whenever a live match emits a fresh goal event.
+ */
+export const GoalCelebrationOverlay: React.FC<{
+  event: LiveMatchEventAlert | null;
+  onDismiss: () => void;
+  onOpenMatch: (matchId: string) => void;
+}> = ({ event, onDismiss, onOpenMatch }) => {
+  useEffect(() => {
+    if (!event) return;
+    const t = window.setTimeout(onDismiss, 6500);
+    return () => window.clearTimeout(t);
+  }, [event, onDismiss]);
+
+  return (
+    <AnimatePresence>
+      {event && (
+        <motion.div
+          key={event.id}
+          initial={{ opacity: 0, y: -36, scale: 0.88 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -24, scale: 0.92 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+          className="fixed left-1/2 top-16 z-[70] w-[min(92vw,420px)] -translate-x-1/2 sm:top-20"
+        >
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              onOpenMatch(event.matchId);
+              onDismiss();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenMatch(event.matchId);
+                onDismiss();
+              }
+            }}
+            className="gl-goal-pop relative cursor-pointer overflow-hidden rounded-2xl border-2 border-[#22C55E]/70 bg-gradient-to-br from-[#0B1220]/95 via-[#0F241A]/95 to-[#0B1220]/95 p-4 text-white shadow-[0_24px_60px_-14px_rgba(34,197,94,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] backdrop-blur-xl"
+          >
+            <div
+              aria-hidden="true"
+              className="gl-goal-shimmer pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-[#22C55E]/20 to-transparent"
+            />
+            <div className="relative z-10 flex items-center gap-3.5">
+              <div className="relative grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#22C55E] to-emerald-600 text-[#07130C] shadow-[0_0_24px_rgba(34,197,94,0.75)]">
+                <span className="absolute inset-0 animate-ping rounded-2xl bg-[#22C55E]/40" />
+                <Flame className="relative h-6 w-6 fill-current" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-heading text-base font-black uppercase tracking-widest text-[#22C55E] drop-shadow-[0_0_10px_rgba(34,197,94,0.7)]">
+                    GOAL!
+                  </span>
+                  {event.minute !== null && event.minute > 0 && (
+                    <span className="rounded-md bg-[#22C55E]/20 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[#22C55E] tabular-nums">
+                      {event.minute}
+                      {event.added_time ? `+${event.added_time}` : ''}&apos;
+                    </span>
+                  )}
+                  {event.scoreLine && (
+                    <span className="ml-auto rounded-lg border border-white/15 bg-black/50 px-2 py-0.5 font-heading text-sm font-black text-white tabular-nums">
+                      {event.scoreLine}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 truncate font-heading text-sm font-extrabold text-white">
+                  {event.teamName || event.title}
+                </p>
+                <p className="truncate text-xs text-white/75">{event.detail}</p>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+

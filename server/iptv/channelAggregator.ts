@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isBlockedCountry, isBlockedTvChannel } from '../blockedContent.ts';
 import { CUSTOM_MENA_VERIFIED_M3U } from '../data/customMenaM3u.ts';
 import { CUSTOM_PLAYZTV_ISCREEN_M3U } from '../data/customPlayzTvM3u.ts';
 import { CUSTOM_UK_SPORTS_M3U } from '../data/customSportsM3u.ts';
@@ -7,6 +8,7 @@ import { assertSafePublicHttpUrl } from '../security.ts';
 import {
   buildIdentitySignature,
   chooseBetterCanonicalName,
+  detectStreamProtocol,
   findCandidateDuplicates,
   inferEntryCategory,
   inferLeagues,
@@ -20,7 +22,15 @@ import {
   computeStreamHealthScore,
   DEFAULT_HEALTH_CONFIG,
 } from './healthMonitor.ts';
-import { cleanTrackedSourceUrl, isAdultChannelEntry, parseM3uEntries, scanAndImportRepository, type XmlTvChannelMeta } from './sourceParsers.ts';
+import {
+  cleanTrackedSourceUrl,
+  ensureIptvOrgCountriesLoaded,
+  getIptvOrgMetadata,
+  isAdultChannelEntry,
+  parseM3uEntries,
+  scanAndImportRepository,
+  type XmlTvChannelMeta,
+} from './sourceParsers.ts';
 import type {
   ChannelCategory,
   ConnectionQualityLabel,
@@ -35,16 +45,20 @@ import type {
   StreamSourceRecord,
   UnifiedChannelRecord,
 } from './types.ts';
+import { isoCodeToFlag, WORLD_COUNTRIES_FALLBACK, WORLD_COUNTRY_NAME_BY_CODE } from './worldCountries.ts';
 
 const VALID_CHANNEL_CATEGORIES: ChannelCategory[] = [
   'Sports 4K',
   'Sports',
+  'Movies',
+  'News',
+  'Entertainment',
+  'Kids',
+  'Documentary',
+  'Music',
   'Bangladesh',
   'Middle East',
   'India / JioTV',
-  'News',
-  'Entertainment',
-  'Documentary',
   'Public TV',
 ];
 
@@ -1691,6 +1705,7 @@ export class MultiSourceChannelEngine {
       group?: string;
       logo?: string;
       is_uhd?: boolean;
+      stream_url?: string;
     }
   ) {
     const ch = this.channelsById.get(channelId);
@@ -1698,8 +1713,8 @@ export class MultiSourceChannelEngine {
 
     const nextName = typeof patch.name === 'string' && patch.name.trim() ? patch.name.trim().slice(0, 120) : ch.canonicalName;
     const nextGroup = typeof patch.group === 'string' && patch.group.trim() ? patch.group.trim().slice(0, 80) : ch.group;
-    if (isAdultChannelEntry(nextName, nextGroup, '')) {
-      throw new Error('Adult / 18+ channel names or groups are strictly blocked.');
+    if (isAdultChannelEntry(nextName, nextGroup, typeof patch.stream_url === 'string' ? patch.stream_url : '')) {
+      throw new Error('Adult / 18+ channel names, groups, or URLs are strictly blocked.');
     }
 
     const ov: ChannelOverride = { ...(this.channelOverrides[ch.id] || {}) };
@@ -1717,7 +1732,8 @@ export class MultiSourceChannelEngine {
       ov.group = nextGroup;
     }
     if (typeof patch.country === 'string') {
-      ov.country = patch.country.trim().toUpperCase().slice(0, 2);
+      const cleanCountry = patch.country.trim().toUpperCase().slice(0, 2);
+      ov.country = cleanCountry === 'UK' ? 'GB' : cleanCountry;
     }
     if (typeof patch.logo === 'string') {
       const trimmedLogo = patch.logo.trim();
@@ -1734,9 +1750,59 @@ export class MultiSourceChannelEngine {
 
     this.channelOverrides[ch.id] = ov;
     this.applyChannelOverride(ch);
+
+    if (typeof patch.stream_url === 'string' && patch.stream_url.trim()) {
+      const parsedStream = await assertSafePublicHttpUrl(patch.stream_url.trim());
+      const nextUrl = parsedStream.toString();
+      const existingSrc = ch.sourceIds
+        .map((sid) => this.sourcesById.get(sid))
+        .find((s) => s && !s.removedFromSource && s.streamUrl.trim() === nextUrl);
+
+      if (existingSrc) {
+        existingSrc.disabled = false;
+        existingSrc.priority = Math.max(existingSrc.priority, 90);
+        this.sourceOverrides[existingSrc.id] = { priority: existingSrc.priority, disabled: false };
+        this.preferredSourcesByChannel[ch.id] = existingSrc.id;
+        ch.preferredSourceId = existingSrc.id;
+        ch.activeSourceId = existingSrc.id;
+      } else {
+        const manualSourceId = slugId(`custom-manual::${nextUrl}`);
+        this.manualMerges[manualSourceId] = ch.id;
+        const entry: RawDiscoveredEntry = {
+          originalName: ch.canonicalName,
+          streamUrl: nextUrl,
+          logo: ch.logo,
+          country: ch.country,
+          language: ch.language || '',
+          group: ch.group || ch.category,
+          epgId: ch.epgId || '',
+          repositoryId: 'custom-manual',
+          repositoryName: 'Manual Admin Channel',
+          repositoryUrl: 'manual://admin',
+          playlistRef: 'manual',
+          protocolHint: detectStreamProtocol(nextUrl),
+          explicitCategory: ch.category,
+        };
+        this.customChannels = [entry, ...this.customChannels.filter((e) => e.streamUrl.trim() !== nextUrl)];
+        this.ingestEntries([entry]);
+        const newSrc = this.sourcesByUrl.get(nextUrl);
+        if (newSrc) {
+          newSrc.disabled = false;
+          newSrc.priority = 95;
+          newSrc.healthScore = computeStreamHealthScore(newSrc);
+          this.sourceOverrides[newSrc.id] = { priority: 95, disabled: false };
+          this.preferredSourcesByChannel[ch.id] = newSrc.id;
+          ch.preferredSourceId = newSrc.id;
+          ch.activeSourceId = newSrc.id;
+        }
+      }
+      this.recomputeActiveSourceForChannel(ch);
+    }
+
     this.schedulePersist();
     return {
       ...ch,
+      publicChannel: this.toPublicChannel(ch),
       sources: this.getRankedSourcesForChannel(ch.id),
     };
   }
@@ -1896,12 +1962,20 @@ export class MultiSourceChannelEngine {
     };
   }
 
+  private getAlphaBucket(name: string): string {
+    const first = (name || '').trim().charAt(0).toUpperCase();
+    if (first >= 'A' && first <= 'Z') return first;
+    return '0-9';
+  }
+
   public queryChannels(params: {
     q?: string;
     category?: string;
     country?: string;
     pack?: string;
     hlsOnly?: boolean;
+    letter?: string;
+    sort?: 'health' | 'az' | 'za';
     limit?: number;
     offset?: number;
   }) {
@@ -1909,8 +1983,13 @@ export class MultiSourceChannelEngine {
     const cat = (params.category || '').trim().toLowerCase();
     const country = (params.country || '').trim().toUpperCase();
     const pack = (params.pack || '').trim();
+    const letter = (params.letter || '').trim().toUpperCase();
+    const sortMode: 'health' | 'az' | 'za' =
+      params.sort === 'az' || params.sort === 'za' ? params.sort : 'health';
 
-    let filtered = this.channels.filter((c) => c.active);
+    let filtered = this.channels.filter(
+      (c) => c.active && !isBlockedTvChannel({ name: c.canonicalName, country_code: c.country, group: c.group })
+    );
 
     if (pack && pack !== 'all') {
       filtered = filtered.filter((c) =>
@@ -1995,8 +2074,8 @@ export class MultiSourceChannelEngine {
       );
     }
 
-    // When browsing (not searching for an exact channel), hide confirmed all-offline channels if workable ones exist
-    if (!q) {
+    // When browsing in health mode (not A-Z directory mode and not searching), hide confirmed all-offline channels if workable ones exist
+    if (!q && sortMode === 'health' && !letter) {
       const workable = filtered.filter((c) => {
         const enabled = c.sourceIds
           .map((sid) => this.sourcesById.get(sid))
@@ -2010,7 +2089,17 @@ export class MultiSourceChannelEngine {
       }
     }
 
-    // Prioritize freshly verified healthy channels strictly above unchecked and offline channels
+    // Compute A-Z letter bucket counts BEFORE applying letter filter
+    const letterCounts: Record<string, number> = {};
+    for (const c of filtered) {
+      const bucket = this.getAlphaBucket(c.canonicalName);
+      letterCounts[bucket] = (letterCounts[bucket] || 0) + 1;
+    }
+
+    if (letter && letter !== 'ALL') {
+      filtered = filtered.filter((c) => this.getAlphaBucket(c.canonicalName) === letter);
+    }
+
     const nowMs = Date.now();
     const statusWeight = (s?: StreamSourceRecord | null) => {
       if (!s) return -100;
@@ -2030,7 +2119,14 @@ export class MultiSourceChannelEngine {
         .filter((s): s is StreamSourceRecord => Boolean(s && !s.disabled && !s.removedFromSource));
       return enabled.length === 0 || enabled.every((s) => Boolean(s.lastCheckedAt) && s.healthStatus === 'offline');
     };
+
     const sorted = [...filtered].sort((a, b) => {
+      if (sortMode === 'az') {
+        return a.canonicalName.localeCompare(b.canonicalName, undefined, { sensitivity: 'base', numeric: true });
+      }
+      if (sortMode === 'za') {
+        return b.canonicalName.localeCompare(a.canonicalName, undefined, { sensitivity: 'base', numeric: true });
+      }
       if (qNorm) {
         const relScore = (c: UnifiedChannelRecord) => {
           const n = c.canonicalName.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
@@ -2047,7 +2143,6 @@ export class MultiSourceChannelEngine {
         const diff = relScore(b) - relScore(a);
         if (diff !== 0) return diff;
       }
-      // Honor explicit admin move/pin ordering when browsing
       const aOrd = typeof a.manualOrder === 'number' ? a.manualOrder : Number.POSITIVE_INFINITY;
       const bOrd = typeof b.manualOrder === 'number' ? b.manualOrder : Number.POSITIVE_INFINITY;
       if (aOrd !== bOrd) return aOrd - bOrd;
@@ -2064,22 +2159,33 @@ export class MultiSourceChannelEngine {
     for (const c of this.channels) {
       if (!c.active) continue;
       catMap.set(c.category, (catMap.get(c.category) || 0) + 1);
-      if (c.country) countryMap.set(c.country, (countryMap.get(c.country) || 0) + 1);
+      if (c.country) {
+        const normalizedCode = c.country.toUpperCase() === 'UK' ? 'GB' : c.country.toUpperCase();
+        countryMap.set(normalizedCode, (countryMap.get(normalizedCode) || 0) + 1);
+      }
     }
 
-    const limit = Math.min(Math.max(params.limit || 60, 1), 200);
+    const limit = Math.min(Math.max(params.limit || 60, 1), 500);
     const offset = Math.max(params.offset || 0, 0);
 
     return {
       channels: sorted.slice(offset, offset + limit).map((c) => this.toPublicChannel(c)),
       total: sorted.length,
+      letterCounts,
       categories: Array.from(catMap.entries())
         .map(([name, count]) => ({ name, count }))
         .sort((a, b) => b.count - a.count),
       countries: Array.from(countryMap.entries())
-        .map(([code, count]) => ({ code, count }))
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 40),
+        .map(([code, count]) => {
+          const meta = WORLD_COUNTRY_NAME_BY_CODE.get(code);
+          return {
+            code,
+            name: meta?.name || code,
+            flag: meta?.flag || isoCodeToFlag(code),
+            count,
+          };
+        })
+        .sort((a, b) => b.count - a.count),
       packs: this.getRepositories().map((r) => ({
         id: r.id,
         name: r.name,
@@ -2772,21 +2878,34 @@ export class MultiSourceChannelEngine {
     };
   }
 
-  public getAdminChannels(params: {
+  public queryAdminChannels(params: {
     q?: string;
     category?: string;
+    country?: string;
+    letter?: string;
+    sort?: 'health' | 'az' | 'za';
     multiSourceOnly?: boolean;
     workableOnly?: boolean;
+    offset?: number;
     limit?: number;
   }) {
     const q = (params.q || '').trim().toLowerCase();
     const cat = (params.category || '').trim().toLowerCase();
+    const country = (params.country || '').trim().toUpperCase();
+    const letter = (params.letter || '').trim().toUpperCase();
+    const sortMode: 'health' | 'az' | 'za' =
+      params.sort === 'az' || params.sort === 'za' ? params.sort : 'health';
+
     let list = this.channels.filter((c) => c.active);
     if (params.multiSourceOnly) {
       list = list.filter((c) => c.sourceIds.length > 1);
     }
-    if (cat && cat !== 'all') {
-      list = list.filter((c) => c.category.toLowerCase() === cat || c.group.toLowerCase() === cat);
+    if (country && country !== 'ALL') {
+      if (country === 'GB' || country === 'UK') {
+        list = list.filter((c) => c.country.toUpperCase() === 'GB' || c.country.toUpperCase() === 'UK');
+      } else {
+        list = list.filter((c) => c.country.toUpperCase() === country);
+      }
     }
     if (params.workableOnly) {
       list = list.filter((c) =>
@@ -2796,6 +2915,20 @@ export class MultiSourceChannelEngine {
         })
       );
     }
+
+    const categoryCounts: Record<string, number> = {};
+    for (const c of list) {
+      categoryCounts[c.category] = (categoryCounts[c.category] || 0) + 1;
+    }
+
+    if (cat && cat !== 'all') {
+      if (cat === 'sports-all') {
+        list = list.filter((c) => c.category === 'Sports' || c.category === 'Sports 4K');
+      } else {
+        list = list.filter((c) => c.category.toLowerCase() === cat || c.group.toLowerCase() === cat);
+      }
+    }
+
     if (q) {
       list = list.filter(
         (c) =>
@@ -2807,7 +2940,23 @@ export class MultiSourceChannelEngine {
       );
     }
 
+    const letterCounts: Record<string, number> = {};
+    for (const c of list) {
+      const bucket = this.getAlphaBucket(c.canonicalName);
+      letterCounts[bucket] = (letterCounts[bucket] || 0) + 1;
+    }
+
+    if (letter && letter !== 'ALL') {
+      list = list.filter((c) => this.getAlphaBucket(c.canonicalName) === letter);
+    }
+
     list.sort((a, b) => {
+      if (sortMode === 'az') {
+        return a.canonicalName.localeCompare(b.canonicalName, undefined, { sensitivity: 'base', numeric: true });
+      }
+      if (sortMode === 'za') {
+        return b.canonicalName.localeCompare(a.canonicalName, undefined, { sensitivity: 'base', numeric: true });
+      }
       const aOrd = typeof a.manualOrder === 'number' ? a.manualOrder : Number.POSITIVE_INFINITY;
       const bOrd = typeof b.manualOrder === 'number' ? b.manualOrder : Number.POSITIVE_INFINITY;
       if (aOrd !== bOrd) return aOrd - bOrd;
@@ -2819,12 +2968,224 @@ export class MultiSourceChannelEngine {
       if (aHealthy !== bHealthy) return bHealthy - aHealthy;
       return b.sourceIds.length - a.sourceIds.length;
     });
-    const limit = Math.min(Math.max(params.limit || 60, 1), 200);
 
-    return list.slice(0, limit).map((ch) => ({
-      ...ch,
-      sources: this.getRankedSourcesForChannel(ch.id),
+    const total = list.length;
+    const offset = Math.max(params.offset || 0, 0);
+    const limit = Math.min(Math.max(params.limit || 80, 1), 500);
+
+    return {
+      channels: list.slice(offset, offset + limit).map((ch) => ({
+        ...ch,
+        sources: this.getRankedSourcesForChannel(ch.id),
+      })),
+      total,
+      letterCounts,
+      categoryCounts,
+    };
+  }
+
+  public getAdminChannels(params: {
+    q?: string;
+    category?: string;
+    country?: string;
+    letter?: string;
+    sort?: 'health' | 'az' | 'za';
+    multiSourceOnly?: boolean;
+    workableOnly?: boolean;
+    offset?: number;
+    limit?: number;
+  }) {
+    return this.queryAdminChannels(params).channels;
+  }
+
+  public async getWorldCountriesCatalog() {
+    const liveCountries = await ensureIptvOrgCountriesLoaded().catch(() => getIptvOrgMetadata().countries);
+    const countryMap = new Map<
+      string,
+      {
+        code: string;
+        name: string;
+        flag: string;
+        totalChannels: number;
+        categories: Record<string, number>;
+      }
+    >();
+
+    for (const seed of WORLD_COUNTRIES_FALLBACK) {
+      countryMap.set(seed.code, {
+        code: seed.code,
+        name: seed.name,
+        flag: seed.flag,
+        totalChannels: 0,
+        categories: {},
+      });
+    }
+
+    for (const c of liveCountries) {
+      const code = c.code.toUpperCase() === 'UK' ? 'GB' : c.code.toUpperCase();
+      if (!/^[A-Z]{2}$/.test(code) || isBlockedCountry(c.name, code)) continue;
+      if (!countryMap.has(code)) {
+        countryMap.set(code, {
+          code,
+          name: c.name,
+          flag: c.flag || isoCodeToFlag(code),
+          totalChannels: 0,
+          categories: {},
+        });
+      }
+    }
+
+    for (const ch of this.channels) {
+      if (!ch.active) continue;
+      if (isBlockedTvChannel({ name: ch.canonicalName, country_code: ch.country, group: ch.group })) continue;
+      const rawCode = (ch.country || '').trim().toUpperCase();
+      if (!rawCode) continue;
+      const code = rawCode === 'UK' ? 'GB' : rawCode.slice(0, 2);
+      if (!/^[A-Z]{2}$/.test(code) || isBlockedCountry(null, code)) continue;
+      let entry = countryMap.get(code);
+      if (!entry) {
+        entry = {
+          code,
+          name: WORLD_COUNTRY_NAME_BY_CODE.get(code)?.name || code,
+          flag: isoCodeToFlag(code),
+          totalChannels: 0,
+          categories: {},
+        };
+        countryMap.set(code, entry);
+      }
+      entry.totalChannels += 1;
+      entry.categories[ch.category] = (entry.categories[ch.category] || 0) + 1;
+    }
+
+    const countries = Array.from(countryMap.values())
+      .filter((c) => !isBlockedCountry(c.name, c.code))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const totalActiveChannels = this.channels.filter((c) => c.active).length;
+    const populatedCountriesCount = countries.filter((c) => c.totalChannels > 0).length;
+
+    return {
+      countries,
+      totalCountries: countries.length,
+      populatedCountriesCount,
+      totalActiveChannels,
+      categories: VALID_CHANNEL_CATEGORIES,
+    };
+  }
+
+  public async importCountryChannels(countryCodeRaw: string) {
+    const normalizedInput = String(countryCodeRaw || '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(normalizedInput)) {
+      throw new Error('Country code must be a valid 2-letter ISO code (e.g., BD, US, GB, IN, SA)');
+    }
+    const isoCode = normalizedInput === 'UK' ? 'GB' : normalizedInput;
+    const iptvOrgCode = isoCode === 'GB' ? 'uk' : isoCode.toLowerCase();
+    const playlistUrl = `https://iptv-org.github.io/iptv/countries/${iptvOrgCode}.m3u`;
+    const countryMeta = WORLD_COUNTRY_NAME_BY_CODE.get(isoCode);
+    const countryName = countryMeta?.name || isoCode;
+    const repoId = `iptv-org-country-${iptvOrgCode}`;
+
+    const res = await fetch(playlistUrl, {
+      headers: { 'User-Agent': 'GoalLive-Aggregator/2.0', Accept: '*/*' },
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    if (!res.ok) {
+      throw new Error(`No public IPTV-Org country playlist available for ${countryName} (${isoCode}) [HTTP ${res.status}]`);
+    }
+
+    const rawM3u = await res.text();
+    const parsedEntries = parseM3uEntries(rawM3u, {
+      repositoryId: repoId,
+      repositoryName: `IPTV-Org ${countryName}`,
+      repositoryUrl: playlistUrl,
+      playlistRef: `countries/${iptvOrgCode}.m3u`,
+      defaultCountry: isoCode,
+    }).map((entry) => ({
+      ...entry,
+      country: isoCode,
     }));
+
+    const beforeCount = this.channels.filter((c) => c.active && c.country.toUpperCase() === isoCode).length;
+    if (parsedEntries.length > 0) {
+      this.ingestEntries(parsedEntries);
+      this.schedulePersist();
+    }
+
+    const countryChannels = this.channels.filter((c) => c.active && c.country.toUpperCase() === isoCode);
+    const categoryCounts: Record<string, number> = {};
+    for (const ch of countryChannels) {
+      categoryCounts[ch.category] = (categoryCounts[ch.category] || 0) + 1;
+    }
+
+    return {
+      code: isoCode,
+      name: countryName,
+      flag: countryMeta?.flag || isoCodeToFlag(isoCode),
+      playlistUrl,
+      totalParsed: parsedEntries.length,
+      addedChannels: Math.max(0, countryChannels.length - beforeCount),
+      totalCountryChannels: countryChannels.length,
+      categoryCounts,
+    };
+  }
+
+  public async importCountriesBatch(countryCodes: string[]) {
+    const uniqueCodes = Array.from(
+      new Set(
+        countryCodes
+          .map((c) => String(c || '').trim().toUpperCase())
+          .filter((c) => /^[A-Z]{2}$/.test(c))
+      )
+    ).slice(0, 25);
+
+    if (uniqueCodes.length === 0) {
+      throw new Error('Provide at least one valid 2-letter country code');
+    }
+
+    const results: Array<{
+      code: string;
+      name: string;
+      ok: boolean;
+      addedChannels: number;
+      totalCountryChannels: number;
+      error?: string;
+    }> = [];
+
+    let idx = 0;
+    const workerCount = Math.min(4, uniqueCodes.length);
+    const runWorker = async () => {
+      while (idx < uniqueCodes.length) {
+        const code = uniqueCodes[idx++];
+        try {
+          const imported = await this.importCountryChannels(code);
+          results.push({
+            code: imported.code,
+            name: imported.name,
+            ok: true,
+            addedChannels: imported.addedChannels,
+            totalCountryChannels: imported.totalCountryChannels,
+          });
+        } catch (err) {
+          results.push({
+            code,
+            name: WORLD_COUNTRY_NAME_BY_CODE.get(code)?.name || code,
+            ok: false,
+            addedChannels: 0,
+            totalCountryChannels: 0,
+            error: err instanceof Error ? err.message : 'Import failed',
+          });
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+    return {
+      requested: uniqueCodes.length,
+      succeeded: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      totalAddedChannels: results.reduce((sum, r) => sum + r.addedChannels, 0),
+      results,
+    };
   }
 
   public getDuplicateGroupsAndCandidates(): {

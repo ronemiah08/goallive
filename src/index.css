@@ -143,18 +143,80 @@
 
 .bento-tile {
   border-radius: var(--radius);
-  background-color: hsl(var(--card) / 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: linear-gradient(155deg, hsl(var(--card) / 0.94), hsl(222 44% 9% / 0.88));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 30px -18px rgba(0, 0, 0, 0.72),
+    0 2px 6px rgba(0, 0, 0, 0.25);
   position: relative;
   overflow: hidden;
   min-width: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease, box-shadow 220ms ease;
 }
 
 .light .bento-tile {
-  background-color: rgba(255, 255, 255, 0.96);
-  border: 1px solid #d7e0eb;
-  box-shadow: inset 0 1px 0 #ffffff, 0 8px 24px -16px rgba(15, 23, 42, 0.12);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.98), rgba(244, 248, 253, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 10px 26px -14px rgba(15, 23, 42, 0.16),
+    0 2px 6px -2px rgba(15, 23, 42, 0.06);
+}
+
+.card-3d {
+  transform: perspective(1000px) translateZ(0);
+  will-change: transform;
+}
+
+.card-3d:hover {
+  transform: perspective(1000px) translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 36px -16px rgba(0, 0, 0, 0.75),
+    0 0 0 1px hsl(var(--primary) / 0.24);
+}
+
+.light .card-3d:hover {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 16px 32px -14px rgba(15, 23, 42, 0.2),
+    0 0 0 1px hsl(var(--primary) / 0.3);
+}
+
+.logo-3d {
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.36)) drop-shadow(0 3px 6px rgba(15, 23, 42, 0.2));
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), filter 260ms ease;
+}
+
+.light .logo-3d {
+  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.26)) drop-shadow(0 0 1px rgba(15, 23, 42, 0.22));
+}
+
+/* High-contrast luminous crest plate so dark badges (UEFA Europa/Conference, Juventus, Saudi Pro League, Spurs) AND bright badges stay razor-sharp in both Night & Day modes */
+.crest-plate {
+  background: linear-gradient(155deg, rgba(248, 250, 252, 0.96), rgba(226, 232, 240, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 5px 14px -5px rgba(0, 0, 0, 0.68);
+}
+
+.light .crest-plate {
+  background: linear-gradient(155deg, #ffffff, #edf2f7);
+  border: 1px solid rgba(148, 163, 184, 0.44);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 4px 10px -5px rgba(15, 23, 42, 0.18);
+}
+
+.group:hover .logo-3d,
+.logo-3d:hover {
+  transform: translateY(-2px) scale(1.06);
 }
 
 .tabular-nums {
@@ -302,11 +364,62 @@ button:focus-visible {
   animation: gl-football-shadow 0.8s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
 }
 
+@keyframes gl-logo-slide {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gl-goal-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.86);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gl-goal-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.gl-logo-slide {
+  animation: gl-logo-slide 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.gl-goal-pop {
+  animation: gl-goal-pop 460ms cubic-bezier(0.18, 0.89, 0.32, 1.18) both;
+}
+
+.gl-goal-shimmer {
+  background-size: 200% auto;
+  animation: gl-goal-shimmer 2.4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .live-dot,
   .gl-football-spin,
   .gl-football-bounce,
-  .gl-football-shadow {
+  .gl-football-shadow,
+  .gl-logo-slide,
+  .gl-goal-pop,
+  .gl-goal-shimmer {
     animation: none;
   }
 }

@@ -31,7 +31,9 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { isNativeApp, syncStatusBarTheme } from '../lib/nativeRuntime';
 import { CommandSearchModal } from './CommandSearchModal';
+import { GoalCelebrationOverlay } from './MatchLiveVisuals';
 import { Wordmark } from './Wordmark';
+import type { LiveMatchEventAlert } from '../types';
 
 export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -43,11 +45,12 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     account,
     adminToken,
     signOutUser,
+    favorites,
     matchAlerts,
     liveNotifications,
     unreadNotifications,
     dismissLiveNotification,
-    pinnedMatchIds,
+    liveMatchesById,
   } = useApp();
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -56,8 +59,36 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   const [cmdOpen, setCmdOpen] = useState(false);
   const [iosModalOpen, setIosModalOpen] = useState(false);
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
+  const [activeGoalPopup, setActiveGoalPopup] = useState<LiveMatchEventAlert | null>(null);
+  const seenGoalIdsRef = React.useRef<Set<string>>(new Set());
   const location = useLocation();
   const navigate = useNavigate();
+
+  // Strictly show GOAL popup ONLY for matches the user explicitly marked with Bell (Alarm) or Star (Favorite)
+  useEffect(() => {
+    const trackedMatchIds = new Set<string>([
+      ...(matchAlerts || []).map((a) => a.matchId),
+      ...(favorites?.matches || []),
+    ]);
+    const matches = Object.values(liveMatchesById || {});
+    for (const m of matches) {
+      const ev = m?.last_event;
+      if (!ev || ev.type !== 'goal' || !ev.id) continue;
+      if (!trackedMatchIds.has(m.id)) {
+        // Silently mark untracked goals as seen so global popups NEVER appear for untracked matches
+        seenGoalIdsRef.current.add(ev.id);
+        continue;
+      }
+      if (!seenGoalIdsRef.current.has(ev.id)) {
+        seenGoalIdsRef.current.add(ev.id);
+        const ageMs = ev.timestamp ? Date.now() - Date.parse(ev.timestamp) : 0;
+        if (Number.isFinite(ageMs) && ageMs < 90_000) {
+          setActiveGoalPopup(ev);
+          break;
+        }
+      }
+    }
+  }, [liveMatchesById, matchAlerts, favorites?.matches]);
 
   useEffect(() => {
     syncStatusBarTheme(theme);
@@ -260,17 +291,6 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                 </kbd>
               </span>
             </button>
-
-            {pinnedMatchIds.length > 0 && (
-              <Link
-                to="/multi-match"
-                title="Open Multi-Match Split Tracker"
-                className="relative hidden h-10 items-center gap-1 rounded-lg border border-[#3B82F6]/50 bg-[#3B82F6]/15 px-2.5 text-xs font-bold text-[#3B82F6] transition hover:bg-[#3B82F6] hover:text-white lg:inline-flex"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span className="tabular-nums">{pinnedMatchIds.length}</span>
-              </Link>
-            )}
 
             <Link
               to="/notifications"
@@ -634,6 +654,12 @@ export const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       )}
       {/* Ctrl+K Global Command Search Modal */}
       <CommandSearchModal open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      {/* Global 3D Live GOAL Celebration Popup */}
+      <GoalCelebrationOverlay
+        event={activeGoalPopup}
+        onDismiss={() => setActiveGoalPopup(null)}
+        onOpenMatch={(id) => navigate(`/matches/${id}`)}
+      />
     </div>
   );
 };

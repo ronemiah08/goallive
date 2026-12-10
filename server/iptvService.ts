@@ -21,6 +21,8 @@ class IptvCatalogFacade {
     country?: string;
     pack?: string;
     hlsOnly?: boolean;
+    letter?: string;
+    sort?: 'health' | 'az' | 'za';
     limit?: number;
     offset?: number;
   }) {

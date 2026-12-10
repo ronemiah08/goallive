@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Globe, Play, Star, Trophy, Tv } from 'lucide-react';
+import { Calendar, ChevronDown, Globe, Play, Star, Trophy, Tv } from 'lucide-react';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { MatchCard } from '../components/MatchCard';
 import { StandingsTable } from '../components/StandingsTable';
@@ -30,10 +30,14 @@ export const LeaguesPage: React.FC = () => {
   const [leagues, setLeagues] = useState<LeagueItem[]>([]);
   const [detail, setDetail] = useState<{
     league: LeagueItem | null;
+    season?: string;
+    availableSeasons?: Array<{ value: string; label: string }>;
     matches: MatchItem[];
     table: StandingRow[];
     channels: TvChannel[];
   } | null>(null);
+  const [season, setSeason] = useState<string>('current');
+  const [tableLoading, setTableLoading] = useState(false);
   const [countryDetail, setCountryDetail] = useState<CountryDetail | null>(null);
   const [matchTab, setMatchTab] = useState<'all' | 'live' | 'upcoming' | 'finished'>('all');
   const [filter, setFilter] = useState('');
@@ -46,16 +50,30 @@ export const LeaguesPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setSeason('current');
+    setMatchTab('all');
+  }, [slug]);
+
+  useEffect(() => {
     if (!slug) {
       setDetail(null);
       return;
     }
-    setMatchTab('all');
-    fetch(`/api/leagues/${encodeURIComponent(slug)}`)
+    let mounted = true;
+    setTableLoading(true);
+    fetch(`/api/leagues/${encodeURIComponent(slug)}?season=${encodeURIComponent(season)}`)
       .then((r) => r.json())
-      .then(setDetail)
-      .catch(() => {});
-  }, [slug]);
+      .then((d) => {
+        if (mounted) setDetail(d);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setTableLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [slug, season]);
 
   useEffect(() => {
     if (slug || !countryParam) {
@@ -83,12 +101,27 @@ export const LeaguesPage: React.FC = () => {
   if (slug && detail) {
     const lg = detail.league;
     const fav = isFavorite('leagues', slug);
+    const nowMs = Date.now();
+    const seasonOptions =
+      detail.availableSeasons && detail.availableSeasons.length > 0
+        ? detail.availableSeasons
+        : [
+            { value: 'current', label: 'Current (2025/26)' },
+            { value: '2024', label: '2024/25' },
+            { value: '2023', label: '2023/24' },
+            { value: '2022', label: '2022/23' },
+          ];
+    const activeSeasonLabel =
+      seasonOptions.find((s) => s.value === season)?.label || lg?.season || '2025/26';
     const filteredMatches = detail.matches.filter((m) => {
       const fin = ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED'].includes((m.status_short || '').toUpperCase()) || m.status === 'finished';
       const live = !fin && isLiveMatch(m.status_short, m.status);
       if (matchTab === 'live') return live;
       if (matchTab === 'finished') return fin;
-      if (matchTab === 'upcoming') return !live && !fin;
+      if (matchTab === 'upcoming') {
+        const kickoffMs = new Date(m.kickoff).getTime();
+        return !live && !fin && (!Number.isNaN(kickoffMs) ? kickoffMs >= nowMs - 10 * 60_000 : true);
+      }
       return true;
     });
 
@@ -97,12 +130,12 @@ export const LeaguesPage: React.FC = () => {
         <div className="bento-tile flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
           <div className="flex min-w-0 items-center gap-3.5">
             {lg?.logo ? (
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-border/80 bg-surface-2 p-2">
+              <div className="crest-plate grid h-14 w-14 shrink-0 place-items-center rounded-2xl p-2">
                 <img
                   src={lg.logo}
                   alt={lg.name}
                   referrerPolicy="no-referrer"
-                  className="h-full w-full object-contain"
+                  className="logo-3d h-full w-full object-contain"
                 />
               </div>
             ) : (
@@ -129,7 +162,7 @@ export const LeaguesPage: React.FC = () => {
                 )}
                 <span>{lg?.country || 'International'}</span>
                 <span>·</span>
-                <span>Season {lg?.season || '2026-27'}</span>
+                <span>Season {activeSeasonLabel}</span>
                 <span>·</span>
                 <span className="tabular-nums">{detail.matches.length} fixtures</span>
               </div>
@@ -211,8 +244,30 @@ export const LeaguesPage: React.FC = () => {
             </div>
           </div>
           <div className="min-w-0 space-y-3 lg:col-span-6">
-            <h2 className="font-heading text-lg font-extrabold">Standings</h2>
-            <StandingsTable rows={detail.table} />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading text-lg font-extrabold">Standings</h2>
+              <div className="relative">
+                <Calendar className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-primary" />
+                <select
+                  aria-label="Select league standings season"
+                  value={season}
+                  onChange={(e) => setSeason(e.target.value)}
+                  className="min-h-[34px] appearance-none rounded-xl border border-border bg-surface-2 pl-8 pr-7 text-xs font-bold text-foreground focus:border-primary focus:outline-none"
+                >
+                  {seasonOptions.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </div>
+            {tableLoading ? (
+              <div className="bento-tile h-64 animate-pulse" />
+            ) : (
+              <StandingsTable rows={detail.table} leagueSlug={detail.league?.slug || slug} />
+            )}
           </div>
         </div>
       </div>
@@ -303,13 +358,13 @@ export const LeaguesPage: React.FC = () => {
           >
             <div className="flex min-w-0 items-center gap-3">
               {lg.logo ? (
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border/70 bg-surface-2 p-1.5">
+                <div className="crest-plate grid h-10 w-10 shrink-0 place-items-center rounded-xl p-1.5">
                   <img
                     src={lg.logo}
                     alt={lg.name}
                     loading="lazy"
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-contain"
+                    className="logo-3d h-full w-full object-contain"
                   />
                 </div>
               ) : (
@@ -339,7 +394,7 @@ export const LeaguesPage: React.FC = () => {
               </div>
             </div>
             {(lg.liveCount || 0) > 0 && (
-              <span className="shrink-0 rounded bg-[#EF4444]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#EF4444] tabular-nums">
+              <span className="shrink-0 rounded bg-[#EF4444]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-red-700 dark:text-[#EF4444] tabular-nums">
                 {lg.liveCount} LIVE
               </span>
             )}

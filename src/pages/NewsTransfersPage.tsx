@@ -412,7 +412,7 @@ export const NewsTransfersPage: React.FC = () => {
               )}
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <p className="max-w-md text-xs text-slate-200">
-                  Official match highlight feed provided via ScoreBat Video API.
+                  Watch official HD match highlights and post-match replays.
                 </p>
                 <a
                   href={theaterClip.matchviewUrl}

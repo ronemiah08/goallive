@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Globe,
   KeyRound,
   Lock,
   LogOut,
@@ -37,7 +38,9 @@ import { AdminMatchBroadcastPanel } from '../components/admin/AdminMatchBroadcas
 import { AdminMatchControlPanel } from '../components/admin/AdminMatchControlPanel';
 import { AdminSiteControlPanel } from '../components/admin/AdminSiteControlPanel';
 import { AdminTrackingPanel } from '../components/admin/AdminTrackingPanel';
+import { AdminTrackerSourcesPanel } from '../components/admin/AdminTrackerSourcesPanel';
 import { AdminUsersManagementPanel } from '../components/admin/AdminUsersManagementPanel';
+import { AdminWorldChannelsPanel } from '../components/admin/AdminWorldChannelsPanel';
 import { Wordmark } from '../components/Wordmark';
 import { useApp } from '../context/AppContext';
 import type {
@@ -93,7 +96,7 @@ interface AdminOverview {
   analytics?: AdminAnalyticsData;
 }
 
-type AdminTab = 'overview' | 'command' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
+type AdminTab = 'overview' | 'command' | 'tracker-sources' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'world-tv' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
 
 const NAV_GROUPS: Array<{
   title: string;
@@ -103,6 +106,7 @@ const NAV_GROUPS: Array<{
     title: 'Overview & Analytics',
     items: [
       { id: 'overview', label: 'Dashboard Overview', subtitle: 'Live metrics, traffic snapshot & quick controls', icon: Activity },
+      { id: 'tracker-sources', label: 'Live Tracker & Speed', subtitle: '2D pitch ball tracking, 5s turbo sync & source speed rank', icon: Radio },
       { id: 'command', label: 'Source Transparency', subtitle: 'Multi-source score proof, CDN failover & cleaner bot', icon: ShieldCheck },
       { id: 'tracking', label: 'User & Visitor Tracking', subtitle: 'Accounts, guest IPs, page views & activity log', icon: BarChart3 },
       { id: 'users', label: 'User Accounts & Moderation', subtitle: 'Manage users, suspensions, Pro/VIP tiers & reports', icon: Users },
@@ -114,6 +118,7 @@ const NAV_GROUPS: Array<{
       { id: 'football', label: 'Football & Matches', subtitle: 'Custom matches, overrides & 12 live score APIs', icon: Radio },
       { id: 'hero', label: 'Hero Slider & Featured', subtitle: 'Featured leagues, highlighted matches & live priority', icon: Activity },
       { id: 'broadcasts', label: 'Match TV & Broadcasts', subtitle: 'Assign per-match TV channels, logos & live schedule', icon: Tv },
+      { id: 'world-tv', label: 'World Countries & TV', subtitle: 'All 200+ countries · Movies, News, Sports · Edit & Remove', icon: Globe },
       { id: 'iptv', label: 'Live TV & IPTV Engine', subtitle: 'Channels, failover sources, deduplication & health', icon: Tv },
       { id: 'editorial', label: 'News, Transfers & TV Guide', subtitle: 'Breaking stories, transfer tracker & regional broadcasters', icon: Newspaper },
     ],
@@ -862,6 +867,9 @@ export const AdminConsolePage: React.FC = () => {
           {/* TAB 0: SOURCE TRANSPARENCY COMMAND CENTER */}
           {activeTab === 'command' && adminToken && <AdminCommandCenter adminToken={adminToken} />}
 
+          {/* TAB 0B: LIVE BALL TRACKER & REAL-TIME SOURCE SPEED INTELLIGENCE */}
+          {activeTab === 'tracker-sources' && adminToken && <AdminTrackerSourcesPanel adminToken={adminToken} />}
+
           {/* TAB 1: DASHBOARD OVERVIEW */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -1354,6 +1362,22 @@ export const AdminConsolePage: React.FC = () => {
                 setNotice(null);
                 setError(m);
               }}
+            />
+          )}
+
+          {/* TAB 5C: WORLD COUNTRIES & CATEGORIZED TV MANAGER */}
+          {activeTab === 'world-tv' && adminToken && (
+            <AdminWorldChannelsPanel
+              adminToken={adminToken}
+              onNotice={(m) => {
+                setError(null);
+                setNotice(m);
+              }}
+              onError={(m) => {
+                setNotice(null);
+                setError(m);
+              }}
+              onSyncOverview={() => loadOverview()}
             />
           )}
 

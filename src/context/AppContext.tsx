@@ -665,7 +665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 seenSseEventIdsRef.current.add(ev.id);
                 const isSubscribed = matchAlertIdsRef.current.has(ev.matchId);
                 const isFav = favoriteMatchIdsRef.current.has(ev.matchId);
-                if (isSubscribed || (isFav && notifPrefsRef.current.goalAlerts)) {
+                if (isSubscribed || isFav) {
                   const statusLabel =
                     ev.type === 'goal'
                       ? 'GOAL!'

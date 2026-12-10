@@ -122,7 +122,7 @@ export const IptvManagerPage: React.FC = () => {
         <div>
           <h1 className="font-heading text-2xl font-extrabold">IPTV Playlist &amp; Channel Manager</h1>
           <p className="text-xs text-muted-foreground">
-            Manage Sports UHD, IPTV-Org UK &amp; Sports, BDIX IPTV, CODECS Sports, Free-TV, JioTV API &amp; custom M3U8 playlists.
+            Manage Sports UHD, International Broadcasts, Movies, News, Entertainment &amp; custom M3U8 playlists.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

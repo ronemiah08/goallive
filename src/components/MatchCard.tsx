@@ -1,26 +1,29 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, BellRing, CheckCircle2, Eye, Flame, Loader2, Pin, Play, ShieldAlert, Star, Tv } from 'lucide-react';
+import { Bell, BellRing, CheckCircle2, Eye, Flame, Play, ShieldAlert, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useTvPlayer } from '../context/TvPlayerContext';
-import {
-  getBroadcastersForMatch,
-  resolveWatchChannelForMatch,
-  useBroadcasterCountry,
-} from '../lib/broadcasters';
 import type { MatchItem } from '../types';
 import { formatKickoffTime, formatMatchDate, isLiveMatch } from '../utils';
 import { ChannelLogoBadge } from './ChannelLogoBadge';
 import { LiveMatchClock, UpcomingCountdown } from './MatchLiveVisuals';
+import { LeagueLogo } from './MediaBadges';
 import { TeamCrest } from './TeamCrest';
 
 interface MatchCardProps {
   match: MatchItem;
   compact?: boolean;
   showOdds?: boolean;
+  showLeagueBadge?: boolean;
+  leagueLogo?: string;
 }
 
-export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact = false }) => {
+export const MatchCard: React.FC<MatchCardProps> = ({
+  match: rawMatch,
+  compact = false,
+  showLeagueBadge = false,
+  leagueLogo,
+}) => {
   const navigate = useNavigate();
   const {
     timezone,
@@ -30,27 +33,26 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
     toggleMatchAlert,
     liveMatchesById,
     spoilerFree,
-    isMatchPinned,
-    togglePinMatch,
   } = useApp();
   const { playChannel } = useTvPlayer();
-  const [countryCode] = useBroadcasterCountry();
   const [revealed, setRevealed] = useState(false);
-  const [tuningWatch, setTuningWatch] = useState(false);
 
   const match = liveMatchesById[rawMatch.id] ? { ...rawMatch, ...liveMatchesById[rawMatch.id] } : rawMatch;
 
   const statusShortUpper = (match.status_short || '').toUpperCase();
   const finished =
-    ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED'].includes(statusShortUpper) || match.status === 'finished';
+    ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED', 'CANC', 'PST'].includes(statusShortUpper) ||
+    match.status === 'finished';
   const live = !finished && isLiveMatch(match.status_short, match.status);
   const upcoming = !live && !finished;
   const fav = isFavorite('matches', match.id);
   const alertOn = isMatchAlertActive(match.id);
-  const pinned = isMatchPinned(match.id);
 
-  const topChannel = match.recommended_channels?.[0] || null;
-  const broadcasters = getBroadcastersForMatch(match.league_slug, match.broadcasts, countryCode);
+  // Strictly Admin-assigned channels ONLY (hidden by default on all matches until assigned in Admin Dashboard)
+  const adminChannels = Array.isArray(match.recommended_channels) ? match.recommended_channels : [];
+  const topChannel = adminChannels[0] || null;
+  const hasAdminBroadcast = Boolean(topChannel);
+
   const matchLabel = `${match.home_name} vs ${match.away_name}`;
   const maskScore = spoilerFree && !revealed && (live || finished);
   const recentGoal = live && match.last_event?.type === 'goal';
@@ -62,41 +64,50 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
   const startDateShort = formatMatchDate(match.kickoff, timezone);
   const startTime = formatKickoffTime(match.kickoff, timezone);
 
-  const handleWatchLive = async () => {
-    if (tuningWatch) return;
-    setTuningWatch(true);
-    try {
-      const ch = await resolveWatchChannelForMatch(match, countryCode);
-      if (ch) {
-        playChannel(ch);
-        navigate(`/tv/channel/${ch.id}`);
-      } else {
-        navigate('/tv/category/sports');
-      }
-    } finally {
-      setTuningWatch(false);
+  const handleWatchAdminChannel = () => {
+    if (!topChannel) return;
+    if (topChannel.stream_url) {
+      playChannel(topChannel);
+      navigate(`/tv/channel/${topChannel.id}`);
+    } else {
+      navigate(`/matches/${match.id}`);
     }
   };
 
   return (
     <div
-      className={`bento-tile group flex flex-col gap-2 px-3 py-2.5 transition-colors hover:border-primary/40 hover:bg-surface-2/60 sm:px-3.5 ${
+      className={`bento-tile card-3d group flex flex-col gap-2 px-3 py-2.5 transition-all hover:border-primary/45 sm:px-3.5 ${
         recentGoal
-          ? 'border-[#22C55E]/70 bg-[#22C55E]/10'
+          ? 'border-[#22C55E]/75 bg-gradient-to-r from-[#22C55E]/15 via-surface to-surface shadow-[0_0_24px_-8px_rgba(34,197,94,0.55)]'
           : live
           ? 'border-[#EF4444]/40'
           : ''
       }`}
     >
+      {/* Optional League Header Strip (for standalone/non-grouped views) */}
+      {showLeagueBadge && !compact && (
+        <div className="flex items-center justify-between gap-2 border-b border-border/40 pb-1.5 text-[11px]">
+          <Link
+            to={`/leagues/${match.league_slug}`}
+            className="inline-flex min-w-0 items-center gap-1.5 font-heading font-bold text-muted-foreground transition hover:text-primary"
+          >
+            {leagueLogo && <LeagueLogo name={match.league_name} logo={leagueLogo} size="xs" />}
+            <span className="truncate">{match.league_name}</span>
+          </Link>
+          {match.round && <span className="shrink-0 text-[10px] text-muted-foreground">{match.round}</span>}
+        </div>
+      )}
+
+      {/* Live 3D Goal / VAR Incident Banner */}
       {(recentGoal || hasVarNote) && !compact && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider">
           {recentGoal ? (
-            <span className="inline-flex items-center gap-1 text-[#22C55E]">
-              <Flame className="h-3 w-3 shrink-0" />
+            <span className="gl-goal-pop inline-flex items-center gap-1.5 rounded-md bg-emerald-500/15 px-2 py-0.5 text-emerald-700 dark:text-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.3)]">
+              <Flame className="h-3 w-3 shrink-0 fill-current" />
               <span className="truncate">GOAL! {match.last_event?.player || match.last_event?.teamName || 'Live Strike'}</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[#F59E0B]">
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-[#F59E0B]">
               <ShieldAlert className="h-3 w-3 shrink-0" />
               VAR / Key Incident
             </span>
@@ -105,20 +116,20 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-        <Link to={`/matches/${match.id}`} className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
-          {/* Status / Live Clock / Clear ENDED / Upcoming Date+Time+Countdown Column */}
-          <div className="w-[66px] shrink-0 text-center sm:w-[92px]">
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2.5">
+        <Link to={`/matches/${match.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+          {/* Status / Live Clock / Clean Finished Badge / Upcoming Date+Time+Countdown */}
+          <div className="w-[68px] shrink-0 text-center sm:w-[90px]">
             {live ? (
               <LiveMatchClock match={match} variant="compact" />
             ) : finished ? (
               <div className="flex flex-col items-center justify-center gap-0.5">
-                <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2 px-1.5 py-0.5 font-heading text-[10px] font-extrabold tracking-wide text-muted-foreground">
-                  <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400" />
-                  ENDED
+                <span className="inline-flex items-center gap-1 rounded-md border border-emerald-600/35 bg-emerald-500/15 px-1.5 py-0.5 font-heading text-[10px] font-extrabold tracking-wide text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+                  Finished
                 </span>
                 <span className="font-mono text-[10px] font-bold text-muted-foreground tabular-nums">
-                  {statusShortUpper || 'FT'}
+                  {statusShortUpper === 'ENDED' || statusShortUpper === 'FINISHED' ? 'FT' : statusShortUpper || 'FT'}
                 </span>
               </div>
             ) : (
@@ -134,7 +145,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
             )}
           </div>
 
-          {/* Teams & Scores */}
+          {/* Teams & Scores with Elevated 3D Crests */}
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -142,6 +153,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
                   name={match.home_name}
                   short={match.home_short}
                   logo={match.home_logo}
+                  fallbackLogos={match.home_logos}
                   color={match.home_color}
                   size="xs"
                 />
@@ -150,7 +162,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
                 </span>
               </div>
               <span
-                className={`shrink-0 font-heading text-sm font-extrabold tabular-nums ${
+                className={`shrink-0 font-heading text-sm font-extrabold tabular-nums sm:text-[15px] ${
                   live ? 'text-foreground' : finished ? 'text-foreground' : 'text-muted-foreground'
                 }`}
               >
@@ -164,6 +176,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
                   name={match.away_name}
                   short={match.away_short}
                   logo={match.away_logo}
+                  fallbackLogos={match.away_logos}
                   color={match.away_color}
                   size="xs"
                 />
@@ -172,7 +185,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
                 </span>
               </div>
               <span
-                className={`shrink-0 font-heading text-sm font-extrabold tabular-nums ${
+                className={`shrink-0 font-heading text-sm font-extrabold tabular-nums sm:text-[15px] ${
                   live ? 'text-foreground' : finished ? 'text-foreground' : 'text-muted-foreground'
                 }`}
               >
@@ -182,7 +195,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
           </div>
         </Link>
 
-        {/* Actions */}
+        {/* Clean Action Icons (No Pin; Watch button ONLY when Admin explicitly assigned a channel!) */}
         <div className="flex shrink-0 items-center gap-0.5">
           {maskScore && (
             <button
@@ -195,22 +208,19 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
               <span className="hidden sm:inline">Show</span>
             </button>
           )}
-          {/* Watch Live Action (Desktop) */}
-          {!compact && !finished && (
+
+          {!compact && !finished && hasAdminBroadcast && topChannel && (
             <button
               type="button"
-              onClick={() => void handleWatchLive()}
-              disabled={tuningWatch}
-              title={`Watch Live (${broadcasters.slice(0, 2).join(', ')})`}
+              onClick={handleWatchAdminChannel}
+              title={`Watch on ${topChannel.name.replace(' p13', '')}`}
               className={`hidden items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors md:inline-flex ${
                 live
                   ? 'border-[#EF4444]/50 bg-[#EF4444]/15 text-[#EF4444] hover:bg-[#EF4444] hover:text-white'
                   : 'border-primary/35 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground'
               }`}
             >
-              {tuningWatch ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : topChannel?.logo ? (
+              {topChannel.logo ? (
                 <ChannelLogoBadge name={topChannel.name} logo={topChannel.logo} size="xs" />
               ) : (
                 <Play className="h-3 w-3 fill-current" />
@@ -218,20 +228,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
               <span>{live ? 'Watch Live' : 'Watch'}</span>
             </button>
           )}
-          {!compact && (
-            <button
-              type="button"
-              onClick={() => togglePinMatch(match.id)}
-              aria-label={pinned ? 'Unpin from Multi-Match Tracker' : 'Pin to Multi-Match Tracker'}
-              aria-pressed={pinned}
-              title={pinned ? 'Pinned to Multi-Match Tracker' : 'Pin to Multi-Match Split Tracker'}
-              className={`hidden h-9 w-9 items-center justify-center rounded-lg transition-colors sm:inline-flex ${
-                pinned ? 'bg-[#3B82F6]/15 text-[#3B82F6]' : 'text-muted-foreground hover:text-[#3B82F6]'
-              }`}
-            >
-              <Pin className={`h-3.5 w-3.5 ${pinned ? 'fill-current' : ''}`} />
-            </button>
-          )}
+
           <button
             type="button"
             onClick={() => void toggleMatchAlert(match.id)}
@@ -244,6 +241,7 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
           >
             {alertOn ? <BellRing className="h-4 w-4 fill-primary/20 text-primary" /> : <Bell className="h-4 w-4" />}
           </button>
+
           <button
             type="button"
             onClick={() => toggleFavorite('matches', match.id, matchLabel)}
@@ -256,52 +254,31 @@ export const MatchCard: React.FC<MatchCardProps> = ({ match: rawMatch, compact =
         </div>
       </div>
 
-      {/* Clean Broadcaster Metadata Strip + Mobile Watch Live CTA */}
-      {!compact && (broadcasters.length > 0 || topChannel) && (
+      {/* Strictly Admin-Assigned TV Channel Strip (HIDDEN by default when no channel is assigned!) */}
+      {!compact && hasAdminBroadcast && topChannel && (
         <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-1.5 text-[11px]">
           <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-            {topChannel ? (
-              <>
-                <ChannelLogoBadge name={topChannel.name} logo={topChannel.logo} size="xs" />
-                <span className="truncate font-semibold text-foreground">
-                  {topChannel.name.replace(' p13', '')}
-                </span>
-                {broadcasters.length > 0 && (
-                  <span className="hidden truncate text-[10px] text-muted-foreground sm:inline">
-                    · {broadcasters.slice(0, 2).join(' · ')}
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                <Tv className="h-3 w-3 shrink-0 text-primary/80" />
-                <span className="shrink-0 font-mono text-[10px] font-bold uppercase text-primary/90">
-                  {countryCode === 'GB' ? 'UK' : countryCode}
-                </span>
-                <span className="truncate text-[10.5px] font-medium text-muted-foreground">
-                  {broadcasters.slice(0, 3).join(' · ')}
-                </span>
-              </>
+            <ChannelLogoBadge name={topChannel.name} logo={topChannel.logo} size="xs" />
+            <span className="truncate font-semibold text-foreground">
+              {topChannel.name.replace(' p13', '')}
+            </span>
+            {adminChannels.length > 1 && (
+              <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+                +{adminChannels.length - 1} more
+              </span>
             )}
           </div>
 
           {!finished && (
             <button
               type="button"
-              onClick={() => void handleWatchLive()}
-              disabled={tuningWatch}
+              onClick={handleWatchAdminChannel}
               className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold md:hidden ${
-                live
-                  ? 'bg-[#EF4444]/15 text-[#EF4444]'
-                  : 'bg-primary/15 text-primary'
+                live ? 'bg-[#EF4444]/15 text-[#EF4444]' : 'bg-primary/15 text-primary'
               }`}
             >
-              {tuningWatch ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Play className="h-2.5 w-2.5 fill-current" />
-              )}
-              <span>Watch Live</span>
+              <Play className="h-2.5 w-2.5 fill-current" />
+              <span>Watch</span>
             </button>
           )}
         </div>

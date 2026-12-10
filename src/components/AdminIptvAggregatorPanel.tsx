@@ -35,12 +35,15 @@ import { useTvPlayer } from '../context/TvPlayerContext';
 const CHANNEL_CATEGORIES = [
   'Sports 4K',
   'Sports',
+  'Movies',
+  'News',
+  'Entertainment',
+  'Kids',
+  'Documentary',
+  'Music',
   'Bangladesh',
   'Middle East',
   'India / JioTV',
-  'News',
-  'Entertainment',
-  'Documentary',
   'Public TV',
 ] as const;
 

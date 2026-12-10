@@ -20,12 +20,15 @@ export interface TvChannel {
   category:
     | 'Sports 4K'
     | 'Sports'
+    | 'Movies'
+    | 'News'
+    | 'Entertainment'
+    | 'Kids'
+    | 'Documentary'
+    | 'Music'
     | 'Bangladesh'
     | 'Middle East'
     | 'India / JioTV'
-    | 'News'
-    | 'Entertainment'
-    | 'Documentary'
     | 'Public TV';
   source_pack: string;
   is_uhd: boolean;
@@ -182,10 +185,12 @@ export interface MatchItem {
   home_short: string;
   home_color: string;
   home_logo: string;
+  home_logos?: string[];
   away_name: string;
   away_short: string;
   away_color: string;
   away_logo: string;
+  away_logos?: string[];
   kickoff: string;
   status: string;
   status_short: string;
@@ -225,6 +230,7 @@ export interface StandingRow {
   team_name: string;
   team_short: string;
   team_logo: string;
+  team_logos?: string[];
   team_color?: string;
   played: number;
   won: number;
@@ -235,6 +241,7 @@ export interface StandingRow {
   points: number;
   form?: string;
   description?: string | null;
+  group_name?: string | null;
 }
 
 export interface NotificationPrefs {

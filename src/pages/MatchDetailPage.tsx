@@ -19,6 +19,7 @@ import { ChannelLogoBadge } from '../components/ChannelLogoBadge';
 import { SectionLoader } from '../components/GlobalLoader';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { LiveEventAnimationBanner, LiveMatchClock, UpcomingCountdown } from '../components/MatchLiveVisuals';
+import { LiveBallTracker } from '../components/LiveBallTracker';
 import { StandingsTable } from '../components/StandingsTable';
 import { TeamCrest } from '../components/TeamCrest';
 import { TacticalAnalyticsTab } from '../components/match-center/TacticalAnalyticsTab';
@@ -296,18 +297,6 @@ export const MatchDetailPage: React.FC = () => {
         <HorizontalScroller ariaLabel="Match quick actions" innerClassName="flex items-center gap-1.5 pb-1 sm:gap-2 sm:pb-0">
           <button
             type="button"
-            onClick={() => togglePinMatch(match.id)}
-            className={`inline-flex min-h-[38px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
-              pinned
-                ? 'border-[#3B82F6] bg-[#3B82F6]/15 text-[#3B82F6]'
-                : 'border-border bg-surface text-foreground hover:border-[#3B82F6]/60'
-            }`}
-          >
-            <Pin className="h-3.5 w-3.5" />
-            {pinned ? 'Pinned' : 'Pin Match'}
-          </button>
-          <button
-            type="button"
             onClick={() =>
               downloadMatchIcs({
                 title: `${match.home_name} vs ${match.away_name} (${match.league_name})`,
@@ -381,15 +370,6 @@ export const MatchDetailPage: React.FC = () => {
             {match.round && <span className="text-muted-foreground">· {match.round}</span>}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            {match.consensus_sources && match.consensus_sources.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#22C55E]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {match.consensus_sources.length > 1
-                  ? `${match.consensus_sources.length} sources verified`
-                  : `Source: ${match.consensus_sources[0]}`}
-                {match.truth_score ? ` (${match.truth_score}%)` : ''}
-              </span>
-            )}
             {match.venue && (
               <span className="inline-flex items-center gap-1">
                 <MapPin className="h-3.5 w-3.5" />
@@ -402,10 +382,17 @@ export const MatchDetailPage: React.FC = () => {
 
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-6">
           <Link
-            to={`/teams/${encodeURIComponent(match.home_name.toLowerCase().replace(/\s+/g, '-'))}`}
+            to={`/teams/${encodeURIComponent(
+              match.home_name
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '')
+            )}`}
             className="flex min-w-0 flex-col items-center gap-2 text-center hover:text-primary"
           >
-            <TeamCrest name={match.home_name} short={match.home_short} logo={match.home_logo} color={match.home_color} size="lg" />
+            <TeamCrest name={match.home_name} short={match.home_short} logo={match.home_logo} fallbackLogos={match.home_logos} color={match.home_color} size="lg" />
             <span className="line-clamp-2 font-heading text-xs font-extrabold sm:text-lg">{match.home_name}</span>
           </Link>
 
@@ -420,7 +407,7 @@ export const MatchDetailPage: React.FC = () => {
                 <div className="mb-1.5 flex justify-center">
                   <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 font-heading text-[11px] font-extrabold text-emerald-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    MATCH ENDED · {match.status_short || 'FT'}
+                    FINISHED · {match.status_short === 'ENDED' ? 'FT' : match.status_short || 'FT'}
                   </span>
                 </div>
               )}
@@ -435,10 +422,10 @@ export const MatchDetailPage: React.FC = () => {
                 <span>
                   {finished
                     ? match.status_short === 'AET'
-                      ? 'Full Time (AET)'
+                      ? 'Finished (AET)'
                       : match.status_short === 'PEN'
-                      ? 'Full Time (Pens)'
-                      : 'Full Time · Ended'
+                      ? 'Finished (Pens)'
+                      : 'Finished'
                     : match.status_short === 'HT'
                     ? 'Half Time'
                     : match.status_short === 'ET'
@@ -464,10 +451,17 @@ export const MatchDetailPage: React.FC = () => {
           </div>
 
           <Link
-            to={`/teams/${encodeURIComponent(match.away_name.toLowerCase().replace(/\s+/g, '-'))}`}
+            to={`/teams/${encodeURIComponent(
+              match.away_name
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '')
+            )}`}
             className="flex min-w-0 flex-col items-center gap-2 text-center hover:text-primary"
           >
-            <TeamCrest name={match.away_name} short={match.away_short} logo={match.away_logo} color={match.away_color} size="lg" />
+            <TeamCrest name={match.away_name} short={match.away_short} logo={match.away_logo} fallbackLogos={match.away_logos} color={match.away_color} size="lg" />
             <span className="line-clamp-2 font-heading text-xs font-extrabold sm:text-lg">{match.away_name}</span>
           </Link>
         </div>
@@ -511,35 +505,33 @@ export const MatchDetailPage: React.FC = () => {
         )}
       </div>
 
-      {/* Where to Watch — Country-by-Country TV Broadcasters + Admin Official Channels */}
-      <div className="bento-tile space-y-3.5 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Tv className="h-4 w-4 text-primary" />
-            <h2 className="font-heading text-sm font-extrabold">Where to Watch · Country-by-Country TV</h2>
-          </div>
-          <div className="flex items-center gap-2">
-            {!finished && (
+      {/* Real-Time Interactive 2D Live Pitch & Ball Tracker */}
+      <LiveBallTracker match={match} />
+
+      {/* Admin-Assigned Live Broadcast Channels ONLY (hidden by default when none assigned) */}
+      {channels.length > 0 && (
+        <div className="bento-tile space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Tv className="h-4 w-4 text-primary" />
+              <h2 className="font-heading text-sm font-extrabold">Live Broadcast Channels</h2>
+            </div>
+            {!finished && channels[0]?.stream_url && (
               <button
                 type="button"
-                onClick={() => void handleWatchLiveMatch()}
-                disabled={tuningWatch}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-extrabold text-primary-foreground transition hover:opacity-90 disabled:opacity-60"
+                onClick={() => {
+                  playChannel(channels[0]);
+                  navigate(`/tv/channel/${channels[0].id}`);
+                }}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-extrabold text-primary-foreground transition hover:opacity-90"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                {tuningWatch ? 'Tuning...' : 'Watch Live Now'}
+                Watch Live
               </button>
             )}
-            <Link to="/tv" className="text-xs font-semibold text-primary hover:underline">
-              Live TV Hub →
-            </Link>
           </div>
-        </div>
-
-        {/* Official Admin-Assigned Playable Streams */}
-        {channels.length > 0 && (
           <HorizontalScroller ariaLabel="Match broadcast channels">
-            <div className="flex w-max gap-2 pb-1.5 pr-4">
+            <div className="flex w-max gap-2 pb-1 pr-4">
               {channels.map((ch, idx) => (
                 <button
                   key={ch.id}
@@ -558,63 +550,13 @@ export const MatchDetailPage: React.FC = () => {
                 >
                   <ChannelLogoBadge name={ch.name} logo={ch.logo} size="sm" />
                   <span>{ch.name.replace(' p13', '')}</span>
-                  {idx === 0 && (
-                    <span className="rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-extrabold text-primary">
-                      PRIMARY
-                    </span>
-                  )}
                   {ch.is_uhd && <span className="rounded bg-primary/20 px-1 text-[10px] font-bold text-primary">4K</span>}
                 </button>
               ))}
             </div>
           </HorizontalScroller>
-        )}
-
-        {/* ESPN Live Broadcast Metadata (if reported) */}
-        {match.broadcasts && match.broadcasts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-heading text-[11px] font-bold uppercase tracking-wider text-foreground">
-              Reported Networks:
-            </span>
-            <span>{match.broadcasts.join(' · ')}</span>
-          </div>
-        )}
-
-        {/* Country-by-Country Broadcaster Directory */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {countryBroadcasters.map((entry) => {
-            const isSelected = entry.code === countryCode;
-            return (
-              <button
-                key={entry.code}
-                type="button"
-                onClick={() => setCountryCode(entry.code)}
-                className={`flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition ${
-                  isSelected
-                    ? 'border-primary/60 bg-primary/10'
-                    : 'border-border/70 bg-surface-2/60 hover:border-primary/40'
-                }`}
-              >
-                <div className="flex w-full items-center justify-between gap-2">
-                  <span className="font-heading text-xs font-extrabold text-foreground">
-                    {entry.label}
-                  </span>
-                  <span
-                    className={`font-mono text-[10px] font-bold ${
-                      isSelected ? 'text-primary' : 'text-muted-foreground'
-                    }`}
-                  >
-                    {entry.shortLabel}
-                  </span>
-                </div>
-                <span className="text-[11px] leading-snug text-muted-foreground">
-                  {entry.broadcasters.join(' · ')}
-                </span>
-              </button>
-            );
-          })}
         </div>
-      </div>
+      )}
 
       {/* 8-Tab Deep Tactical Navigation Bar (Drag & Touch Scrollable) */}
       <div className="border-b border-border/70 pb-2">
@@ -661,7 +603,7 @@ export const MatchDetailPage: React.FC = () => {
         (tactical?.liveStandings?.length ? (
           <LiveInPlayStandingsTab tactical={tactical} />
         ) : (
-          <StandingsTable rows={table} />
+          <StandingsTable rows={table} leagueSlug={match.league_slug} />
         ))}
 
       {tab === 'fanzone' && (
@@ -678,7 +620,7 @@ export const MatchDetailPage: React.FC = () => {
               <Film className="h-4 w-4 text-primary" />
               <h3 className="font-heading text-base font-extrabold">Official Video Highlights</h3>
             </div>
-            <span className="text-xs text-muted-foreground">ScoreBat Video API</span>
+            <span className="text-xs text-muted-foreground">GoalLive Highlights</span>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {highlights.map((hl, idx) => (

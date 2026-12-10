@@ -1,14 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Calendar,
-  CalendarDays,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Globe,
-  LayoutGrid,
-  Pin,
   ShieldCheck,
   Smartphone,
   Star,
@@ -21,26 +18,26 @@ import { HeroMatchSlider } from '../components/HeroMatchSlider';
 import { HorizontalScroller } from '../components/HorizontalScroller';
 import { MatchCard } from '../components/MatchCard';
 import { LiveMatchClock } from '../components/MatchLiveVisuals';
+import { CountryFlag, LeagueLogo } from '../components/MediaBadges';
 import { StandingsTable } from '../components/StandingsTable';
 import { TeamCrest } from '../components/TeamCrest';
 import { useApp } from '../context/AppContext';
 import { useTvPlayer } from '../context/TvPlayerContext';
-import {
-  BROADCASTER_COUNTRIES,
-  useBroadcasterCountry,
-  type BroadcasterCountryCode,
-} from '../lib/broadcasters';
 import type { LeagueItem, MatchItem, StandingRow } from '../types';
 import { formatKickoffTime, isLiveMatch } from '../utils';
+import { getLeagueOrderRank, inferLeagueCountry } from '../utils/leagueMeta';
 
 const QUICK_LEAGUE_FILTERS = [
   { slug: '', label: 'All Leagues' },
   { slug: 'premier-league', label: 'EPL' },
-  { slug: 'la-liga', label: 'La Liga' },
   { slug: 'champions-league', label: 'UCL' },
+  { slug: 'laliga', label: 'LaLiga' },
   { slug: 'serie-a', label: 'Serie A' },
   { slug: 'bundesliga', label: 'Bundesliga' },
   { slug: 'ligue-1', label: 'Ligue 1' },
+  { slug: 'europa-league', label: 'UEL' },
+  { slug: 'saudi-pro-league', label: 'Saudi Pro' },
+  { slug: 'afc-champions-league', label: 'AFC CL' },
 ];
 
 interface CountryGroup {
@@ -89,7 +86,6 @@ interface HomeData {
 }
 
 type SmartFilter = 'all' | 'live' | 'on_tv' | 'free_stream' | 'favorites' | 'upcoming' | 'finished';
-type ScheduleRangeMode = 'matchdays' | 'week_fri_sat' | 'full_month';
 
 function isoDayKey(d: Date): string {
   return d.toISOString().slice(0, 10);
@@ -97,7 +93,27 @@ function isoDayKey(d: Date): string {
 
 function isFinishedMatch(m: MatchItem): boolean {
   const st = (m.status_short || '').toUpperCase();
-  return ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED'].includes(st) || m.status === 'finished';
+  return ['FT', 'AET', 'PEN', 'ENDED', 'FINISHED', 'CANC', 'PST'].includes(st) || m.status === 'finished';
+}
+
+function isStrictlyUpcoming(m: MatchItem, nowMs: number): boolean {
+  if (isFinishedMatch(m) || isLiveMatch(m.status_short, m.status)) return false;
+  const ko = Date.parse(m.kickoff || '');
+  return Number.isFinite(ko) ? ko >= nowMs - 10 * 60_000 : true;
+}
+
+function formatUpcomingDayHeading(dayKey: string, todayKey: string, tomorrowKey: string): string {
+  const parsed = new Date(`${dayKey}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dayKey;
+  const formatted = parsed.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+  if (dayKey === todayKey) return `Today · ${formatted}`;
+  if (dayKey === tomorrowKey) return `Tomorrow · ${formatted}`;
+  return formatted;
 }
 
 export const HomePage: React.FC = () => {
@@ -111,21 +127,34 @@ export const HomePage: React.FC = () => {
     liveMatchesById,
     favorites,
     toggleFavorite,
-    pinnedMatchIds,
     togglePinMatch,
   } = useApp();
   const { playChannel } = useTvPlayer();
-  const [broadcasterCountry, setBroadcasterCountry] = useBroadcasterCountry();
 
-  const [data, setData] = useState<HomeData | null>(null);
+  const [data, setData] = useState<HomeData | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('goallive:home-cache:v3');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { savedAt?: number; payload?: HomeData };
+      if (parsed?.payload && typeof parsed.savedAt === 'number' && Date.now() - parsed.savedAt < 30 * 60_000) {
+        return parsed.payload;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  });
   const [forYouMatches, setForYouMatches] = useState<Array<MatchItem & { matchReasons?: string[] }>>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !data);
   const [smartFilter, setSmartFilter] = useState<SmartFilter>('all');
   const [selectedLeagueSlug, setSelectedLeagueSlug] = useState<string>('');
-  const [scheduleMode, setScheduleMode] = useState<ScheduleRangeMode>('matchdays');
-  const [selectedDateKey, setSelectedDateKey] = useState<string>(''); // '' = All Matchdays / Current Range
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(''); // '' = All Matchdays (TODAY highlighted & centered!)
   const [dateFetchedMatches, setDateFetchedMatches] = useState<MatchItem[] | null>(null);
   const [dateLoading, setDateLoading] = useState(false);
+  const [collapsedLeagues, setCollapsedLeagues] = useState<Record<string, boolean>>({});
+  const dateStripRef = useRef<HTMLDivElement | null>(null);
+  const dateItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const retryTimerRef = useRef<number | null>(null);
 
   const quickDateKeys = useMemo(() => {
     const base = new Date();
@@ -148,46 +177,91 @@ export const HomePage: React.FC = () => {
   const [countryDetail, setCountryDetail] = useState<CountryDetailResponse | null>(null);
   const [countryLoading, setCountryLoading] = useState(false);
 
-  const loadHome = async () => {
+  const loadHome = async (allowRetry = true) => {
     try {
-      const res = await fetch('/api/home');
-      if (res.ok) {
-        setData(await res.json());
+      const res = await fetch('/api/home', { cache: 'no-store' });
+      if (!res.ok) return;
+      const next = (await res.json()) as HomeData;
+      if (!next || typeof next !== 'object') return;
+      const hasAnyMatches =
+        (next.live?.length || 0) +
+          (next.today?.length || 0) +
+          (next.upcoming?.length || 0) +
+          (next.finished?.length || 0) >
+        0;
+      if (!hasAnyMatches) {
+        if (allowRetry) {
+          if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = window.setTimeout(() => void loadHome(false), 2500);
+        }
+        return;
       }
+
+      setData((prev) => {
+        // Protect against a brief cold-start blip momentarily dropping Live matches to 0
+        if (
+          prev &&
+          (prev.live?.length || 0) > 0 &&
+          (next.live?.length || 0) === 0 &&
+          allowRetry
+        ) {
+          if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
+          retryTimerRef.current = window.setTimeout(() => void loadHome(false), 2500);
+          return { ...next, live: prev.live };
+        }
+        try {
+          sessionStorage.setItem(
+            'goallive:home-cache:v3',
+            JSON.stringify({ savedAt: Date.now(), payload: next })
+          );
+        } catch {
+          // Ignore quota errors
+        }
+        return next;
+      });
+    } catch {
+      // Keep last known good real-time state cleanly on transient network blip
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadHome();
-    const timer = window.setInterval(() => void loadHome(), 15_000);
-    return () => window.clearInterval(timer);
+    void loadHome(true);
+    const timer = window.setInterval(() => void loadHome(true), 15_000);
+    return () => {
+      window.clearInterval(timer);
+      if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
+    };
   }, []);
 
-  // Real-time fetch whenever user selects a specific date (guarantees zero blank upcoming days across the full month!)
+  // Real-time fetch whenever user selects a specific date (no blank loading flash on background polls!)
   useEffect(() => {
     if (!selectedDateKey) {
       setDateFetchedMatches(null);
       return;
     }
     let active = true;
-    const loadDate = async () => {
-      setDateLoading(true);
+    const loadDate = async (isBackground = false) => {
+      if (!isBackground) setDateLoading(true);
       try {
-        const res = await fetch(`/api/matches?date=${encodeURIComponent(selectedDateKey)}&limit=250`);
+        const res = await fetch(`/api/matches?date=${encodeURIComponent(selectedDateKey)}&limit=250`, {
+          cache: 'no-store',
+        });
         if (res.ok && active) {
           const d = await res.json();
-          setDateFetchedMatches(Array.isArray(d.matches) ? d.matches : []);
+          if (Array.isArray(d.matches)) {
+            setDateFetchedMatches(d.matches);
+          }
         }
       } catch {
-        // Non-fatal
+        // Keep existing matches on network error
       } finally {
-        if (active) setDateLoading(false);
+        if (active && !isBackground) setDateLoading(false);
       }
     };
-    void loadDate();
-    const t = window.setInterval(() => void loadDate(), 30_000);
+    void loadDate(false);
+    const t = window.setInterval(() => void loadDate(true), 30_000);
     return () => {
       active = false;
       window.clearInterval(t);
@@ -249,10 +323,7 @@ export const HomePage: React.FC = () => {
     return raw.map(mergeLive);
   }, [data?.featuredSlides, data?.featured, liveMatchesById]);
 
-  // Build Date Carousel according to active Schedule Range Mode:
-  // 1) 'matchdays'    => -5 past days through Today through +10 days
-  // 2) 'week_fri_sat' => Upcoming Week (Friday -> next Saturday = 9 days)
-  // 3) 'full_month'   => Today through +30 upcoming days (full month schedule!)
+  // Clean 17-day Date Strip: Past 5 days + TODAY (auto-centered in middle!) + Next 11 days
   const scheduleDays = useMemo(() => {
     const base = new Date();
     base.setUTCHours(12, 0, 0, 0);
@@ -260,7 +331,8 @@ export const HomePage: React.FC = () => {
     const yestKey = isoDayKey(new Date(base.getTime() - 86_400_000));
     const tomKey = isoDayKey(new Date(base.getTime() + 86_400_000));
 
-    const makeDay = (d: Date) => {
+    return Array.from({ length: 17 }, (_, i) => {
+      const d = new Date(base.getTime() + (i - 5) * 86_400_000);
       const key = isoDayKey(d);
       return {
         key,
@@ -275,45 +347,79 @@ export const HomePage: React.FC = () => {
             : d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
         dateNum: d.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }),
       };
-    };
+    });
+  }, []);
 
-    if (scheduleMode === 'week_fri_sat') {
-      // Find upcoming (or current) Friday (day 5) through next Saturday (9 days Fri..Sat)
-      const dow = base.getUTCDay(); // 0=Sun..5=Fri..6=Sat
-      const diffToFri = dow === 5 ? 0 : dow === 6 ? -1 : (5 - dow + 7) % 7;
-      const friStart = new Date(base.getTime() + diffToFri * 86_400_000);
-      return Array.from({ length: 9 }, (_, i) => makeDay(new Date(friStart.getTime() + i * 86_400_000)));
-    }
+  // Auto-center the highlighted/selected matchday date right in the horizontal middle of the screen!
+  const highlightedDateKey = selectedDateKey || quickDateKeys.today;
+  useEffect(() => {
+    const container = dateStripRef.current;
+    const btn = dateItemRefs.current[highlightedDateKey];
+    if (!container || !btn) return;
+    const scrollTarget = btn.offsetLeft - container.clientWidth / 2 + btn.clientWidth / 2;
+    container.scrollTo({
+      left: Math.max(0, scrollTarget),
+      behavior: 'smooth',
+    });
+  }, [highlightedDateKey, loading]);
 
-    if (scheduleMode === 'full_month') {
-      return Array.from({ length: 31 }, (_, i) => makeDay(new Date(base.getTime() + i * 86_400_000)));
-    }
-
-    // Default 'matchdays': Past 5 days + Today + Next 10 days
-    return Array.from({ length: 16 }, (_, i) => makeDay(new Date(base.getTime() + (i - 5) * 86_400_000)));
-  }, [scheduleMode]);
-
-  // Combined deduplicated feed (includes on-demand selected date fetch so no date is ever missing!)
+  // Combined strictly deduplicated feed (by ID and normalized home+away+day key)
   const combinedMatches = useMemo(() => {
     const byId = new Map<string, MatchItem>();
+    const byPairDay = new Map<string, string>();
+    const normKey = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/\b(fc|cf|sc|ac|as|afc|fk|sv|vfb|rb|cd|ud|ssc|sl|cp)\b/g, '')
+        .replace(/[^a-z0-9]/g, '');
+
     for (const m of [...liveList, ...todayList, ...upcomingList, ...finishedList, ...(dateFetchedMatches || []).map(mergeLive)]) {
+      const day = (m.kickoff || '').slice(0, 10);
+      const pairKey = `${normKey(m.home_name)}::${normKey(m.away_name)}::${day}`;
+      const existingId = byPairDay.get(pairKey);
+      if (existingId && existingId !== m.id) {
+        const prev = byId.get(existingId);
+        // Keep whichever version has live status or richer scores/logos
+        const prevScore =
+          (prev && !isFinishedMatch(prev) && isLiveMatch(prev.status_short, prev.status) ? 50 : 0) +
+          (prev?.home_score !== null ? 20 : 0) +
+          (prev?.home_logo ? 10 : 0);
+        const curScore =
+          (!isFinishedMatch(m) && isLiveMatch(m.status_short, m.status) ? 50 : 0) +
+          (m.home_score !== null ? 20 : 0) +
+          (m.home_logo ? 10 : 0);
+        if (curScore > prevScore) {
+          byId.delete(existingId);
+          byId.set(m.id, m);
+          byPairDay.set(pairKey, m.id);
+        }
+        continue;
+      }
       byId.set(m.id, m);
+      byPairDay.set(pairKey, m.id);
     }
     return Array.from(byId.values());
   }, [liveList, todayList, upcomingList, finishedList, dateFetchedMatches, liveMatchesById]);
 
-  // Per-day fixture counts across full month (server-wide calendarCounts merged with client combined)
+  const activeDayKey = selectedDateKey || quickDateKeys.today;
+
+  // Per-day fixture counts
   const matchCountByDay = useMemo(() => {
     const counts: Record<string, number> = { ...(data?.calendarCounts || {}) };
     for (const m of combinedMatches) {
       const k = (m.kickoff || '').slice(0, 10);
-      if (k && !counts[k]) counts[k] = 1;
+      if (k) counts[k] = Math.max(counts[k] || 0, 1);
     }
     return counts;
   }, [data?.calendarCounts, combinedMatches]);
 
-  // Filter counts across dataset
+  // Strict Filter counts (All reflects active day / Today matches!)
   const filterCounts = useMemo(() => {
+    const nowMs = Date.now();
+    const dayPool =
+      selectedDateKey && dateFetchedMatches
+        ? dateFetchedMatches.map(mergeLive).filter((m) => (m.kickoff || '').slice(0, 10) === activeDayKey)
+        : combinedMatches.filter((m) => (m.kickoff || '').slice(0, 10) === activeDayKey);
     const live = combinedMatches.filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status)).length;
     const onTv = combinedMatches.filter((m) => (m.recommended_channels?.length || 0) > 0).length;
     const freeStream = combinedMatches.filter((m) =>
@@ -327,26 +433,21 @@ export const HomePage: React.FC = () => {
           (t) => m.home_name.toLowerCase().includes(t.toLowerCase()) || m.away_name.toLowerCase().includes(t.toLowerCase())
         )
     ).length;
-    const upcoming = combinedMatches.filter((m) => !isFinishedMatch(m) && !isLiveMatch(m.status_short, m.status)).length;
+    const upcoming = combinedMatches.filter((m) => isStrictlyUpcoming(m, nowMs)).length;
     const finished = combinedMatches.filter((m) => isFinishedMatch(m)).length;
-    return { all: combinedMatches.length, live, onTv, freeStream, fav, upcoming, finished };
-  }, [combinedMatches, favorites]);
+    return { all: dayPool.length, live, onTv, freeStream, fav, upcoming, finished };
+  }, [combinedMatches, dateFetchedMatches, selectedDateKey, activeDayKey, favorites, liveMatchesById]);
 
   const filteredMatches = useMemo(() => {
-    let list = selectedDateKey && dateFetchedMatches ? dateFetchedMatches.map(mergeLive) : combinedMatches;
+    const nowMs = Date.now();
+    const matchStatusTier = (m: MatchItem) => {
+      const fin = isFinishedMatch(m);
+      if (!fin && isLiveMatch(m.status_short, m.status)) return 0; // LIVE first
+      if (!fin) return 1; // UPCOMING second
+      return 2; // FINISHED third
+    };
 
-    if (selectedDateKey) {
-      list = list.filter((m) => (m.kickoff || '').slice(0, 10) === selectedDateKey);
-    } else if (scheduleMode === 'week_fri_sat' && scheduleDays.length > 0) {
-      const startK = scheduleDays[0].key;
-      const endK = scheduleDays[scheduleDays.length - 1].key;
-      if (['all', 'upcoming'].includes(smartFilter)) {
-        list = list.filter((m) => {
-          const dk = (m.kickoff || '').slice(0, 10);
-          return dk >= startK && dk <= endK;
-        });
-      }
-    }
+    let list = selectedDateKey && dateFetchedMatches ? dateFetchedMatches.map(mergeLive) : combinedMatches;
 
     if (smartFilter === 'live') {
       list = combinedMatches.filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status));
@@ -366,16 +467,49 @@ export const HomePage: React.FC = () => {
           )
       );
     } else if (smartFilter === 'upcoming') {
+      if (selectedDateKey) {
+        list = list.filter((m) => (m.kickoff || '').slice(0, 10) === selectedDateKey);
+      }
       list = list
-        .filter((m) => !isFinishedMatch(m) && !isLiveMatch(m.status_short, m.status))
+        .filter((m) => isStrictlyUpcoming(m, nowMs))
         .sort((a, b) => Date.parse(a.kickoff || '') - Date.parse(b.kickoff || ''));
     } else if (smartFilter === 'finished') {
+      if (selectedDateKey) {
+        list = list.filter((m) => (m.kickoff || '').slice(0, 10) === selectedDateKey);
+      }
       list = list
         .filter((m) => isFinishedMatch(m))
         .sort((a, b) => Date.parse(b.kickoff || '') - Date.parse(a.kickoff || ''));
+    } else {
+      // 'all': Show TODAY's matches (or user-selected day's matches) ONLY!
+      // Inside every league: LIVE -> UPCOMING (earliest first) -> FINISHED!
+      const dayMatches = list.filter((m) => (m.kickoff || '').slice(0, 10) === activeDayKey);
+      if (selectedLeagueSlug) {
+        const leagueDay = dayMatches.filter((m) => m.league_slug === selectedLeagueSlug);
+        // If user explicitly picked a top league tab that isn't playing today, show its active/upcoming schedule cleanly
+        list =
+          leagueDay.length > 0
+            ? leagueDay
+            : combinedMatches.filter((m) => m.league_slug === selectedLeagueSlug);
+      } else {
+        list = dayMatches;
+      }
+
+      list = [...list].sort((a, b) => {
+        const aTier = matchStatusTier(a);
+        const bTier = matchStatusTier(b);
+        if (aTier !== bTier) return aTier - bTier;
+        const aRank = getLeagueOrderRank(a.league_slug, a.league_rank);
+        const bRank = getLeagueOrderRank(b.league_slug, b.league_rank);
+        if (aRank !== bRank) return aRank - bRank;
+        if (aTier === 2) {
+          return (Date.parse(b.kickoff || '') || 0) - (Date.parse(a.kickoff || '') || 0);
+        }
+        return (Date.parse(a.kickoff || '') || 0) - (Date.parse(b.kickoff || '') || 0);
+      });
     }
 
-    if (selectedLeagueSlug) {
+    if (selectedLeagueSlug && smartFilter !== 'all') {
       list = list.filter((m) => m.league_slug === selectedLeagueSlug);
     }
 
@@ -384,8 +518,7 @@ export const HomePage: React.FC = () => {
     combinedMatches,
     dateFetchedMatches,
     selectedDateKey,
-    scheduleMode,
-    scheduleDays,
+    activeDayKey,
     smartFilter,
     selectedLeagueSlug,
     favorites,
@@ -393,30 +526,140 @@ export const HomePage: React.FC = () => {
   ]);
 
   const groupedFixtures = useMemo(() => {
-    const groupedOrder: string[] = [];
     const groupedMap: Record<
       string,
-      { name: string; slug: string; logo?: string; rank: number; matches: MatchItem[] }
+      { name: string; slug: string; logo?: string; country?: string; flag?: string; rank: number; liveCount: number; matches: MatchItem[] }
     > = {};
-    const leagueLogoBySlug = new Map(leagues.map((l) => [l.slug, l.logo]));
+    const leagueBySlug = new Map(leagues.map((l) => [l.slug, l]));
 
-    for (const m of filteredMatches.slice(0, 150)) {
+    const matchStatusTier = (m: MatchItem) => {
+      const fin = isFinishedMatch(m);
+      if (!fin && isLiveMatch(m.status_short, m.status)) return 0; // Live first
+      if (!fin) return 1; // Upcoming second
+      return 2; // Finished third
+    };
+
+    for (const m of filteredMatches.slice(0, 220)) {
+      const live = !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status);
       if (!groupedMap[m.league_slug]) {
-        groupedOrder.push(m.league_slug);
+        const meta = leagueBySlug.get(m.league_slug);
+        const resolvedCountry = inferLeagueCountry(m.league_name, m.league_slug, meta?.country);
         groupedMap[m.league_slug] = {
           name: m.league_name,
           slug: m.league_slug,
-          logo: leagueLogoBySlug.get(m.league_slug),
-          rank: m.league_rank ?? 99,
+          logo: meta?.logo,
+          country: resolvedCountry,
+          flag: meta?.flag,
+          rank: getLeagueOrderRank(m.league_slug, m.league_rank),
+          liveCount: 0,
           matches: [],
         };
       }
+      if (live) groupedMap[m.league_slug].liveCount += 1;
       groupedMap[m.league_slug].matches.push(m);
     }
-    return groupedOrder.map((slug) => groupedMap[slug]).sort((a, b) => a.rank - b.rank);
+
+    // Sort matches INSIDE every league: LIVE -> UPCOMING -> FINISHED
+    const groups = Object.values(groupedMap);
+    for (const g of groups) {
+      g.matches.sort((a, b) => {
+        const aTier = matchStatusTier(a);
+        const bTier = matchStatusTier(b);
+        if (aTier !== bTier) return aTier - bTier;
+        if (aTier === 2) return (Date.parse(b.kickoff || '') || 0) - (Date.parse(a.kickoff || '') || 0);
+        return (Date.parse(a.kickoff || '') || 0) - (Date.parse(b.kickoff || '') || 0);
+      });
+    }
+
+    // Order leagues: Top Leagues first step-by-step (with live top leagues boosted first!)
+    return groups.sort((a, b) => {
+      const aTop = a.rank <= 20 ? 0 : 1;
+      const bTop = b.rank <= 20 ? 0 : 1;
+      if (aTop !== bTop) return aTop - bTop;
+      if (aTop === 0) {
+        if ((b.liveCount > 0 ? 1 : 0) !== (a.liveCount > 0 ? 1 : 0)) {
+          return (b.liveCount > 0 ? 1 : 0) - (a.liveCount > 0 ? 1 : 0);
+        }
+        return a.rank - b.rank;
+      }
+      if ((b.liveCount > 0 ? 1 : 0) !== (a.liveCount > 0 ? 1 : 0)) {
+        return (b.liveCount > 0 ? 1 : 0) - (a.liveCount > 0 ? 1 : 0);
+      }
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      return b.matches.length - a.matches.length;
+    });
   }, [filteredMatches, leagues]);
 
-  // Country/Region Directory
+  // Day-by-Day Upcoming Schedule: Date (11 -> 12 -> 13 -> ...) -> Top Leagues first -> Remaining leagues step by step!
+  const upcomingByDate = useMemo(() => {
+    if (smartFilter !== 'upcoming') return [];
+    const leagueBySlug = new Map(leagues.map((l) => [l.slug, l]));
+    const dayMap = new Map<
+      string,
+      Map<
+        string,
+        {
+          name: string;
+          slug: string;
+          logo?: string;
+          country: string;
+          flag?: string;
+          rank: number;
+          matches: MatchItem[];
+        }
+      >
+    >();
+
+    for (const m of filteredMatches) {
+      const dayKey = (m.kickoff || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
+      if (!dayMap.has(dayKey)) dayMap.set(dayKey, new Map());
+      const lgMap = dayMap.get(dayKey)!;
+      if (!lgMap.has(m.league_slug)) {
+        const meta = leagueBySlug.get(m.league_slug);
+        lgMap.set(m.league_slug, {
+          name: m.league_name,
+          slug: m.league_slug,
+          logo: meta?.logo,
+          country: inferLeagueCountry(m.league_name, m.league_slug, meta?.country),
+          flag: meta?.flag,
+          rank: getLeagueOrderRank(m.league_slug, m.league_rank),
+          matches: [],
+        });
+      }
+      lgMap.get(m.league_slug)!.matches.push(m);
+    }
+
+    return Array.from(dayMap.entries())
+      .sort(([dayA], [dayB]) => dayA.localeCompare(dayB))
+      .map(([dayKey, lgMap]) => {
+        const dayLeagues = Array.from(lgMap.values())
+          .map((g) => ({
+            ...g,
+            matches: [...g.matches].sort((a, b) => (Date.parse(a.kickoff || '') || 0) - (Date.parse(b.kickoff || '') || 0)),
+          }))
+          .sort((a, b) => {
+            const aTop = a.rank <= 25 ? 0 : 1;
+            const bTop = b.rank <= 25 ? 0 : 1;
+            if (aTop !== bTop) return aTop - bTop;
+            if (a.rank !== b.rank) return a.rank - b.rank;
+            return b.matches.length - a.matches.length || a.name.localeCompare(b.name);
+          });
+        const totalMatches = dayLeagues.reduce((sum, g) => sum + g.matches.length, 0);
+        return {
+          dayKey,
+          label: formatUpcomingDayHeading(dayKey, quickDateKeys.today, quickDateKeys.tomorrow),
+          totalMatches,
+          leagues: dayLeagues,
+        };
+      });
+  }, [smartFilter, filteredMatches, leagues, quickDateKeys.today, quickDateKeys.tomorrow]);
+
+  const toggleLeagueCollapsed = (key: string) => {
+    setCollapsedLeagues((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Country/Region Directory (Desktop Sidebar only)
   const countryDirectory: CountryGroup[] = useMemo(() => {
     if (data?.countries && data.countries.length > 0) return data.countries;
     const map: Record<string, CountryGroup> = {};
@@ -429,14 +672,6 @@ export const HomePage: React.FC = () => {
     }
     return Object.values(map).sort((a, b) => b.liveCount - a.liveCount || b.matchCount - a.matchCount);
   }, [data?.countries, leagues]);
-
-  const pinnedPreviewMatches = useMemo(
-    () =>
-      pinnedMatchIds
-        .map((id) => combinedMatches.find((m) => m.id === id) || liveMatchesById[id])
-        .filter(Boolean) as MatchItem[],
-    [pinnedMatchIds, combinedMatches, liveMatchesById]
-  );
 
   if (loading && !data) {
     return <SectionLoader label="Syncing live matches, club crests & full-month schedule..." />;
@@ -473,14 +708,14 @@ export const HomePage: React.FC = () => {
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1 font-heading font-bold">
-                    <TeamCrest name={m.home_name} short={m.home_short} logo={m.home_logo} color={m.home_color} size="xs" />
+                    <TeamCrest name={m.home_name} short={m.home_short} logo={m.home_logo} fallbackLogos={m.home_logos} color={m.home_color} size="xs" />
                     <span>{m.home_short}</span>
                   </span>
                   <span className="rounded bg-surface-2 px-1.5 py-0.5 font-heading font-extrabold tabular-nums text-foreground">
                     {m.home_score !== null && m.away_score !== null ? `${m.home_score}-${m.away_score}` : 'vs'}
                   </span>
                   <span className="inline-flex items-center gap-1 font-heading font-bold">
-                    <TeamCrest name={m.away_name} short={m.away_short} logo={m.away_logo} color={m.away_color} size="xs" />
+                    <TeamCrest name={m.away_name} short={m.away_short} logo={m.away_logo} fallbackLogos={m.away_logos} color={m.away_color} size="xs" />
                     <span>{m.away_short}</span>
                   </span>
                 </Link>
@@ -490,105 +725,7 @@ export const HomePage: React.FC = () => {
         </HorizontalScroller>
       )}
 
-      {/* Mobile & Tablet Quick-Access Strips for Popular Leagues & Countries/Regions */}
-      <div className="space-y-2.5 xl:hidden">
-        <div className="bento-tile p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Star className="h-3.5 w-3.5 text-primary" />
-              <h2 className="font-heading text-xs font-extrabold uppercase tracking-wider">Popular Leagues</h2>
-            </div>
-            <Link to="/leagues" className="text-[11px] font-semibold text-primary hover:underline">
-              All Leagues →
-            </Link>
-          </div>
-          <HorizontalScroller ariaLabel="Popular leagues" scrollStep={240}>
-            <div className="flex w-max items-center gap-2 pb-1.5 pr-4">
-              {leagues.slice(0, 16).map((lg) => (
-                <Link
-                  key={lg.slug}
-                  to={`/leagues/${lg.slug}`}
-                  className="inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-surface-2 px-3 py-1.5 text-xs font-semibold transition hover:border-primary/60"
-                >
-                  {lg.logo ? (
-                    <img
-                      src={lg.logo}
-                      alt={lg.name}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="h-4 w-4 shrink-0 object-contain"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: lg.color || '#22C55E' }}
-                    />
-                  )}
-                  <span className="whitespace-nowrap">{lg.name}</span>
-                  {(lg.liveCount || 0) > 0 ? (
-                    <span className="rounded bg-[#EF4444]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#EF4444] tabular-nums">
-                      {lg.liveCount} LIVE
-                    </span>
-                  ) : (lg.matchCount || 0) > 0 ? (
-                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{lg.matchCount}</span>
-                  ) : null}
-                </Link>
-              ))}
-            </div>
-          </HorizontalScroller>
-        </div>
-
-        <div className="bento-tile p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Globe className="h-3.5 w-3.5 text-[#3B82F6]" />
-              <h2 className="font-heading text-xs font-extrabold uppercase tracking-wider">Countries &amp; Regions</h2>
-            </div>
-            <Link to="/leagues" className="text-[11px] font-semibold text-[#3B82F6] hover:underline">
-              Explore All →
-            </Link>
-          </div>
-          <HorizontalScroller ariaLabel="Countries and regions" scrollStep={240}>
-            <div className="flex w-max items-center gap-2 pb-1.5 pr-4">
-              {countryDirectory.slice(0, 20).map((grp) => {
-                const selected = activeCountry === grp.country;
-                return (
-                  <button
-                    key={grp.country}
-                    type="button"
-                    onClick={() => void openCountryExplorer(grp.country)}
-                    className={`inline-flex min-h-[38px] shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                      selected
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-border/70 bg-surface-2 text-foreground hover:border-primary/50'
-                    }`}
-                  >
-                    {grp.flag ? (
-                      <img
-                        src={grp.flag}
-                        alt={grp.country}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        className="h-3.5 w-5 shrink-0 rounded-[2px] object-cover"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <Globe className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" />
-                    )}
-                    <span className="whitespace-nowrap">{grp.country}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{grp.matchCount}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </HorizontalScroller>
-        </div>
-      </div>
+      {/* Popular Leagues & Countries/Regions hidden on Mobile (shown in Desktop left sidebar only) */}
 
       {/* Inline Country / Region Detail Explorer Drawer */}
       {activeCountry && (
@@ -690,43 +827,6 @@ export const HomePage: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[255px_minmax(0,1fr)_325px]">
         {/* LEFT SIDEBAR (255px on XL) */}
         <aside className="hidden space-y-4 xl:block">
-          {/* Multi-Match Pinboard */}
-          <div className="bento-tile p-3.5">
-            <div className="mb-2.5 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <LayoutGrid className="h-3.5 w-3.5 text-[#3B82F6]" />
-                <h2 className="font-heading text-xs font-extrabold uppercase tracking-wider">Multi-Match Pinboard</h2>
-              </div>
-              <Link to="/multi-match" className="text-[11px] font-bold text-[#3B82F6] hover:underline">
-                Open ({pinnedMatchIds.length}/4)
-              </Link>
-            </div>
-            {pinnedPreviewMatches.length > 0 ? (
-              <div className="space-y-1.5">
-                {pinnedPreviewMatches.map((pm) => (
-                  <Link
-                    key={pm.id}
-                    to={`/matches/${pm.id}`}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-2 text-xs hover:border hover:border-primary/40"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5 truncate font-semibold">
-                      <TeamCrest name={pm.home_name} short={pm.home_short} logo={pm.home_logo} size="xs" />
-                      <span className="truncate">{pm.home_short} - {pm.away_short}</span>
-                      <TeamCrest name={pm.away_name} short={pm.away_short} logo={pm.away_logo} size="xs" />
-                    </span>
-                    <span className="shrink-0 font-mono font-extrabold text-primary tabular-nums">
-                      {pm.home_score !== null ? `${pm.home_score}-${pm.away_score}` : pm.status_short}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                Click the <Pin className="inline h-3 w-3 text-[#3B82F6]" /> icon on up to 4 matches to watch them side-by-side.
-              </p>
-            )}
-          </div>
-
           {/* Popular Leagues (Real Logos + Live Counts) */}
           <div className="bento-tile p-3.5">
             <div className="mb-2 flex items-center justify-between">
@@ -909,11 +1009,11 @@ export const HomePage: React.FC = () => {
             </section>
           )}
 
-          {/* Weekly (Fri–Sat) & Full-Month (30-Day) Interactive Matchday Scheduler + Smart Filters */}
-          <div className="bento-tile space-y-3 p-3 sm:p-4">
-            {/* League Quick Filters + Country Broadcaster Selector + Live TV Toggle */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-              <HorizontalScroller ariaLabel="Quick league filters" scrollStep={200} className="min-w-0 flex-1">
+          {/* Clean Streamlined Matchday Scheduler & Smart Filters */}
+          <div className="bento-tile space-y-2.5 p-3 sm:space-y-3 sm:p-4">
+            {/* League Quick Filters (Clean — top-right Live badge removed) */}
+            <div className="border-b border-border/60 pb-2.5">
+              <HorizontalScroller ariaLabel="Quick league filters" scrollStep={200} className="min-w-0 w-full">
                 <div className="flex w-max items-center gap-1.5 pb-0.5 pr-2">
                   {QUICK_LEAGUE_FILTERS.map((lg) => {
                     const active = selectedLeagueSlug === lg.slug;
@@ -924,7 +1024,7 @@ export const HomePage: React.FC = () => {
                         onClick={() => setSelectedLeagueSlug(lg.slug)}
                         className={`inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold transition ${
                           active
-                            ? 'bg-primary text-primary-foreground'
+                            ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
                             : 'bg-surface-2 text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -934,169 +1034,60 @@ export const HomePage: React.FC = () => {
                   })}
                 </div>
               </HorizontalScroller>
+            </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {liveList.length > 0 && (
+            {/* Auto-Centered Interactive Matchday Date Strip (Highlighted Today/Selected Date Centered in Middle!) */}
+            <div
+              ref={dateStripRef}
+              aria-label="Matchday dates"
+              className="scroll-touch no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5"
+            >
+              {scheduleDays.map((d) => {
+                const isSelected = activeDayKey === d.key;
+                const dayCnt = matchCountByDay[d.key] || 0;
+                return (
                   <button
+                    key={d.key}
+                    ref={(el) => {
+                      dateItemRefs.current[d.key] = el;
+                    }}
                     type="button"
-                    onClick={() => setSmartFilter('live')}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-2.5 text-[11px] font-extrabold text-[#EF4444]"
+                    onClick={() => {
+                      setSelectedDateKey(d.isToday ? '' : d.key);
+                      setSmartFilter('all');
+                    }}
+                    className={`min-h-[50px] min-w-[72px] shrink-0 rounded-xl px-2.5 py-1.5 text-center text-[11px] font-bold transition ${
+                      isSelected
+                        ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30 ring-2 ring-primary/40'
+                        : 'border border-border/50 bg-surface-2 text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                    }`}
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444] live-dot" />
-                    {liveList.length} Live
+                    <div className="tracking-wide">{d.dayName}</div>
+                    <div className="text-[10px] tabular-nums opacity-85">{d.dateNum}</div>
+                    <div
+                      className={`font-mono text-[9px] tabular-nums ${
+                        isSelected ? 'text-primary-foreground/95' : dayCnt > 0 ? 'text-emerald-700 dark:text-primary' : 'opacity-45'
+                      }`}
+                    >
+                      {dayCnt > 0 ? `${dayCnt} games` : '—'}
+                    </div>
                   </button>
-                )}
-
-                <label className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 text-[11px] font-bold text-foreground">
-                  <Globe className="h-3.5 w-3.5 text-primary" />
-                  <span className="hidden sm:inline text-muted-foreground">TV:</span>
-                  <select
-                    aria-label="Select country for TV broadcasters"
-                    value={broadcasterCountry}
-                    onChange={(e) => setBroadcasterCountry(e.target.value as BroadcasterCountryCode)}
-                    className="bg-transparent text-[11px] font-bold text-foreground focus:outline-none"
-                  >
-                    {BROADCASTER_COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code} className="bg-surface text-foreground">
-                        {c.shortLabel} · {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <Link
-                  to="/tv/category/sports"
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-extrabold text-primary transition hover:bg-primary hover:text-primary-foreground"
-                >
-                  <Tv className="h-3.5 w-3.5" />
-                  Live TV
-                </Link>
-              </div>
+                );
+              })}
             </div>
-
-            {/* Schedule View Switcher + Quick Yesterday / Today / Tomorrow */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <HorizontalScroller ariaLabel="Schedule range modes" scrollStep={200}>
-                <div className="flex w-max items-center gap-1.5 pb-0.5">
-                  {(
-                    [
-                      { key: quickDateKeys.yesterday, label: 'Yesterday' },
-                      { key: quickDateKeys.today, label: 'Today' },
-                      { key: quickDateKeys.tomorrow, label: 'Tomorrow' },
-                    ] as const
-                  ).map((qd) => (
-                    <button
-                      key={qd.label}
-                      type="button"
-                      onClick={() => setSelectedDateKey(qd.key)}
-                      className={`inline-flex min-h-[34px] shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-[11px] font-bold transition ${
-                        selectedDateKey === qd.key
-                          ? 'bg-primary text-primary-foreground'
-                          : 'border border-border/70 bg-surface-2 text-foreground hover:border-primary/50'
-                      }`}
-                    >
-                      {qd.label}
-                    </button>
-                  ))}
-                  <span className="mx-0.5 h-4 w-px bg-border/70" aria-hidden="true" />
-                  {(
-                    [
-                      { id: 'matchdays', label: 'Recent & Upcoming' },
-                      { id: 'week_fri_sat', label: 'Upcoming Week (Fri–Sat)' },
-                      { id: 'full_month', label: 'Full Month (30 Days)' },
-                    ] as Array<{ id: ScheduleRangeMode; label: string }>
-                  ).map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => {
-                        setScheduleMode(mode.id);
-                        setSelectedDateKey('');
-                      }}
-                      className={`inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[11px] font-bold transition ${
-                        scheduleMode === mode.id && !selectedDateKey
-                          ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
-                          : 'bg-surface-2 text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <CalendarDays className="h-3.5 w-3.5" />
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
-              </HorizontalScroller>
-
-              <label className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:border-primary/50 hover:text-foreground">
-                <Calendar className="h-3.5 w-3.5 text-primary" />
-                <input
-                  type="date"
-                  value={selectedDateKey}
-                  onChange={(e) => setSelectedDateKey(e.target.value)}
-                  aria-label="Pick exact fixture date"
-                  className="w-[115px] bg-transparent text-[11px] text-foreground focus:outline-none"
-                />
-              </label>
-            </div>
-
-            {/* Interactive Horizontal Date Strip (Works with Mouse Drag + Touch Swipe + Arrows) */}
-            <HorizontalScroller ariaLabel="Matchday dates" scrollStep={260}>
-              <div className="flex w-max items-center gap-1.5 pb-1.5 pr-4">
-                <button
-                  type="button"
-                  onClick={() => setSelectedDateKey('')}
-                  className={`min-h-[48px] shrink-0 rounded-lg px-3 py-1.5 text-center text-[11px] font-bold transition ${
-                    !selectedDateKey
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-surface-2 text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <div>{scheduleMode === 'week_fri_sat' ? 'FULL WEEK' : scheduleMode === 'full_month' ? 'FULL MONTH' : 'ALL DAYS'}</div>
-                  <div className="font-mono text-[10px] tabular-nums opacity-85">{combinedMatches.length}</div>
-                </button>
-                {scheduleDays.map((d) => {
-                  const active = selectedDateKey === d.key;
-                  const dayCnt = matchCountByDay[d.key] || 0;
-                  return (
-                    <button
-                      key={d.key}
-                      type="button"
-                      onClick={() => setSelectedDateKey(d.key)}
-                      className={`min-h-[48px] min-w-[68px] shrink-0 rounded-lg px-2.5 py-1.5 text-center text-[11px] font-bold transition ${
-                        active
-                          ? 'bg-primary text-primary-foreground'
-                          : d.isToday
-                          ? 'border border-primary/45 bg-surface-2 text-foreground hover:border-primary'
-                          : 'bg-surface-2 text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <div>{d.dayName}</div>
-                      <div className="text-[10px] tabular-nums opacity-80">{d.dateNum}</div>
-                      <div
-                        className={`font-mono text-[9px] tabular-nums ${
-                          active ? 'opacity-90' : dayCnt > 0 ? 'text-primary' : 'opacity-45'
-                        }`}
-                      >
-                        {dayCnt > 0 ? `${dayCnt} games` : '—'}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </HorizontalScroller>
 
             {/* Smart Filter Bar */}
             <div className="border-t border-border/60 pt-2.5">
               <HorizontalScroller ariaLabel="Match filters" scrollStep={220}>
-                <div className="flex w-max items-center gap-1.5 pb-1.5 pr-4">
+                <div className="flex w-max items-center gap-1.5 pb-1 pr-4">
                   {(
                     [
                       { id: 'all', label: `All (${filterCounts.all})` },
                       { id: 'live', label: `Live (${filterCounts.live})`, live: true },
-                      { id: 'on_tv', label: `On TV (${filterCounts.onTv})` },
-                      { id: 'free_stream', label: `Free Stream (${filterCounts.freeStream})` },
-                      { id: 'favorites', label: `Favorites (${filterCounts.fav})` },
                       { id: 'upcoming', label: `Upcoming (${filterCounts.upcoming})` },
                       { id: 'finished', label: `Finished (${filterCounts.finished})` },
+                      { id: 'favorites', label: `Favorites (${filterCounts.fav})` },
+                      { id: 'on_tv', label: `On TV (${filterCounts.onTv})` },
                     ] as Array<{ id: SmartFilter; label: string; live?: boolean }>
                   ).map((pill) => {
                     const active = smartFilter === pill.id;
@@ -1104,12 +1095,17 @@ export const HomePage: React.FC = () => {
                       <button
                         key={pill.id}
                         type="button"
-                        onClick={() => setSmartFilter(pill.id)}
-                        className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-bold transition ${
+                        onClick={() => {
+                          setSmartFilter(pill.id);
+                          if (pill.id === 'upcoming') {
+                            setSelectedDateKey('');
+                          }
+                        }}
+                        className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition ${
                           active
                             ? pill.live
-                              ? 'bg-[#EF4444] text-white'
-                              : 'bg-primary text-primary-foreground'
+                              ? 'bg-[#EF4444] text-white shadow-sm'
+                              : 'bg-primary text-primary-foreground shadow-sm shadow-primary/25'
                             : 'bg-surface-2 text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -1128,18 +1124,28 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* League-Grouped Real-Time Match Rows */}
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <h2 className="font-heading text-base font-extrabold sm:text-lg">
-                {selectedDateKey ? `Fixtures · ${selectedDateKey}` : 'Matchday Scoreboard'}
-                <span className="ml-2 font-mono text-xs font-semibold text-muted-foreground tabular-nums">
-                  ({filteredMatches.length} fixtures)
+              <div>
+                <h2 className="font-heading text-base font-extrabold sm:text-lg">
+                  {smartFilter === 'live'
+                    ? 'Live Matches Now'
+                    : smartFilter === 'upcoming'
+                    ? 'Upcoming Schedule'
+                    : smartFilter === 'finished'
+                    ? 'Finished Results'
+                    : selectedDateKey
+                    ? `Fixtures · ${selectedDateKey}`
+                    : "Today's Matches"}
+                  <span className="ml-2 font-mono text-xs font-semibold text-muted-foreground tabular-nums">
+                    ({filteredMatches.length})
+                  </span>
+                </h2>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                  <Clock className="h-3 w-3 text-primary" />
+                  {timezone}
                 </span>
-              </h2>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
-                <Clock className="h-3.5 w-3.5 text-primary" />
-                {timezone}
-              </span>
+              </div>
             </div>
 
             {dateLoading ? (
@@ -1196,13 +1202,13 @@ export const HomePage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <p className="font-heading text-sm font-bold">No scheduled fixtures on this exact date.</p>
+                    <p className="font-heading text-sm font-bold">No fixtures match this filter right now.</p>
                     <button
                       type="button"
                       onClick={() => {
                         setSmartFilter('all');
                         setSelectedDateKey('');
-                        setScheduleMode('matchdays');
+                        setSelectedLeagueSlug('');
                       }}
                       className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
                     >
@@ -1211,38 +1217,134 @@ export const HomePage: React.FC = () => {
                   </>
                 )}
               </div>
+            ) : smartFilter === 'upcoming' ? (
+              <div className="space-y-5">
+                {upcomingByDate.map((dayBlock) => (
+                  <div key={dayBlock.dayKey} className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 border-b border-border/70 px-1 pb-2">
+                      <span className="font-heading text-sm font-extrabold text-foreground sm:text-[15px]">
+                        {dayBlock.label}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-muted-foreground tabular-nums">
+                        {dayBlock.totalMatches} {dayBlock.totalMatches === 1 ? 'match' : 'matches'} · {dayBlock.leagues.length}{' '}
+                        {dayBlock.leagues.length === 1 ? 'league' : 'leagues'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {dayBlock.leagues.map((grp) => {
+                        const collapseKey = `${dayBlock.dayKey}:${grp.slug}`;
+                        const isCollapsed = Boolean(collapsedLeagues[collapseKey]);
+                        return (
+                          <div key={collapseKey} className="space-y-2">
+                            <div className="bento-tile flex items-center justify-between gap-2 px-3 py-2 transition hover:border-primary/45">
+                              <Link
+                                to={`/leagues/${grp.slug}`}
+                                className="group/lg flex min-w-0 flex-1 items-center gap-2.5"
+                              >
+                                <LeagueLogo name={grp.name} logo={grp.logo} size="md" className="h-8 w-8" />
+                                <div className="min-w-0">
+                                  <span className="block truncate font-heading text-xs font-extrabold uppercase tracking-wider text-foreground group-hover/lg:text-primary sm:text-[13px]">
+                                    {grp.name}
+                                  </span>
+                                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                                    <CountryFlag country={grp.country} flag={grp.flag} className="h-2.5 w-3.5" />
+                                    <span className="truncate">{grp.country}</span>
+                                  </div>
+                                </div>
+                              </Link>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleLeagueCollapsed(collapseKey)}
+                                aria-expanded={!isCollapsed}
+                                aria-label={isCollapsed ? `Show ${grp.name} matches` : `Hide ${grp.name} matches`}
+                                className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                              >
+                                <span className="font-mono tabular-nums text-foreground">{grp.matches.length}</span>
+                                <span className="hidden sm:inline">{isCollapsed ? 'Show' : 'Hide'}</span>
+                                {isCollapsed ? (
+                                  <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                                ) : (
+                                  <ChevronUp className="h-3.5 w-3.5 text-primary" />
+                                )}
+                              </button>
+                            </div>
+
+                            {!isCollapsed && (
+                              <div className="space-y-1.5">
+                                {grp.matches.map((m) => (
+                                  <MatchCard key={m.id} match={m} />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
-              groupedFixtures.slice(0, 22).map((grp) => (
-                <div key={grp.slug} className="space-y-2">
-                  <div className="flex items-center justify-between px-1">
-                    <Link
-                      to={`/leagues/${grp.slug}`}
-                      className="inline-flex min-w-0 items-center gap-2 font-heading text-xs font-extrabold uppercase tracking-wider text-foreground hover:text-primary"
-                    >
-                      {grp.logo ? (
-                        <img
-                          src={grp.logo}
-                          alt={grp.name}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          className="h-4 w-4 shrink-0 object-contain"
-                        />
-                      ) : grp.rank <= 10 ? (
-                        <Trophy className="h-3.5 w-3.5 shrink-0 text-primary" />
-                      ) : null}
-                      <span className="truncate">{grp.name}</span>
-                    </Link>
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {grp.matches.length}
-                    </span>
+              groupedFixtures.slice(0, 26).map((grp) => {
+                const isCollapsed = Boolean(collapsedLeagues[grp.slug]);
+                return (
+                  <div key={grp.slug} className="space-y-2">
+                    <div className="bento-tile flex items-center justify-between gap-2 px-3 py-2 transition hover:border-primary/45">
+                      <Link
+                        to={`/leagues/${grp.slug}`}
+                        className="group/lg flex min-w-0 flex-1 items-center gap-2.5"
+                      >
+                        <LeagueLogo name={grp.name} logo={grp.logo} size="md" className="h-8 w-8" />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate font-heading text-xs font-extrabold uppercase tracking-wider text-foreground group-hover/lg:text-primary sm:text-[13px]">
+                              {grp.name}
+                            </span>
+                            {grp.liveCount > 0 && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-live/15 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold text-live">
+                                <span className="h-1.5 w-1.5 rounded-full bg-live live-dot" />
+                                {grp.liveCount} LIVE
+                              </span>
+                            )}
+                          </div>
+                          {grp.country && (
+                            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                              <CountryFlag country={grp.country} flag={grp.flag} className="h-2.5 w-3.5" />
+                              <span className="truncate">{grp.country}</span>
+                            </div>
+                          )}
+                        </div>
+                      </Link>
+
+                      {/* User-friendly League Hide / Unhide Toggle Button on Top-Right */}
+                      <button
+                        type="button"
+                        onClick={() => toggleLeagueCollapsed(grp.slug)}
+                        aria-expanded={!isCollapsed}
+                        aria-label={isCollapsed ? `Show ${grp.name} matches` : `Hide ${grp.name} matches`}
+                        className="inline-flex min-h-[32px] shrink-0 items-center gap-1.5 rounded-xl border border-border/70 bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                      >
+                        <span className="font-mono tabular-nums text-foreground">{grp.matches.length}</span>
+                        <span className="hidden sm:inline">{isCollapsed ? 'Show' : 'Hide'}</span>
+                        {isCollapsed ? (
+                          <ChevronDown className="h-3.5 w-3.5 text-primary" />
+                        ) : (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    {!isCollapsed && (
+                      <div className="space-y-1.5">
+                        {grp.matches.slice(0, 15).map((m) => (
+                          <MatchCard key={m.id} match={m} />
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="space-y-1.5">
-                    {grp.matches.slice(0, 12).map((m) => (
-                      <MatchCard key={m.id} match={m} />
-                    ))}
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </section>
@@ -1260,7 +1362,7 @@ export const HomePage: React.FC = () => {
                   Full Table →
                 </Link>
               </div>
-              <StandingsTable rows={data?.table || []} compact />
+              <StandingsTable rows={data?.table || []} leagueSlug="premier-league" compact />
             </div>
           )}
 

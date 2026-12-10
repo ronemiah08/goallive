@@ -333,12 +333,15 @@ function validateOptionalCategory(val: unknown): ChannelCategory | undefined {
   const valid: ChannelCategory[] = [
     'Sports 4K',
     'Sports',
+    'Movies',
+    'News',
+    'Entertainment',
+    'Kids',
+    'Documentary',
+    'Music',
     'Bangladesh',
     'Middle East',
     'India / JioTV',
-    'News',
-    'Entertainment',
-    'Documentary',
     'Public TV',
   ];
   if (typeof val !== 'string') return undefined;
@@ -782,22 +785,23 @@ export async function scanAndImportRepository(params: {
     playlistRef: safeUrl.toString(),
     defaultCountry: params.defaultCountry,
   });
-  // For massive global playlists (10,000+ entries), prioritize ALL sports & target regional channels so startup stays fast
-  if (parsed.length > 2500) {
+  // For massive global playlists (10,000+ entries), prioritize ALL sports + Movies/News/Kids/Music + global A-Z channels
+  if (parsed.length > 6000) {
     const sportsEntries: RawDiscoveredEntry[] = [];
-    const regionalEntries: RawDiscoveredEntry[] = [];
+    const featuredEntries: RawDiscoveredEntry[] = [];
     const otherEntries: RawDiscoveredEntry[] = [];
     for (const item of parsed) {
       const textBlob = `${item.originalName} ${item.group}`;
       if (/\b(sport|espn|bein|sky|tnt|dazn|star sports|sony|t sports|euro ?sport|cricket|football|soccer|ten|willow|ptv|gazi|toffee|super ?sport|premier|liga|champions|fox sports)\b/i.test(textBlob)) {
         sportsEntries.push(item);
-      } else if (item.country && IPTV_ORG_PRIORITY_COUNTRIES.has(item.country.toUpperCase())) {
-        regionalEntries.push(item);
+      } else if (/\b(movie|cinema|film|hbo|news|cnn|bbc|al jazeera|kids|cartoon|music|mtv|documentary|discovery|nat geo)\b/i.test(textBlob)) {
+        featuredEntries.push(item);
       } else {
         otherEntries.push(item);
       }
     }
-    parsed = [...sportsEntries, ...regionalEntries, ...otherEntries].slice(0, 2500);
+    otherEntries.sort((a, b) => a.originalName.localeCompare(b.originalName));
+    parsed = [...sportsEntries, ...featuredEntries, ...otherEntries].slice(0, 6000);
   }
   return {
     repoType: 'm3u-url',
@@ -824,29 +828,36 @@ export function getIptvOrgMetadata(): IptvOrgMetadata {
   return cachedIptvOrgMetadata;
 }
 
-const IPTV_ORG_PRIORITY_COUNTRIES = new Set([
-  'BD',
-  'IN',
-  'GB',
-  'UK',
-  'US',
-  'ES',
-  'DE',
-  'IT',
-  'FR',
-  'AE',
-  'QA',
-  'SA',
-  'EG',
-  'KW',
-  'MA',
-  'PK',
-  'BR',
-  'AR',
-  'PT',
-  'NL',
-  'TR',
-]);
+export async function ensureIptvOrgCountriesLoaded(): Promise<IptvOrgMetadata['countries']> {
+  if (cachedIptvOrgMetadata.countries.length > 0) {
+    return cachedIptvOrgMetadata.countries;
+  }
+  try {
+    const res = await fetch('https://iptv-org.github.io/api/countries.json', {
+      headers: { 'User-Agent': 'GoalLive-Aggregator/2.0', Accept: 'application/json' },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (res.ok) {
+      const countriesRaw = await res.json().catch(() => []);
+      if (Array.isArray(countriesRaw) && countriesRaw.length > 0) {
+        cachedIptvOrgMetadata = {
+          ...cachedIptvOrgMetadata,
+          countries: countriesRaw
+            .filter((c: any) => c?.code && c?.name)
+            .map((c: any) => ({
+              name: String(c.name),
+              code: String(c.code).toUpperCase() === 'UK' ? 'GB' : String(c.code).toUpperCase(),
+              flag: String(c.flag || ''),
+            })),
+          syncedAt: cachedIptvOrgMetadata.syncedAt || new Date().toISOString(),
+        };
+      }
+    }
+  } catch {
+    // Fallback list handled in channelAggregator
+  }
+  return cachedIptvOrgMetadata.countries;
+}
 
 async function fetchIptvOrgApiEntries(params: {
   repositoryId: string;
@@ -885,7 +896,11 @@ async function fetchIptvOrgApiEntries(params: {
       countries: Array.isArray(countriesRaw)
         ? countriesRaw
             .filter((c: any) => c?.code && c?.name)
-            .map((c: any) => ({ name: String(c.name), code: String(c.code).toUpperCase(), flag: String(c.flag || '') }))
+            .map((c: any) => ({
+              name: String(c.name),
+              code: String(c.code).toUpperCase() === 'UK' ? 'GB' : String(c.code).toUpperCase(),
+              flag: String(c.flag || ''),
+            }))
         : [],
       syncedAt: new Date().toISOString(),
     };
@@ -921,14 +936,13 @@ async function fetchIptvOrgApiEntries(params: {
       const cid = String(st?.channel || '');
       const meta = cid ? channelMap.get(cid) : null;
       const categories: string[] = Array.isArray(meta?.categories) ? meta.categories.map((c: any) => String(c).toLowerCase()) : [];
-      const isSports = categories.includes('sports') || /\b(sport|espn|bein|sky|tnt|dazn|star sports|sony ten|t sports|euro ?sport|fox sports)\b/i.test(String(meta?.name || st?.title || ''));
+      const isSports =
+        categories.includes('sports') ||
+        /\b(sport|espn|bein|sky|tnt|dazn|star sports|sony ten|t sports|euro ?sport|fox sports)\b/i.test(
+          String(meta?.name || st?.title || '')
+        );
       const rawCountry = String(meta?.country || '').trim().toUpperCase();
       const country = rawCountry === 'UK' ? 'GB' : rawCountry.slice(0, 2);
-
-      // Keep ALL sports channels worldwide + priority country channels (BD, IN, UK, US, ES, DE, IT, FR, MENA, etc.)
-      if (!isSports && (!country || !IPTV_ORG_PRIORITY_COUNTRIES.has(country))) {
-        continue;
-      }
 
       const rawName = String(meta?.name || st?.title || '').trim();
       const cleanedName = cleanDisplayChannelName(rawName);
@@ -945,11 +959,18 @@ async function fetchIptvOrgApiEntries(params: {
         streamHeaders.userAgent = st.user_agent.trim().slice(0, 240);
       }
 
-      const primaryCategory = isSports
-        ? 'Sports'
-        : categories[0]
-        ? categories[0].charAt(0).toUpperCase() + categories[0].slice(1)
-        : 'General';
+      let primaryCategory = 'General';
+      if (isSports) primaryCategory = 'Sports';
+      else if (categories.includes('movies')) primaryCategory = 'Movies';
+      else if (categories.includes('news')) primaryCategory = 'News';
+      else if (categories.includes('kids') || categories.includes('animation')) primaryCategory = 'Kids';
+      else if (categories.includes('music')) primaryCategory = 'Music';
+      else if (categories.includes('documentary') || categories.includes('science')) primaryCategory = 'Documentary';
+      else if (categories.includes('entertainment') || categories.includes('series') || categories.includes('comedy')) {
+        primaryCategory = 'Entertainment';
+      } else if (categories[0]) {
+        primaryCategory = categories[0].charAt(0).toUpperCase() + categories[0].slice(1);
+      }
 
       entries.push({
         originalName: cleanedName,
@@ -969,9 +990,11 @@ async function fetchIptvOrgApiEntries(params: {
     }
   }
 
-  // Always keep ALL sports channels worldwide first, followed by priority regional channels up to 3,200 entries
+  // Keep ALL sports channels worldwide first, followed by worldwide Movies, News, Entertainment, Kids, Music & Public TV A-Z (up to 12,000 streams)
   const sportsList = entries.filter((e) => e.group === 'Sports');
-  const regionalList = entries.filter((e) => e.group !== 'Sports');
-  return [...sportsList, ...regionalList].slice(0, 3200);
+  const otherList = entries
+    .filter((e) => e.group !== 'Sports')
+    .sort((a, b) => a.originalName.localeCompare(b.originalName));
+  return [...sportsList, ...otherList].slice(0, 12_000);
 }
 
