@@ -1621,7 +1621,16 @@ class GoalLiveDataService {
         }
       }
 
-      if (finishedCandidate || staleLiveEnded || pastWithScore) {
+      const isFutureMatch = Number.isFinite(koMs) && koMs > nowCheckMs + 15 * 60_000;
+      if (isFutureMatch) {
+        resolvedStatus = 'upcoming';
+        resolvedStatusShort = 'NS';
+        resolvedMinute = null;
+        resolvedAdded = null;
+        resolvedClockSeconds = null;
+        bestHomeScore = null;
+        bestAwayScore = null;
+      } else if (finishedCandidate || staleLiveEnded || pastWithScore) {
         resolvedStatus = 'finished';
         resolvedStatusShort = finishedCandidate?.status_short || 'FT';
         resolvedMinute = null;
