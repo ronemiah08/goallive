@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Activity, Flame, Play, RotateCcw, ShieldAlert } from 'lucide-react';
+import { TeamCrest } from '../TeamCrest';
 import type { MatchEvent, MatchItem } from '../../types';
 
 export interface TacticalPackData {
@@ -120,6 +121,8 @@ export interface TacticalPlayer {
   number: number;
   name: string;
   pos: string;
+  photo?: string;
+  photos?: string[];
   x: number;
   y: number;
   rating: number;
@@ -143,6 +146,8 @@ export interface TacticalPlayer {
 
 export interface TacticalTeamLineup {
   team: string;
+  teamLogo?: string;
+  teamLogos?: string[];
   formation: string;
   players: TacticalPlayer[];
   subs: Array<{ name: string; pos: string; minuteIn: number; rating: number }>;
@@ -180,42 +185,44 @@ export const TacticalOverviewTab: React.FC<Props> = ({ match, tactical, onSelect
     <div className="space-y-5">
       {/* Live Win Probability Bar */}
       <div className="bento-tile p-4 sm:p-5">
-        <div className="mb-2 flex items-center justify-between text-xs font-bold">
-          <span className="text-[#22C55E] tabular-nums">
-            {match.home_short} Win {tactical.winProbability.home}%
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold">
+          <span className="flex min-w-0 items-center gap-1.5 text-[#22C55E] tabular-nums">
+            <TeamCrest name={match.home_name} short={match.home_short} logo={match.home_logo} fallbackLogos={match.home_logos} color={match.home_color} size="xs" />
+            <span className="truncate">{match.home_short} Win {tactical.winProbability.home}%</span>
           </span>
-          <span className="text-muted-foreground tabular-nums">Draw {tactical.winProbability.draw}%</span>
-          <span className="text-[#3B82F6] tabular-nums">
-            {match.away_short} Win {tactical.winProbability.away}%
+          <span className="shrink-0 text-muted-foreground tabular-nums">Draw {tactical.winProbability.draw}%</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-[#3B82F6] tabular-nums">
+            <span className="truncate">{match.away_short} Win {tactical.winProbability.away}%</span>
+            <TeamCrest name={match.away_name} short={match.away_short} logo={match.away_logo} fallbackLogos={match.away_logos} color={match.away_color} size="xs" />
           </span>
         </div>
-        <div className="flex h-3 overflow-hidden rounded-full bg-surface-2">
+        <div className="flex h-3 overflow-hidden rounded-full bg-surface-2 shadow-inner">
           <div className="bg-[#22C55E] transition-all duration-500" style={{ width: `${tactical.winProbability.home}%` }} />
           <div className="bg-slate-500 transition-all duration-500" style={{ width: `${tactical.winProbability.draw}%` }} />
           <div className="bg-[#3B82F6] transition-all duration-500" style={{ width: `${tactical.winProbability.away}%` }} />
         </div>
       </div>
 
-      {/* Attack Momentum Mirrored Chart + 2D Animated Goal Build-Up Replay */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Attack Momentum Stacked Above 2D Animated Goal Build-Up Replay (Fits 40% Center Cleanly) */}
+      <div className="grid grid-cols-1 gap-5">
         {/* Attack Momentum Graph */}
-        <div className="bento-tile p-4 sm:p-5 lg:col-span-7">
+        <div className="bento-tile p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-[#22C55E]" />
               <h3 className="font-heading text-sm font-extrabold">Attack Momentum</h3>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-bold">
-              <span className="flex items-center gap-1 text-[#22C55E]">
+              <span className="flex items-center gap-1.5 text-[#22C55E]">
                 <span className="h-2 w-2 rounded-full bg-[#22C55E]" /> {match.home_short}
               </span>
-              <span className="flex items-center gap-1 text-[#3B82F6]">
+              <span className="flex items-center gap-1.5 text-[#3B82F6]">
                 <span className="h-2 w-2 rounded-full bg-[#3B82F6]" /> {match.away_short}
               </span>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/60 bg-[#0B1220] p-3">
+          <div className="rounded-xl border border-border/60 bg-[#0B1220] p-3 shadow-[0_14px_28px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.08)]">
             <svg viewBox="0 0 360 120" className="h-36 w-full" role="img" aria-label="Attack Momentum chart">
               <line x1="0" y1="60" x2="360" y2="60" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
               <line x1="180" y1="6" x2="180" y2="114" stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
@@ -251,18 +258,27 @@ export const TacticalOverviewTab: React.FC<Props> = ({ match, tactical, onSelect
 
         {/* 2D Animated Goal Build-Up Replay */}
         {activeReplay && (
-          <div className="bento-tile p-4 sm:p-5 lg:col-span-5">
+          <div className="bento-tile p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="font-heading text-sm font-extrabold">2D Goal Build-Up Replay</h3>
-                <p className="text-[11px] text-muted-foreground">
-                  {activeReplay.minute}&apos; · {activeReplay.scorer} ({activeReplay.xg} xG)
-                </p>
+              <div className="flex items-center gap-2">
+                <TeamCrest
+                  name={activeReplay.team === 'home' ? match.home_name : match.away_name}
+                  short={activeReplay.team === 'home' ? match.home_short : match.away_short}
+                  logo={activeReplay.team === 'home' ? match.home_logo : match.away_logo}
+                  fallbackLogos={activeReplay.team === 'home' ? match.home_logos : match.away_logos}
+                  size="xs"
+                />
+                <div>
+                  <h3 className="font-heading text-sm font-extrabold">2D Goal Build-Up Replay</h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    {activeReplay.minute}&apos; · {activeReplay.scorer} ({activeReplay.xg} xG)
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={startReplay}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-extrabold text-primary-foreground"
+                className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-extrabold text-primary-foreground shadow-sm"
               >
                 {isReplaying ? <RotateCcw className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3 fill-current" />}
                 {isReplaying ? 'Playing' : 'Replay'}
@@ -292,7 +308,7 @@ export const TacticalOverviewTab: React.FC<Props> = ({ match, tactical, onSelect
               </div>
             )}
 
-            <div className="relative overflow-hidden rounded-xl border border-[#22C55E]/30 bg-gradient-to-r from-[#0d351e] via-[#124a29] to-[#0d351e] p-2">
+            <div className="relative overflow-hidden rounded-xl border border-[#22C55E]/35 bg-gradient-to-r from-[#0d351e] via-[#124a29] to-[#0d351e] p-2 shadow-[0_14px_28px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]">
               <svg viewBox="0 0 100 66" className="h-36 w-full" role="img" aria-label="2D goal pass sequence schematic">
                 <rect x="2" y="3" width="96" height="60" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
                 <line x1="50" y1="3" x2="50" y2="63" stroke="rgba(255,255,255,0.3)" strokeWidth="0.6" />

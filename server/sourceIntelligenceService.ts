@@ -30,7 +30,7 @@ export interface RankedSourceSnapshot extends SourceMetrics {
 }
 
 export interface SourceIntelligenceConfig {
-  fastPollIntervalSec: number; // 3..30, default 5
+  fastPollIntervalSec: number; // 1..30, default 1
   autoPrioritizeFastest: boolean;
   sourceBoosts: Record<string, number>; // -20..+30 manual priority boost
   disabledSources: string[];
@@ -79,7 +79,7 @@ function clamp(n: number, min: number, max: number): number {
 class SourceIntelligenceService {
   private metrics = new Map<string, SourceMetrics>();
   private config: SourceIntelligenceConfig = {
-    fastPollIntervalSec: 5,
+    fastPollIntervalSec: 1,
     autoPrioritizeFastest: true,
     sourceBoosts: {},
     disabledSources: [],
@@ -124,8 +124,9 @@ class SourceIntelligenceService {
     try {
       if (!fs.existsSync(CONFIG_PATH)) return;
       const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')) as Partial<SourceIntelligenceConfig>;
+      const loadedSec = Number(raw.fastPollIntervalSec ?? 1) || 1;
       this.config = {
-        fastPollIntervalSec: clamp(Number(raw.fastPollIntervalSec ?? 5) || 5, 3, 30),
+        fastPollIntervalSec: clamp(loadedSec === 5 ? 1 : loadedSec, 1, 30),
         autoPrioritizeFastest: raw.autoPrioritizeFastest !== false,
         sourceBoosts: raw.sourceBoosts && typeof raw.sourceBoosts === 'object' ? raw.sourceBoosts : {},
         disabledSources: Array.isArray(raw.disabledSources) ? raw.disabledSources.map(String) : [],
@@ -163,7 +164,7 @@ class SourceIntelligenceService {
 
   updateConfig(patch: Partial<SourceIntelligenceConfig>): SourceIntelligenceConfig {
     if (patch.fastPollIntervalSec !== undefined) {
-      this.config.fastPollIntervalSec = clamp(Math.round(Number(patch.fastPollIntervalSec) || 5), 3, 30);
+      this.config.fastPollIntervalSec = clamp(Math.round(Number(patch.fastPollIntervalSec) || 1), 1, 30);
     }
     if (typeof patch.autoPrioritizeFastest === 'boolean') {
       this.config.autoPrioritizeFastest = patch.autoPrioritizeFastest;

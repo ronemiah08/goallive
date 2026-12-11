@@ -5,7 +5,6 @@ import {
   Clock,
   Flag,
   Flame,
-  Plus,
   Radio,
   ShieldAlert,
   Timer,
@@ -93,55 +92,46 @@ export function computeLiveClockParts(match: MatchItem, nowMs: number): {
     ? Math.max(0, Math.min(59, Math.floor((nowMs - syncedAtMs) / 1000)))
     : 0;
 
-  const baseMinute = match.minute ?? (typeof match.clock_seconds === 'number' ? Math.floor(match.clock_seconds / 60) : 1);
-  const baseSec =
+  const baseMinute =
+    match.minute ??
+    (typeof match.clock_seconds === 'number' ? Math.floor(match.clock_seconds / 60) : 1);
+  const subMinuteSec =
     typeof match.clock_seconds === 'number' && match.clock_seconds >= 0
-      ? (match.clock_seconds % 60) + elapsedSec
-      : elapsedSec;
+      ? match.clock_seconds % 60
+      : 0;
 
-  const overflowMin = Math.floor(baseSec / 60);
-  let seconds = baseSec % 60;
+  let totalSec = baseMinute * 60 + subMinuteSec + elapsedSec;
 
-  let mainMinute = baseMinute;
-  let addedMinute = typeof match.added_time === 'number' && match.added_time > 0 ? match.added_time : null;
+  const addedMinute = typeof match.added_time === 'number' && match.added_time > 0 ? match.added_time : null;
+  const is1HStoppage = statusShort === '1H' && (baseMinute >= 45 || (addedMinute !== null && baseMinute >= 44));
+  const is2HStoppage =
+    (statusShort === '2H' || (!statusShort && baseMinute >= 46)) &&
+    (baseMinute >= 90 || (addedMinute !== null && baseMinute >= 89));
+  const isEtStoppage = isExtraTime && (baseMinute >= 120 || (addedMinute !== null && baseMinute >= 105));
+  const isStoppage = addedMinute !== null || is1HStoppage || is2HStoppage || isEtStoppage;
 
-  if (addedMinute !== null) {
-    addedMinute = Math.min(15, addedMinute + overflowMin);
-  } else {
-    mainMinute += overflowMin;
+  // Regulation boundary cap (allow real stoppage extension up to announced added time + 2m ref allowance, or max +10m)
+  const regCapMin = isExtraTime ? 120 : statusShort === '1H' ? 45 : 90;
+  const maxMinuteAllowed = isStoppage
+    ? regCapMin + Math.min(15, (addedMinute ?? 6) + 2)
+    : regCapMin;
+  const maxSecAllowed = maxMinuteAllowed * 60 + 59;
+
+  if (totalSec > maxSecAllowed) {
+    totalSec = isStoppage ? maxSecAllowed : regCapMin * 60;
   }
 
-  // Strictly cap extrapolation at real regulation boundaries (45' in 1H, 90' in 2H, 120' in ET)
-  const capMinute = isExtraTime ? 120 : statusShort === '1H' ? 45 : 90;
-  if (addedMinute === null && mainMinute >= capMinute) {
-    mainMinute = capMinute;
-    seconds = 0;
-  }
-
-  const isStoppage = addedMinute !== null && addedMinute > 0;
+  const mainMinute = Math.floor(totalSec / 60);
+  const seconds = totalSec % 60;
   const prefix = isExtraTime ? 'ET ' : '';
-
-  if (isStoppage) {
-    return {
-      isLive: true,
-      isHalftime: false,
-      isExtraTime,
-      isStoppage: true,
-      mainMinute,
-      addedMinute,
-      seconds,
-      displayFull: `${prefix}${mainMinute}+${addedMinute}:${pad2(seconds)}`,
-      displayCompact: `${prefix}${mainMinute}+${addedMinute}'`,
-    };
-  }
 
   return {
     isLive: true,
     isHalftime: false,
     isExtraTime,
-    isStoppage: false,
+    isStoppage: Boolean(isStoppage && addedMinute !== null && addedMinute > 0),
     mainMinute,
-    addedMinute: null,
+    addedMinute,
     seconds,
     displayFull: `${prefix}${pad2(mainMinute)}:${pad2(seconds)}`,
     displayCompact: `${prefix}${mainMinute}:${pad2(seconds)}`,
@@ -172,7 +162,7 @@ export const LiveMatchClock: React.FC<{
 
   if (variant === 'hero') {
     return (
-      <div className="inline-flex flex-wrap items-center justify-center gap-2">
+      <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
         <span className="inline-flex items-center gap-2 rounded-lg bg-live px-3 py-1 font-heading text-xs font-extrabold tracking-wider text-white tabular-nums shadow-sm">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
@@ -182,14 +172,13 @@ export const LiveMatchClock: React.FC<{
           <span className="border-l border-white/30 pl-2 font-mono text-sm">{clk.displayFull}</span>
         </span>
         {clk.isStoppage && clk.addedMinute !== null && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2.5 py-1 font-heading text-xs font-extrabold text-amber-300 tabular-nums">
-            <Plus className="h-3 w-3" />
-            {clk.addedMinute} MIN ADDED
+          <span className="inline-flex items-center rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-1 font-mono text-xs font-extrabold text-amber-300 tabular-nums">
+            +{clk.addedMinute}&apos;
           </span>
         )}
         {clk.isExtraTime && (
-          <span className="inline-flex items-center gap-1 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 py-1 font-heading text-xs font-extrabold text-sky-300">
-            EXTRA TIME
+          <span className="inline-flex items-center rounded-lg border border-sky-400/50 bg-sky-500/20 px-2 py-1 font-heading text-xs font-extrabold text-sky-300">
+            ET
           </span>
         )}
       </div>

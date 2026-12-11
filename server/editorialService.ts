@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MatchItem, StandingRow, TvChannel } from '../src/types';
+import { footballMediaService } from './footballMediaService.ts';
 
 export interface EditorialArticle {
   id: string;
@@ -842,11 +843,14 @@ class EditorialService {
           y: Math.max(8, Math.min(92, slot.y + (rand() - 0.5) * 28)),
           intensity: Number((0.4 + rand() * 0.6).toFixed(2)),
         }));
+        const pMedia = footballMediaService.resolvePlayerPhoto(pName);
         return {
           id: `${side}-p-${i + 1}`,
           number: srcP?.number || i + 1,
           name: pName,
           pos: srcP?.pos || slot.pos,
+          photo: pMedia.photo || undefined,
+          photos: pMedia.photos.length ? pMedia.photos : undefined,
           x: slot.x,
           y: slot.y,
           rating: clampedRating,
@@ -874,7 +878,9 @@ class EditorialService {
         { name: `${side === 'home' ? match.home_short : match.away_short} Sub #19`, pos: 'LW', minuteIn: 71, rating: 7.2 },
         { name: `${side === 'home' ? match.home_short : match.away_short} Sub #23`, pos: 'ST', minuteIn: 80, rating: 6.7 },
       ];
-      return { team: teamName, formation: formationKey, players, subs };
+      const teamLogo = side === 'home' ? match.home_logo || '' : match.away_logo || '';
+      const teamLogos = side === 'home' ? match.home_logos || [] : match.away_logos || [];
+      return { team: teamName, teamLogo, teamLogos, formation: formationKey, players, subs };
     };
 
     const tacticalLineups = {

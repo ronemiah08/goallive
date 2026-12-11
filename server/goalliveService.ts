@@ -29,6 +29,7 @@ import {
   setAllowIsraelInUefaCompetitions,
 } from './blockedContent.ts';
 import { sourceIntelligenceService } from './sourceIntelligenceService.ts';
+import { formatDayKeyInTimeZone, timezoneService } from './timezoneService.ts';
 
 const LIVE_SNAPSHOT_CACHE_PATH = path.resolve(process.cwd(), 'server/data/live-snapshot-cache.json');
 const LIVE_SNAPSHOT_MAX_AGE_MS = 6 * 3600_000;
@@ -193,6 +194,8 @@ export interface MatchItem {
   source_id?: string;
   espn_league_code?: string;
   espn_event_id?: string;
+  s365_game_id?: string;
+  livescore_eid?: string;
   league_slug: string;
   league_name: string;
   league_rank?: number;
@@ -299,6 +302,8 @@ const CORE_FAMOUS_LEAGUES: LeagueItem[] = [
   { name: 'UEFA Conference League', slug: 'conference-league', country: 'Europe', code: 'UECL', color: '#00BE14', season: '2026-27' },
   { name: 'FA Cup', slug: 'fa-cup', country: 'England', code: 'FAC', color: '#CE1126', season: '2026-27' },
   { name: 'Copa del Rey', slug: 'copa-del-rey', country: 'Spain', code: 'CDR', color: '#AA151B', season: '2026-27' },
+  { name: 'Bangladesh Premier League', slug: 'bangladesh-premier-league', country: 'Bangladesh', code: 'BPL', color: '#006A4E', season: '2026-27' },
+  { name: 'Bangladesh Federation Cup', slug: 'bangladesh-federation-cup', country: 'Bangladesh', code: 'BFC', color: '#E11D48', season: '2026-27' },
 ];
 
 function parseGoalLiveHtml(html: string): any {
@@ -442,6 +447,22 @@ const TEAM_ALIAS_MAP: Record<string, string> = {
   panathinaikosathens: 'panathinaikos',
   kcckampala: 'kcca',
   viperssc: 'vipers',
+  mohammedanscdhaka: 'mohammedan',
+  mohammedansc: 'mohammedan',
+  dhakamohammedan: 'mohammedan',
+  abahanilimiteddhaka: 'abahani',
+  dhakaabahani: 'abahani',
+  abahaniltd: 'abahani',
+  brothersu: 'brothersunion',
+  bangladeshpolicefc: 'bangladeshpolice',
+  fortisfc: 'fortis',
+  rahmatgonjmfs: 'rahmatganjmfs',
+  rahmatganjmfs: 'rahmatganjmfs',
+  fakirapoolyoungmen: 'fakirerpoolyoungmen',
+  fakirerpoolymc: 'fakirerpoolyoungmen',
+  dhakawanderersclub: 'dhakawanderers',
+  dhakawc: 'dhakawanderers',
+  chattogramcity: 'chittagongabahani',
 };
 
 const STRICT_TOP_LEAGUES = new Set(['premier-league', 'laliga', 'bundesliga', 'serie-a', 'ligue-1']);
@@ -665,12 +686,38 @@ class GoalLiveDataService {
   private recentLiveEvents: LiveMatchEventAlert[] = [];
   private standingsByLeague = new Map<string, StandingRow[]>();
   private lastHomeSync = 0;
+  private lastFullSyncAt = 0;
   private syncingHome = false;
+  private syncingHomeStartedAt = 0;
   private fastSyncing = false;
   private liveLoopTimer: ReturnType<typeof setInterval> | null = null;
   private initialFastSyncPromise: Promise<void> = Promise.resolve();
   private lastSnapshotSavedAt = 0;
   private emptyFastSourceStreak = new Map<string, number>();
+  private matchAliasToId = new Map<string, string>();
+  private archivedMatchesById = new Map<string, { match: MatchItem; archivedAt: number }>();
+  private matchDetailCache = new Map<
+    string,
+    {
+      expiresAt: number;
+      data: { match: MatchItem; league: LeagueItem | null; table: StandingRow[]; tactical?: any; trackerFrame?: any };
+    }
+  >();
+  private inFlightMatchDetails = new Map<
+    string,
+    Promise<{ match: MatchItem; league: LeagueItem | null; table: StandingRow[]; tactical?: any; trackerFrame?: any } | null>
+  >();
+  private failedStandingsLookupAt = new Map<string, number>();
+  private tacticalHydrator: ((match: MatchItem, table: StandingRow[]) => any) | null = null;
+  private trackerHydrator: ((matchId: string) => any) | null = null;
+
+  public registerMatchCenterHydrators(hooks: {
+    buildTacticalPack: (match: MatchItem, table: StandingRow[]) => any;
+    buildTrackerFrame: (matchId: string) => any;
+  }): void {
+    this.tacticalHydrator = hooks.buildTacticalPack;
+    this.trackerHydrator = hooks.buildTrackerFrame;
+  }
 
   constructor() {
     this.liveEvents.setMaxListeners(250);
@@ -794,8 +841,8 @@ class GoalLiveDataService {
 
   private startLiveBackgroundEngine(): void {
     if (this.liveLoopTimer) return;
-    const intervalSec = sourceIntelligenceService.getConfig().fastPollIntervalSec || 5;
-    const intervalMs = Math.max(3, Math.min(30, intervalSec)) * 1000;
+    const intervalSec = sourceIntelligenceService.getConfig().fastPollIntervalSec || 1;
+    const intervalMs = Math.max(1, Math.min(30, intervalSec)) * 1000;
     let tickCount = 0;
     this.liveLoopTimer = setInterval(() => {
       tickCount += 1;
@@ -805,8 +852,8 @@ class GoalLiveDataService {
         const ko = Date.parse(m.kickoff || '');
         return Number.isFinite(ko) && ko > now - 10 * 60_000 && ko < now + 10 * 60_000;
       });
-      // Turbo poll every 5s (Admin-configurable) when live matches exist; otherwise every ~20s
-      if (hasLiveOrImminent || tickCount % 4 === 0) {
+      // Turbo poll every 1s (Admin-configurable) when live matches exist; otherwise every ~15s
+      if (hasLiveOrImminent || tickCount % 15 === 0) {
         void this.runFastLiveTick();
       }
     }, intervalMs);
@@ -830,7 +877,141 @@ class GoalLiveDataService {
 
   public getRawMatchById(matchId: string): MatchItem | null {
     const clean = decodeURIComponent(String(matchId || '')).trim();
-    return this.matches.find((m) => m.id === clean || m.espn_event_id === clean) || null;
+    if (!clean) return null;
+    const mappedId = this.matchAliasToId.get(clean);
+    const direct =
+      this.matches.find((m) => m.id === clean || (mappedId && m.id === mappedId)) ||
+      this.matches.find(
+        (m) =>
+          m.espn_event_id === clean ||
+          m.s365_game_id === clean ||
+          m.livescore_eid === clean ||
+          (clean.startsWith('s365-') && m.s365_game_id === clean.slice(5)) ||
+          (clean.startsWith('ls-') && m.livescore_eid === clean.slice(3))
+      );
+    if (direct) return direct;
+    const archived = this.archivedMatchesById.get(clean) || (mappedId ? this.archivedMatchesById.get(mappedId) : undefined);
+    if (archived && Date.now() - archived.archivedAt < 6 * 3600_000) {
+      return archived.match;
+    }
+    return null;
+  }
+
+  public flushFastDetailCaches(maxAgeEntriesOnly = false): number {
+    const now = Date.now();
+    let cleared = 0;
+    for (const [k, entry] of this.matchDetailCache.entries()) {
+      if (!maxAgeEntriesOnly || entry.expiresAt <= now) {
+        this.matchDetailCache.delete(k);
+        cleared += 1;
+      }
+    }
+    for (const [k, entry] of this.archivedMatchesById.entries()) {
+      if (!maxAgeEntriesOnly || now - entry.archivedAt > 6 * 3600_000) {
+        this.archivedMatchesById.delete(k);
+        cleared += 1;
+      }
+    }
+    for (const [slug, ts] of this.failedStandingsLookupAt.entries()) {
+      if (!maxAgeEntriesOnly || now - ts > 30_000) {
+        this.failedStandingsLookupAt.delete(slug);
+        cleared += 1;
+      }
+    }
+    return cleared;
+  }
+
+  public warmMatchDetailSnapshot(matchId: string): void {
+    const clean = decodeURIComponent(String(matchId || '')).trim();
+    if (!clean) return;
+    const base = this.getRawMatchById(clean);
+    if (!base) return;
+    const enriched = enrichMatchDetails(base, footballSourcesService.getHighlights());
+    const table = this.standingsByLeague.get(enriched.league_slug) || [];
+    const enrichedTable = this.enrichStandingRows(enriched.league_slug, table);
+    const league = this.leagues.find((l) => l.slug === enriched.league_slug) || null;
+    const tactical = this.tacticalHydrator ? this.tacticalHydrator(enriched, enrichedTable) : null;
+    const trackerFrame = this.trackerHydrator ? this.trackerHydrator(enriched.id) : null;
+    this.matchDetailCache.set(enriched.id, {
+      expiresAt: Date.now() + (isLiveStatus(enriched) ? 15_000 : 45_000),
+      data: { match: enriched, league, table: enrichedTable, tactical, trackerFrame },
+    });
+  }
+
+  public applyLiveAddedTimePatch(
+    matchId: string,
+    addedTime: number | null,
+    minute?: number | null,
+    statusShort?: string | null
+  ): boolean {
+    const match = this.getRawMatchById(matchId);
+    if (!match) return false;
+    let changed = false;
+
+    if (typeof addedTime === 'number' && addedTime > 0 && addedTime !== match.added_time) {
+      match.added_time = addedTime;
+      changed = true;
+    }
+    if (typeof minute === 'number' && minute > (match.minute ?? 0)) {
+      match.minute = minute;
+      changed = true;
+    }
+    if (statusShort && ['1H', 'HT', '2H', 'ET', 'P', 'FT', 'AET', 'PEN'].includes(statusShort)) {
+      if (statusShort !== match.status_short) {
+        match.status_short = statusShort;
+        if (['FT', 'AET', 'PEN'].includes(statusShort)) {
+          match.status = 'finished';
+        } else if (['1H', 'HT', '2H', 'ET', 'P'].includes(statusShort)) {
+          match.status = 'live';
+        }
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      match.clock_display = formatClockDisplay(match.status_short, match.minute, match.added_time);
+      for (const [, list] of this.externalMatchesBySource.entries()) {
+        for (const srcItem of list) {
+          if (
+            srcItem.id === match.id ||
+            (match.s365_game_id && srcItem.s365_game_id === match.s365_game_id) ||
+            (match.espn_event_id && srcItem.espn_event_id === match.espn_event_id) ||
+            (match.livescore_eid && srcItem.livescore_eid === match.livescore_eid)
+          ) {
+            if (typeof addedTime === 'number' && addedTime > 0) srcItem.added_time = addedTime;
+            if (typeof minute === 'number' && minute > (srcItem.minute ?? 0)) srcItem.minute = minute;
+            if (statusShort) srcItem.status_short = statusShort;
+          }
+        }
+      }
+      this.warmMatchDetailSnapshot(match.id);
+      this.broadcastLiveUpdate([]);
+    }
+    return changed;
+  }
+
+  public async ensureMatchLogosDiscovered(match: MatchItem): Promise<boolean> {
+    let updated = false;
+    if (!match.home_logos || match.home_logos.length === 0) {
+      const foundHome = await footballMediaService.discoverLatestClubLogos(match.home_name);
+      if (foundHome.length > 0) {
+        match.home_logos = foundHome;
+        if (!match.home_logo) match.home_logo = foundHome[0];
+        updated = true;
+      }
+    }
+    if (!match.away_logos || match.away_logos.length === 0) {
+      const foundAway = await footballMediaService.discoverLatestClubLogos(match.away_name);
+      if (foundAway.length > 0) {
+        match.away_logos = foundAway;
+        if (!match.away_logo) match.away_logo = foundAway[0];
+        updated = true;
+      }
+    }
+    if (updated) {
+      this.warmMatchDetailSnapshot(match.id);
+    }
+    return updated;
   }
 
   public getAllLiveMatchesSnapshot(): MatchItem[] {
@@ -869,11 +1050,19 @@ class GoalLiveDataService {
     this.externalMatchesBySource.set(srcId, Array.from(byId.values()));
   }
 
-  private async runFastLiveTick(allowDuringHomeSync = false): Promise<void> {
-    if (this.fastSyncing || (!allowDuringHomeSync && this.syncingHome)) return;
+  private async runFastLiveTick(_allowDuringHomeSync = false): Promise<void> {
+    if (this.fastSyncing) return;
     this.fastSyncing = true;
     try {
-      const { bySource } = await footballSourcesService.syncFastLiveSources();
+      const { bySource } = await footballSourcesService.syncFastLiveSources((asyncSrcId, asyncList) => {
+        if (asyncList.length > 0) {
+          this.mergeFastSourceBucket(asyncSrcId, asyncList);
+          const ev = this.rebuildMergedMatchesAndDiff();
+          this.lastHomeSync = Date.now();
+          this.saveLiveSnapshotCache();
+          this.broadcastLiveUpdate(ev);
+        }
+      });
       if (bySource.size > 0) {
         for (const [srcId, list] of bySource.entries()) {
           if (list.length > 0 || srcId === 'livescore-live') {
@@ -1325,8 +1514,14 @@ class GoalLiveDataService {
       const bestLogoHome = homeLogos[0] || win.home_logo || '';
       const bestLogoAway = awayLogos[0] || win.away_logo || '';
       const bestEspn = bucket.find((x) => x.espn_event_id);
+      const bestS365 = bucket.find((x) => x.s365_game_id || (x.id && x.id.startsWith('s365-')));
+      const bestLs = bucket.find((x) => x.livescore_eid || (x.id && x.id.startsWith('ls-')));
       const bestEvents = bucket.find((x) => x.events && x.events.length > 0)?.events || win.events;
-      const bestAdded = bucket.find((x) => typeof x.added_time === 'number' && x.added_time > 0)?.added_time ?? win.added_time ?? null;
+      const maxAdded = bucket.reduce(
+        (mx, x) => Math.max(mx, typeof x.added_time === 'number' && x.added_time > 0 ? x.added_time : 0),
+        0
+      );
+      const bestAdded = maxAdded > 0 ? maxAdded : win.added_time ?? null;
 
       const consensusSources = Array.from(sourcesSet);
       const liveVoteCount = bucket.filter((x) => isLiveStatus(x)).length;
@@ -1366,7 +1561,7 @@ class GoalLiveDataService {
       let resolvedClockSyncedAt = win.clock_synced_at || new Date().toISOString();
 
       // Freshest Live Clock Leader: across all live sources in this bucket, pick the most up-to-date minute & seconds
-      // (within a 4-minute sanity ceiling so a corrupted feed cannot jump wildly ahead, eliminating 30-60s clock lag!)
+      // (within a 4-minute sanity ceiling so a corrupted feed cannot jump wildly ahead, eliminating clock lag!)
       const liveBucketItems = bucket.filter((x) => isLiveStatus(x));
       if (liveBucketItems.length > 0 && !finishedCandidate) {
         // Check if any authoritative fast source has moved to 2H while a slower one is stuck on HT
@@ -1379,12 +1574,16 @@ class GoalLiveDataService {
         if (activeClockCandidates.length > 0) {
           const minutesSorted = activeClockCandidates.map((x) => x.minute as number).sort((a, b) => a - b);
           const medianMin = minutesSorted[Math.floor(minutesSorted.length / 2)];
-          // Pick the freshest minute within median + 4 minutes (and prefer exact clock_seconds on ties)
+          // Rank strictly by actual elapsed clock time (DO NOT add announced added_time here!)
           const freshestClockItem = [...activeClockCandidates]
             .filter((x) => (x.minute as number) <= medianMin + 4)
             .sort((a, b) => {
-              const aTotal = (a.minute ?? 0) * 60 + (typeof a.clock_seconds === 'number' ? a.clock_seconds % 60 : 0) + (a.added_time ?? 0) * 60;
-              const bTotal = (b.minute ?? 0) * 60 + (typeof b.clock_seconds === 'number' ? b.clock_seconds % 60 : 0) + (b.added_time ?? 0) * 60;
+              const aHasSec = typeof a.clock_seconds === 'number' && a.clock_seconds > 0 && (a.clock_seconds % 60) > 0;
+              const bHasSec = typeof b.clock_seconds === 'number' && b.clock_seconds > 0 && (b.clock_seconds % 60) > 0;
+              const aTotal = (a.minute ?? 0) * 60 + (typeof a.clock_seconds === 'number' ? a.clock_seconds % 60 : 0);
+              const bTotal = (b.minute ?? 0) * 60 + (typeof b.clock_seconds === 'number' ? b.clock_seconds % 60 : 0);
+              if (Math.abs(bTotal - aTotal) >= 5) return bTotal - aTotal;
+              if (aHasSec !== bHasSec) return bHasSec ? 1 : -1;
               if (bTotal !== aTotal) return bTotal - aTotal;
               return matchPriority(b) - matchPriority(a);
             })[0];
@@ -1400,6 +1599,10 @@ class GoalLiveDataService {
             resolvedMinute = freshestClockItem.minute;
             if (typeof freshestClockItem.added_time === 'number' && freshestClockItem.added_time > 0) {
               resolvedAdded = freshestClockItem.added_time;
+            }
+            // Clear stale 1H stoppage badge once 2H is underway before 88'
+            if (resolvedStatusShort === '2H' && typeof resolvedMinute === 'number' && resolvedMinute >= 46 && resolvedMinute < 88) {
+              resolvedAdded = null;
             }
             if (typeof freshestClockItem.clock_seconds === 'number') {
               resolvedClockSeconds = freshestClockItem.clock_seconds;
@@ -1468,6 +1671,8 @@ class GoalLiveDataService {
         clock_synced_at: resolvedClockSyncedAt,
         espn_league_code: bestEspn?.espn_league_code || win.espn_league_code,
         espn_event_id: bestEspn?.espn_event_id || win.espn_event_id,
+        s365_game_id: bestS365?.s365_game_id || (bestS365?.id?.startsWith('s365-') ? bestS365.id.slice(5) : win.s365_game_id),
+        livescore_eid: bestLs?.livescore_eid || (bestLs?.id?.startsWith('ls-') ? bestLs.id.slice(3) : win.livescore_eid),
         events: bestEvents,
         broadcasts: broadcastMerged,
         consensus_sources: consensusSources,
@@ -1475,6 +1680,23 @@ class GoalLiveDataService {
         truth_score: truthScore,
         highlights: attachHighlights(win, highlights),
       };
+
+      for (const bItem of bucket) {
+        if (bItem.id) this.matchAliasToId.set(bItem.id, finalItem.id);
+        if (bItem.espn_event_id) {
+          this.matchAliasToId.set(bItem.espn_event_id, finalItem.id);
+          this.matchAliasToId.set(`espn-${bItem.espn_event_id}`, finalItem.id);
+        }
+        if (bItem.s365_game_id) {
+          this.matchAliasToId.set(bItem.s365_game_id, finalItem.id);
+          this.matchAliasToId.set(`s365-${bItem.s365_game_id}`, finalItem.id);
+        }
+        if (bItem.livescore_eid) {
+          this.matchAliasToId.set(bItem.livescore_eid, finalItem.id);
+          this.matchAliasToId.set(`ls-${bItem.livescore_eid}`, finalItem.id);
+        }
+      }
+      this.archivedMatchesById.set(finalItem.id, { match: finalItem, archivedAt: Date.now() });
 
       const prev = this.prevMatchSnapshot.get(finalItem.id);
       if (prev) {
@@ -1635,21 +1857,18 @@ class GoalLiveDataService {
   async refreshHomeIfStale(force = false): Promise<void> {
     const now = Date.now();
     const intervalMs = Math.max(15, siteSettingsService.getSettings().footballSyncIntervalSec || 45) * 1000;
-    if (!force && now - this.lastHomeSync < intervalMs) return;
-    if (this.syncingHome) return;
+    if (!force && now - this.lastFullSyncAt < intervalMs) return;
+    if (this.syncingHome && now - this.syncingHomeStartedAt < 55_000) return;
     this.syncingHome = true;
+    this.syncingHomeStartedAt = now;
 
-    try {
-      const [upstreamRes, multiRes] = await Promise.allSettled([
-        fetch(`${BASE_UPSTREAM}/`, {
-          headers: { 'User-Agent': 'Mozilla/5.0 GoalLive-Mirror/1.0' },
-          signal: AbortSignal.timeout(7000),
-        }),
-        footballSourcesService.syncAllEnabled(),
-      ]);
-
-      if (upstreamRes.status === 'fulfilled' && upstreamRes.value.ok) {
-        const html = await upstreamRes.value.text();
+    const applyUpstreamTask = fetch(`${BASE_UPSTREAM}/`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 GoalLive-Mirror/1.0' },
+      signal: AbortSignal.timeout(7000),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const html = await res.text();
         const parsed = parseGoalLiveHtml(html);
         const l = parsed?.matches?.[1]?.l;
         if (l) {
@@ -1664,30 +1883,38 @@ class GoalLiveDataService {
           if (Array.isArray(l.table) && l.table.length) {
             this.ingestStandingsRows(l.table);
           }
+          const deltas = this.rebuildMergedMatchesAndDiff();
+          this.lastHomeSync = Date.now();
+          this.saveLiveSnapshotCache();
+          this.broadcastLiveUpdate(deltas);
         }
-      }
+      })
+      .catch(() => {});
 
-      if (multiRes.status === 'fulfilled') {
-        const bySource = new Map<string, NormalizedMatch[]>();
-        for (const m of multiRes.value.matches) {
-          if (isBlockedMatch(m)) continue;
-          const arr = bySource.get(m.source_id) || [];
-          arr.push(m);
-          bySource.set(m.source_id, arr);
-        }
-        // Preserve freshly synced fast-live sources if full sync didn't return them
-        for (const [srcId, list] of bySource.entries()) {
-          if (list.length > 0 || srcId === 'livescore-live') {
-            this.mergeFastSourceBucket(srcId, list);
-          }
-        }
-        this.applyNormalizedStandings(multiRes.value.standings);
+    const multiTask = footballSourcesService.syncAllEnabled((res) => {
+      const cleanMatches = (res.matches || []).filter((m) => !isBlockedMatch(m));
+      let changed = false;
+      if (cleanMatches.length > 0 || res.source.id === 'livescore-live') {
+        this.mergeFastSourceBucket(res.source.id, cleanMatches);
+        changed = true;
       }
+      if (res.standings && Object.keys(res.standings).length > 0) {
+        this.applyNormalizedStandings(res.standings);
+        changed = true;
+      }
+      if (changed) {
+        const deltas = this.rebuildMergedMatchesAndDiff();
+        this.lastHomeSync = Date.now();
+        this.saveLiveSnapshotCache();
+        this.broadcastLiveUpdate(deltas);
+      }
+    });
 
-      const deltas = this.rebuildMergedMatchesAndDiff();
-      this.lastHomeSync = Date.now();
+    try {
+      await Promise.allSettled([applyUpstreamTask, multiTask]);
+      this.lastFullSyncAt = Date.now();
+      this.lastHomeSync = this.lastFullSyncAt;
       this.saveLiveSnapshotCache(true);
-      this.broadcastLiveUpdate(deltas);
     } catch {
       // Keep cached data cleanly
     } finally {
@@ -1697,14 +1924,16 @@ class GoalLiveDataService {
 
   async flushCachesAndRefresh(): Promise<void> {
     this.lastHomeSync = 0;
+    this.lastFullSyncAt = 0;
     this.externalMatchesBySource.clear();
     await this.refreshHomeIfStale(true);
   }
 
-  async getHomeBundle() {
+  async getHomeBundle(timeZone?: string) {
     await this.ensureInitialSyncReady(3500);
     void this.refreshHomeIfStale();
     void footballMediaService.refreshIfStale();
+    const effectiveTz = timeZone || timezoneService.getConfig().defaultTimezone || 'UTC';
     const settings = siteSettingsService.getSettings();
     const hiddenLeagues = new Set(settings.hiddenLeagueSlugs || []);
     const effective = this.getEffectiveMatches(false).filter((m) => !isBlockedMatch(m));
@@ -1723,7 +1952,7 @@ class GoalLiveDataService {
     });
 
     const nowMs = Date.now();
-    const windowMinMs = nowMs - 7 * 86_400_000;
+    const windowMinMs = nowMs - 8 * 86_400_000;
     const windowMaxMs = nowMs + 32 * 86_400_000;
 
     const live = enriched
@@ -1747,21 +1976,21 @@ class GoalLiveDataService {
       .filter((m) => isFinishedStatus(m))
       .sort((a, b) => Date.parse(b.kickoff || '') - Date.parse(a.kickoff || ''));
 
-    // Exact fixture count per YYYY-MM-DD across the full month so calendar & weekly view never look blank
+    // Exact fixture count per YYYY-MM-DD in resolved visitor/admin timezone
     const calendarCounts: Record<string, number> = {};
     for (const m of enriched) {
-      const dayKey = (m.kickoff || '').slice(0, 10);
+      const dayKey = m.kickoff ? formatDayKeyInTimeZone(m.kickoff, effectiveTz) : '';
       if (dayKey) calendarCounts[dayKey] = (calendarCounts[dayKey] || 0) + 1;
     }
 
-    // Multi-day balanced window (past 7 days + today + full upcoming month)
+    // Multi-day balanced window (past 8 days + today + full upcoming month)
     const inWindow = enriched.filter((m) => {
       const ko = Date.parse(m.kickoff || '');
       return Number.isFinite(ko) && ko >= windowMinMs && ko <= windowMaxMs;
     });
     const tvAssigned = enriched.filter((m) => m.recommended_channels && m.recommended_channels.length > 0);
     const todayById = new Map<string, MatchItem>();
-    for (const m of [...live, ...tvAssigned, ...inWindow.slice(0, 320), ...upcoming.slice(0, 140), ...finished.slice(0, 90)]) {
+    for (const m of [...live, ...tvAssigned, ...inWindow.slice(0, 650), ...upcoming.slice(0, 360), ...finished.slice(0, 280)]) {
       todayById.set(m.id, m);
     }
     const balancedToday = Array.from(todayById.values());
@@ -1925,10 +2154,11 @@ class GoalLiveDataService {
         heroMaxSlides,
       },
       calendarCounts,
-      live: live.slice(0, 50),
+      timeZone: effectiveTz,
+      live: live.slice(0, 80),
       today: balancedToday,
-      upcoming: upcoming.slice(0, 160),
-      finished: finished.slice(0, 100),
+      upcoming: upcoming.slice(0, 360),
+      finished: finished.slice(0, 280),
       leagues: visibleLeagues,
       countries,
       table: plTable,
@@ -1958,7 +2188,7 @@ class GoalLiveDataService {
     const allLeagues = this.getLeagues(false);
     const matchingLeagues = allLeagues.filter((l) => (l.country || 'International').toLowerCase() === target);
     const slugSet = new Set(matchingLeagues.map((l) => l.slug));
-    const matches = this.getMatches({ limit: 400 }).filter((m) => slugSet.has(m.league_slug));
+    const matches = this.getMatches({ limit: 2500 }).filter((m) => slugSet.has(m.league_slug));
     const displayCountry = matchingLeagues[0]?.country || decodeURIComponent(countryQuery || 'International');
     return {
       country: displayCountry,
@@ -2073,7 +2303,12 @@ class GoalLiveDataService {
 
   async ensureDateSynced(isoDate: string): Promise<void> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return;
-    const fetched = await footballSourcesService.fetchEspnForDate(isoDate);
+    const baseMs = Date.parse(`${isoDate}T12:00:00Z`);
+    const prevDate = Number.isFinite(baseMs) ? new Date(baseMs - 86_400_000).toISOString().slice(0, 10) : '';
+    const nextDate = Number.isFinite(baseMs) ? new Date(baseMs + 86_400_000).toISOString().slice(0, 10) : '';
+    const dateTargets = [isoDate, ...(prevDate ? [prevDate] : []), ...(nextDate ? [nextDate] : [])];
+    const results = await Promise.all(dateTargets.map((d) => footballSourcesService.fetchEspnForDate(d).catch(() => [])));
+    const fetched = results.flat();
     if (!fetched.length) return;
     const existing = this.externalMatchesBySource.get('espn-soccer') || [];
     const byId = new Map<string, NormalizedMatch>();
@@ -2114,8 +2349,9 @@ class GoalLiveDataService {
     };
   }
 
-  getMatches(params: { status?: string; league?: string; q?: string; date?: string; fromDate?: string; toDate?: string; limit?: number }) {
+  getMatches(params: { status?: string; league?: string; q?: string; date?: string; fromDate?: string; toDate?: string; limit?: number; timeZone?: string }) {
     void this.refreshHomeIfStale();
+    const effectiveTz = params.timeZone || timezoneService.getConfig().defaultTimezone || 'UTC';
     let list = this.getEffectiveMatches(false);
     if (params.status && params.status !== 'all') {
       const s = params.status.toLowerCase();
@@ -2137,13 +2373,16 @@ class GoalLiveDataService {
       }
     }
     if (params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)) {
-      list = list.filter((m) => (m.kickoff || '').slice(0, 10) === params.date);
+      list = list.filter((m) => (m.kickoff ? formatDayKeyInTimeZone(m.kickoff, effectiveTz) : '') === params.date);
     }
     if (params.fromDate && /^\d{4}-\d{2}-\d{2}$/.test(params.fromDate)) {
-      list = list.filter((m) => (m.kickoff || '').slice(0, 10) >= params.fromDate!);
+      list = list.filter((m) => (m.kickoff ? formatDayKeyInTimeZone(m.kickoff, effectiveTz) : '') >= params.fromDate!);
     }
     if (params.toDate && /^\d{4}-\d{2}-\d{2}$/.test(params.toDate)) {
-      list = list.filter((m) => (m.kickoff || '').slice(0, 10) <= params.toDate!);
+      list = list.filter((m) => {
+        const k = m.kickoff ? formatDayKeyInTimeZone(m.kickoff, effectiveTz) : '';
+        return Boolean(k && k <= params.toDate!);
+      });
     }
     if (params.league && params.league !== 'all') {
       list = list.filter((m) => m.league_slug === params.league);
@@ -2157,7 +2396,7 @@ class GoalLiveDataService {
           m.league_name.toLowerCase().includes(q)
       );
     }
-    const limit = Math.min(Math.max(params.limit || 220, 1), 600);
+    const limit = Math.min(Math.max(params.limit || 260, 1), 2500);
     return list.slice(0, limit).map((m) => {
       const homeLogos = footballMediaService.resolveTeamLogos(m.home_name, [m.home_logo, ...(m.home_logos || [])]);
       const awayLogos = footballMediaService.resolveTeamLogos(m.away_name, [m.away_logo, ...(m.away_logos || [])]);
@@ -2173,54 +2412,105 @@ class GoalLiveDataService {
   }
 
   async getMatchById(id: string) {
-    let base = this.getEffectiveMatches(true).find((m) => m.id === id);
-    if (base?.espn_league_code && base?.espn_event_id) {
-      const espnSummary = await footballSourcesService.fetchEspnSummary(base.espn_league_code, base.espn_event_id);
-      if (espnSummary) {
-        base = {
-          ...base,
-          statistics: espnSummary.statistics.length ? espnSummary.statistics : base.statistics,
-          lineups: espnSummary.lineups.length ? espnSummary.lineups : base.lineups,
-          commentary: espnSummary.commentary.length ? espnSummary.commentary : base.commentary,
-          events:
-            espnSummary.keyEvents && espnSummary.keyEvents.length > (base.events?.length || 0)
-              ? espnSummary.keyEvents
-              : base.events,
-        };
-      }
-    } else if (
-      base &&
-      !id.startsWith('espn-') &&
-      !id.startsWith('ss-') &&
-      !id.startsWith('openliga-') &&
-      !id.startsWith('tsdb-') &&
-      !id.startsWith('fdorg-') &&
-      !id.startsWith('apifb-') &&
-      !id.startsWith('openfb-') &&
-      !id.startsWith('fcsv-') &&
-      !id.startsWith('custom-')
-    ) {
-      try {
-        const res = await fetch(`${BASE_UPSTREAM}/matches/${encodeURIComponent(id)}`, {
-          headers: { 'User-Agent': 'Mozilla/5.0 GoalLive-Mirror/1.0' },
-          signal: AbortSignal.timeout(5500),
-        });
-        if (res.ok) {
-          const parsed = parseGoalLiveHtml(await res.text());
-          const upstreamMatch = parsed?.matches?.[1]?.l?.match;
-          if (upstreamMatch) {
-            base = { ...base, ...upstreamMatch };
-          }
-        }
-      } catch {
-        // Fall back to cached match
-      }
+    const cleanId = decodeURIComponent(String(id || '')).trim();
+    if (!cleanId) return null;
+    if (this.matches.length === 0) {
+      await this.ensureInitialSyncReady(1800);
     }
-    if (!base) return null;
-    const enriched = enrichMatchDetails(base, footballSourcesService.getHighlights());
-    const table = await this.getStandings(enriched.league_slug);
-    const league = this.leagues.find((l) => l.slug === enriched.league_slug) || null;
-    return { match: enriched, league, table };
+
+    const mappedId = this.matchAliasToId.get(cleanId) || cleanId;
+    const cached = this.matchDetailCache.get(mappedId) || this.matchDetailCache.get(cleanId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+
+    const inFlight = this.inFlightMatchDetails.get(mappedId) || this.inFlightMatchDetails.get(cleanId);
+    if (inFlight) return inFlight;
+
+    const loadTask = (async () => {
+      const effectiveList = this.getEffectiveMatches(true);
+      let base =
+        effectiveList.find((m) => m.id === mappedId || m.id === cleanId) ||
+        effectiveList.find(
+          (m) =>
+            m.espn_event_id === cleanId ||
+            m.s365_game_id === cleanId ||
+            m.livescore_eid === cleanId ||
+            (cleanId.startsWith('espn-') && m.espn_event_id === cleanId.slice(5)) ||
+            (cleanId.startsWith('s365-') && m.s365_game_id === cleanId.slice(5)) ||
+            (cleanId.startsWith('ls-') && m.livescore_eid === cleanId.slice(3))
+        ) ||
+        this.getRawMatchById(cleanId);
+
+      if (!base) return null;
+
+      // Fast bounded real-API enrichment (max 700ms so uncached clicks ALWAYS stay snappy)
+      if (base.espn_league_code && base.espn_event_id) {
+        try {
+          const espnSummary = await Promise.race([
+            footballSourcesService.fetchEspnSummary(base.espn_league_code, base.espn_event_id),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 700)),
+          ]);
+          if (espnSummary) {
+            base = {
+              ...base,
+              statistics: espnSummary.statistics.length ? espnSummary.statistics : base.statistics,
+              lineups: espnSummary.lineups.length ? espnSummary.lineups : base.lineups,
+              commentary: espnSummary.commentary.length ? espnSummary.commentary : base.commentary,
+              events:
+                espnSummary.keyEvents && espnSummary.keyEvents.length > (base.events?.length || 0)
+                  ? espnSummary.keyEvents
+                  : base.events,
+            };
+          }
+        } catch {
+          // Keep cached base
+        }
+      } else if (base.s365_game_id && (!base.statistics?.length || !base.events?.length)) {
+        try {
+          const s365Game = await Promise.race([
+            footballSourcesService.fetch365ScoresGameDetail(base.s365_game_id),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 700)),
+          ]);
+          if (s365Game && Array.isArray(s365Game.statistics) && s365Game.statistics.length > 0 && !base.statistics?.length) {
+            base = {
+              ...base,
+              statistics: s365Game.statistics.slice(0, 10).map((st: any) => ({
+                label: String(st?.name || 'Stat'),
+                home: st?.homeValue ?? '0',
+                away: st?.awayValue ?? '0',
+              })),
+            };
+          }
+        } catch {
+          // Keep cached base
+        }
+      }
+
+      const enriched = enrichMatchDetails(base, footballSourcesService.getHighlights());
+      const table = await Promise.race([
+        this.getStandings(enriched.league_slug),
+        new Promise<StandingRow[]>((resolve) => setTimeout(() => resolve([]), 650)),
+      ]);
+      const league = this.leagues.find((l) => l.slug === enriched.league_slug) || null;
+      const tactical = this.tacticalHydrator ? this.tacticalHydrator(enriched, table) : null;
+      const trackerFrame = this.trackerHydrator ? this.trackerHydrator(enriched.id) : null;
+      const result = { match: enriched, league, table, tactical, trackerFrame };
+      this.matchDetailCache.set(enriched.id, {
+        expiresAt: Date.now() + (isLiveStatus(enriched) ? 15_000 : 45_000),
+        data: result,
+      });
+      return result;
+    })();
+
+    this.inFlightMatchDetails.set(mappedId, loadTask);
+    if (cleanId !== mappedId) this.inFlightMatchDetails.set(cleanId, loadTask);
+    try {
+      return await loadTask;
+    } finally {
+      this.inFlightMatchDetails.delete(mappedId);
+      if (cleanId !== mappedId) this.inFlightMatchDetails.delete(cleanId);
+    }
   }
 
   getLeagues(includeHidden = false) {
@@ -2362,37 +2652,26 @@ class GoalLiveDataService {
       return this.enrichStandingRows(normalized, cached);
     }
 
-    // Try real-time live standings fetch for any supported league (including newly added Asian & European leagues)
-    try {
-      const liveRows = await footballSourcesService.fetchEspnStandingsBySeason(normalized);
-      if (liveRows.length) {
-        this.ingestStandingsRows(liveRows, true);
-        const matched = this.standingsByLeague.get(normalized);
-        if (matched && matched.length) {
-          return this.enrichStandingRows(normalized, matched);
-        }
-      }
-    } catch {
-      // Continue to fallback
-    }
-
-    try {
-      const res = await fetch(`${BASE_UPSTREAM}/standings?league=${encodeURIComponent(normalized)}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 GoalLive-Mirror/1.0' },
-        signal: AbortSignal.timeout(5500),
-      });
-      if (res.ok) {
-        const parsed = parseGoalLiveHtml(await res.text());
-        const l = parsed?.matches?.[1]?.l;
-        const rows = (l?.rows || l?.standings || l?.table || []) as StandingRow[];
-        if (Array.isArray(rows) && rows.length) {
-          this.ingestStandingsRows(rows);
+    const failedTs = this.failedStandingsLookupAt.get(normalized);
+    if (!failedTs || Date.now() - failedTs > 30_000) {
+      // Try real-time live standings fetch with tight 1400ms bound (zero 5.5s stall)
+      try {
+        const liveRows = await Promise.race([
+          footballSourcesService.fetchEspnStandingsBySeason(normalized),
+          new Promise<StandingRow[]>((resolve) => setTimeout(() => resolve([]), 1400)),
+        ]);
+        if (liveRows.length) {
+          this.ingestStandingsRows(liveRows, true);
           const matched = this.standingsByLeague.get(normalized);
-          if (matched && matched.length) return matched;
+          if (matched && matched.length) {
+            return this.enrichStandingRows(normalized, matched);
+          }
+        } else {
+          this.failedStandingsLookupAt.set(normalized, Date.now());
         }
+      } catch {
+        this.failedStandingsLookupAt.set(normalized, Date.now());
       }
-    } catch {
-      // Synthesize league table from matches if upstream table unavailable
     }
 
     const leagueMatches = this.matches.filter((m) => m.league_slug === leagueSlug);
@@ -3003,7 +3282,7 @@ class GoalLiveDataService {
         if (aHasPhoto !== bHasPhoto) return aHasPhoto - bHasPhoto;
         return (b.goals || 0) - (a.goals || 0) || (b.assists || 0) - (a.assists || 0) || (b.appearances || 0) - (a.appearances || 0);
       })
-      .slice(0, 300);
+      .slice(0, 1000);
   }
 
   getPlayerById(id: string) {

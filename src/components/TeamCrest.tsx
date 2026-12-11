@@ -87,9 +87,10 @@ export const TeamCrest: React.FC<TeamCrestProps> = ({
   const candidates = useMemo(() => buildLogoCandidates(logo, fallbackLogos), [logo, fallbackLogos]);
   const [candidateIdx, setCandidateIdx] = useState(0);
 
+  const fallbackKey = (fallbackLogos || []).join('|');
   useEffect(() => {
     setCandidateIdx(0);
-  }, [logo, name]);
+  }, [logo, name, fallbackKey]);
 
   const activeUrl = candidates[candidateIdx];
   const initials = (

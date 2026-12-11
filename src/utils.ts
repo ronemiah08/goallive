@@ -39,6 +39,40 @@ export function formatMatchDate(iso: string, timeZone: string): string {
   }
 }
 
+export function getDateKeyInTimezone(dateOrIso: Date | string, timeZone: string): string {
+  try {
+    const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
+    if (Number.isNaN(d.getTime())) return '';
+    const safeTz = timeZone || 'UTC';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: safeTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(d);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && day) return `${y}-${m}-${day}`;
+    return d.toISOString().slice(0, 10);
+  } catch {
+    return typeof dateOrIso === 'string' ? dateOrIso.slice(0, 10) : dateOrIso.toISOString().slice(0, 10);
+  }
+}
+
+export function getTodayDateKeyInTimezone(timeZone: string): string {
+  return getDateKeyInTimezone(new Date(), timeZone);
+}
+
+export function getOffsetDateKeyInTimezone(timeZone: string, dayOffset: number): string {
+  const todayKey = getTodayDateKeyInTimezone(timeZone);
+  const anchorMs = Date.parse(`${todayKey}T12:00:00Z`);
+  if (!Number.isFinite(anchorMs)) {
+    return new Date(Date.now() + dayOffset * 86_400_000).toISOString().slice(0, 10);
+  }
+  return new Date(anchorMs + dayOffset * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function getChannelMonogram(name: string): string {
   const words = name.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter(Boolean);
   if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();

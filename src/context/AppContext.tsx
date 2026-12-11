@@ -105,6 +105,11 @@ interface AppContextValue {
   setLanguage: (lang: string) => void;
   timezone: string;
   setTimezone: (tz: string) => void;
+  resolvedCountry: string;
+  timezoneMode: 'auto' | 'fixed';
+  allowVisitorTimezoneOverride: boolean;
+  timezonePresets: Array<{ countryCode: string; countryName: string; timeZone: string; utcOffsetLabel: string }>;
+  refreshTimezoneResolution: () => Promise<void>;
   favorites: FavoritesStore;
   toggleFavorite: (kind: keyof FavoritesStore, id: string, label?: string) => void;
   isFavorite: (kind: keyof FavoritesStore, id: string) => boolean;
@@ -238,11 +243,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [timezone, setTimezoneState] = useState<string>(() => {
     try {
-      return localStorage.getItem('goallive:tz') || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+      return localStorage.getItem('goallive:tz') || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka';
     } catch {
-      return 'UTC';
+      return 'Asia/Dhaka';
     }
   });
+  const [resolvedCountry, setResolvedCountry] = useState<string>('Bangladesh');
+  const [timezoneMode, setTimezoneMode] = useState<'auto' | 'fixed'>('auto');
+  const [allowVisitorTimezoneOverride, setAllowVisitorTimezoneOverride] = useState<boolean>(true);
+  const [timezonePresets, setTimezonePresets] = useState<
+    Array<{ countryCode: string; countryName: string; timeZone: string; utcOffsetLabel: string }>
+  >([]);
 
   const [favorites, setFavorites] = useState<FavoritesStore>(() => {
     try {
@@ -604,12 +615,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [refreshProfileBundle]);
 
+  const refreshTimezoneResolution = useCallback(async () => {
+    try {
+      let savedTz = '';
+      try {
+        savedTz = localStorage.getItem('goallive:tz') || '';
+      } catch {
+        savedTz = '';
+      }
+      const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      const clientTz = savedTz || browserTz;
+      const res = await fetch(
+        `/api/timezone/resolve${clientTz ? `?clientTz=${encodeURIComponent(clientTz)}` : ''}`,
+        { cache: 'no-store' }
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.mode === 'auto' || data.mode === 'fixed') setTimezoneMode(data.mode);
+      if (typeof data.allowVisitorOverride === 'boolean') setAllowVisitorTimezoneOverride(data.allowVisitorOverride);
+      if (Array.isArray(data.presets)) setTimezonePresets(data.presets);
+      if (typeof data.effectiveCountry === 'string' && data.effectiveCountry) {
+        setResolvedCountry(data.effectiveCountry);
+      }
+      if (typeof data.effectiveTimezone === 'string' && data.effectiveTimezone) {
+        if ((data.mode === 'fixed' && !data.allowVisitorOverride) || !savedTz) {
+          setTimezoneState(data.effectiveTimezone);
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, []);
+
   useEffect(() => {
     void refreshAppRelease();
     void refreshSiteSettings();
     void refreshBrandState();
     void loadVisitorProfile();
-  }, [refreshAppRelease, refreshSiteSettings, refreshBrandState, loadVisitorProfile]);
+    void refreshTimezoneResolution();
+  }, [refreshAppRelease, refreshSiteSettings, refreshBrandState, loadVisitorProfile, refreshTimezoneResolution]);
 
   // Background Live Match Alert Poller + Real-Time SSE Stream (zero-delay mobile/PC notifications)
   const matchAlertIdsRef = useRef<Set<string>>(new Set());
@@ -842,7 +886,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // Ignore
     }
-  }, []);
+    const matched = timezonePresets.find((p) => p.timeZone === tz);
+    if (matched) setResolvedCountry(matched.countryName);
+  }, [timezonePresets]);
 
   const toggleFavorite = useCallback(
     (kind: keyof FavoritesStore, id: string, label?: string) => {
@@ -1319,6 +1365,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLanguage,
         timezone,
         setTimezone,
+        resolvedCountry,
+        timezoneMode,
+        allowVisitorTimezoneOverride,
+        timezonePresets,
+        refreshTimezoneResolution,
         favorites,
         toggleFavorite,
         isFavorite,

@@ -17,7 +17,9 @@ import {
 import { footballSourcesService, type FootballSourceId } from './server/footballSourcesService.ts';
 import { goalLiveService } from './server/goalliveService.ts';
 import { ballTrackingService, type TrackerEventType } from './server/ballTrackingService.ts';
+import { agentSwarmService } from './server/agentSwarmService.ts';
 import { sourceIntelligenceService } from './server/sourceIntelligenceService.ts';
+import { TIMEZONE_PRESETS, isValidTimeZone, timezoneService } from './server/timezoneService.ts';
 import { channelAggregator } from './server/iptv/channelAggregator.ts';
 import { getIptvOrgMetadata } from './server/iptv/sourceParsers.ts';
 import { iptvService } from './server/iptvService.ts';
@@ -33,6 +35,7 @@ import {
   verifyAdminCredentials,
 } from './server/security.ts';
 import { editorialService } from './server/editorialService.ts';
+import { adsService } from './server/adsService.ts';
 import { siteSettingsService } from './server/siteSettingsService.ts';
 import { trackingService } from './server/trackingService.ts';
 import { mountUserAccountRoutes } from './server/userAccountRoutes.ts';
@@ -88,6 +91,11 @@ app.get('/.well-known/apple-app-site-association', (_req, res) => {
 // Public Site Settings & Feature Controls
 app.get('/api/site/settings', (_req, res) => {
   res.json(siteSettingsService.getPublicSettings());
+});
+
+// Public Desktop Ad Placements (Home Right 20% + Match Detail Right 30%)
+app.get('/api/ads', (_req, res) => {
+  res.json(adsService.getPublicAds());
 });
 
 // Brand Identity, Weekly Rotation & Dynamic Icon/Asset Routes
@@ -217,10 +225,16 @@ app.get('/api/app/download/android-apk-kit.zip', async (_req, res) => {
   }
 });
 
+// Timezone & Country Date Resolution
+app.get('/api/timezone/resolve', (req, res) => {
+  res.json(timezoneService.resolveForRequest(req));
+});
+
 // Football & Matchday APIs
-app.get('/api/home', async (_req, res) => {
+app.get('/api/home', async (req, res) => {
   try {
-    const bundle = await goalLiveService.getHomeBundle();
+    const resolved = timezoneService.resolveForRequest(req);
+    const bundle = await goalLiveService.getHomeBundle(resolved.effectiveTimezone);
     res.json(bundle);
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load matchday feed' });
@@ -235,11 +249,24 @@ app.get('/api/matches', async (req, res) => {
   const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
   const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
   const limit = req.query.limit ? Number(req.query.limit) : undefined;
+  const resolved = timezoneService.resolveForRequest(req);
   await goalLiveService.ensureInitialSyncReady(3500).catch(() => {});
   if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     await goalLiveService.ensureDateSynced(date).catch(() => {});
   }
-  res.json({ matches: goalLiveService.getMatches({ status, league, q, date, fromDate, toDate, limit }) });
+  res.json({
+    timeZone: resolved.effectiveTimezone,
+    matches: goalLiveService.getMatches({
+      status,
+      league,
+      q,
+      date,
+      fromDate,
+      toDate,
+      limit,
+      timeZone: resolved.effectiveTimezone,
+    }),
+  });
 });
 
 app.get('/api/realtime/health', (_req, res) => {
@@ -286,7 +313,7 @@ app.get('/api/matches/stream', async (req, res) => {
   // Send immediate live snapshot upon connection
   const initialLive = goalLiveService.getMatches({ status: 'live', limit: 40 });
   const targetMatch = matchIdFilter
-    ? goalLiveService.getMatches({ status: 'all', limit: 250 }).find((m) => m.id === matchIdFilter) || null
+    ? goalLiveService.getRawMatchById(matchIdFilter) || null
     : null;
 
   sendEvent('snapshot', {
@@ -299,10 +326,10 @@ app.get('/api/matches/stream', async (req, res) => {
 
   const onLiveUpdate = (payload: any) => {
     const filteredEvents = matchIdFilter
-      ? (payload.events || []).filter((e: any) => e.matchId === matchIdFilter)
+      ? (payload.events || []).filter((e: any) => e.matchId === matchIdFilter || (targetMatch && e.matchId === targetMatch.id))
       : payload.events || [];
     const updatedTarget = matchIdFilter
-      ? goalLiveService.getMatches({ status: 'all', limit: 250 }).find((m) => m.id === matchIdFilter) || null
+      ? goalLiveService.getRawMatchById(matchIdFilter) || null
       : null;
 
     sendEvent('update', {
@@ -476,7 +503,7 @@ app.get('/api/matches/:id/tracker/stream', async (req, res) => {
 
   res.write(`data: ${JSON.stringify({ frame: initialFrame })}\n\n`);
 
-  const tickMs = Math.max(500, Math.min(3000, ballTrackingService.getConfig().tickIntervalMs || 1000));
+  const tickMs = Math.max(1000, Math.min(10000, ballTrackingService.getConfig().tickIntervalMs || 1000));
   const timer = setInterval(() => {
     void pushFrame();
   }, tickMs);
@@ -966,6 +993,43 @@ function getCachedHostProfile(hostname: string): CachedHostProfile | undefined {
   }
   return entry;
 }
+
+agentSwarmService.registerProxyHooks({
+  pruneExpired: () => {
+    const now = Date.now();
+    let expiredProfiles = 0;
+    for (const [k, v] of HOST_WINNING_PROFILE_CACHE.entries()) {
+      if (v.expiresAt < now) {
+        HOST_WINNING_PROFILE_CACHE.delete(k);
+        expiredProfiles++;
+      }
+    }
+    let expiredCookies = 0;
+    for (const [k, v] of UPSTREAM_COOKIE_JAR.entries()) {
+      if (v.expiresAt < now) {
+        UPSTREAM_COOKIE_JAR.delete(k);
+        expiredCookies++;
+      }
+    }
+    return { expiredProfiles, expiredCookies };
+  },
+  flushAll: () => {
+    const clearedProfiles = HOST_WINNING_PROFILE_CACHE.size;
+    const clearedCookies = UPSTREAM_COOKIE_JAR.size;
+    HOST_WINNING_PROFILE_CACHE.clear();
+    UPSTREAM_COOKIE_JAR.clear();
+    return { clearedProfiles, clearedCookies };
+  },
+  getStats: () => ({
+    hostProfilesCount: HOST_WINNING_PROFILE_CACHE.size,
+    cookieHostsCount: UPSTREAM_COOKIE_JAR.size,
+  }),
+});
+goalLiveService.registerMatchCenterHydrators({
+  buildTacticalPack: (m, table) => editorialService.getTacticalPack(m, table),
+  buildTrackerFrame: (id) => ballTrackingService.getSnapshotFrame(id),
+});
+agentSwarmService.start();
 
 const MENA_COUNTRY_SET = new Set(['AE', 'QA', 'SA', 'EG', 'KW', 'BH', 'OM', 'JO', 'LB', 'MA', 'DZ', 'TN', 'IQ', 'SY']);
 
@@ -1840,6 +1904,79 @@ app.put('/api/admin/site-settings', requireAdmin, async (req, res) => {
   }
 });
 
+// Admin Desktop Ads Management
+app.get('/api/admin/ads', requireAdmin, (_req, res) => {
+  res.json(adsService.getAdminAds());
+});
+
+app.patch('/api/admin/ads/config', requireAdmin, (req, res) => {
+  try {
+    adsService.updateSlotConfig(req.body?.slotEnabled || req.body || {});
+    res.json(adsService.getAdminAds());
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update ad slot settings' });
+  }
+});
+
+app.post('/api/admin/ads', requireAdmin, (req, res) => {
+  try {
+    const ad = adsService.upsertAd(req.body || {});
+    res.status(201).json({ ad, ...adsService.getAdminAds() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to create ad' });
+  }
+});
+
+app.patch('/api/admin/ads/:id', requireAdmin, (req, res) => {
+  try {
+    const ad = adsService.upsertAd({ ...(req.body || {}), id: req.params.id });
+    res.json({ ad, ...adsService.getAdminAds() });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Failed to update ad' });
+  }
+});
+
+app.delete('/api/admin/ads/:id', requireAdmin, (req, res) => {
+  const removed = adsService.deleteAd(req.params.id);
+  if (!removed) {
+    res.status(404).json({ error: 'Ad not found' });
+    return;
+  }
+  res.json({ removed: true, ...adsService.getAdminAds() });
+});
+
+app.get('/api/admin/timezone', requireAdmin, (_req, res) => {
+  res.json({
+    config: timezoneService.getConfig(),
+    presets: TIMEZONE_PRESETS,
+    resolvedNow: timezoneService.resolveForRequest(null),
+  });
+});
+
+app.patch('/api/admin/timezone', requireAdmin, (req, res) => {
+  const { mode, defaultTimezone, fixedTimezone, fixedCountry, allowVisitorOverride } = req.body || {};
+  if (defaultTimezone !== undefined && !isValidTimeZone(defaultTimezone)) {
+    res.status(400).json({ error: 'Invalid defaultTimezone IANA identifier' });
+    return;
+  }
+  if (fixedTimezone !== undefined && !isValidTimeZone(fixedTimezone)) {
+    res.status(400).json({ error: 'Invalid fixedTimezone IANA identifier' });
+    return;
+  }
+  const config = timezoneService.updateConfig({
+    mode: mode === 'fixed' ? 'fixed' : mode === 'auto' ? 'auto' : undefined,
+    defaultTimezone: typeof defaultTimezone === 'string' ? defaultTimezone : undefined,
+    fixedTimezone: typeof fixedTimezone === 'string' ? fixedTimezone : undefined,
+    fixedCountry: typeof fixedCountry === 'string' ? fixedCountry : undefined,
+    allowVisitorOverride: typeof allowVisitorOverride === 'boolean' ? allowVisitorOverride : undefined,
+  });
+  res.json({
+    config,
+    presets: TIMEZONE_PRESETS,
+    resolvedNow: timezoneService.resolveForRequest(null),
+  });
+});
+
 app.post('/api/admin/matches/custom', requireAdmin, (req, res) => {
   try {
     const match = siteSettingsService.upsertCustomMatch(req.body || {});
@@ -2639,7 +2776,17 @@ app.post('/api/admin/streams/scan-dead', requireAdmin, async (_req, res) => {
 
 // Admin Live Ball Tracker Engine & Pluggable External Telemetry Ingestion
 app.get('/api/admin/tracker/overview', requireAdmin, (_req, res) => {
-  res.json(ballTrackingService.getAdminOverview());
+  const base = ballTrackingService.getAdminOverview();
+  const swarm = agentSwarmService.getOverview();
+  res.json({
+    ...base,
+    stats: {
+      ...base.stats,
+      activeSwarmAgents: swarm.summary.activeCount,
+      standbySwarmAgents: swarm.summary.standbyCount,
+      totalSwarmAgents: swarm.summary.totalAgents,
+    },
+  });
 });
 
 app.patch('/api/admin/tracker/config', requireAdmin, (req, res) => {
@@ -2647,7 +2794,6 @@ app.patch('/api/admin/tracker/config', requireAdmin, (req, res) => {
   const config = ballTrackingService.updateConfig({
     enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
     tickIntervalMs: body.tickIntervalMs !== undefined ? Number(body.tickIntervalMs) : undefined,
-    showPlayerNames: typeof body.showPlayerNames === 'boolean' ? body.showPlayerNames : undefined,
     showBallTrail: typeof body.showBallTrail === 'boolean' ? body.showBallTrail : undefined,
     disabledMatchIds: Array.isArray(body.disabledMatchIds) ? body.disabledMatchIds.map(String) : undefined,
   });
@@ -2662,11 +2808,15 @@ app.post('/api/admin/tracker/event/:matchId', requireAdmin, (req, res) => {
     'red_card',
     'corner',
     'dangerous_attack',
+    'attack',
+    'ball_safe',
     'shot',
-    'var',
     'free_kick',
+    'offside',
+    'var',
     'half_time',
     'full_time',
+    'injury_time',
     'kickoff',
   ];
   const type = validTypes.includes(body.type) ? (body.type as TrackerEventType) : 'dangerous_attack';
@@ -2725,6 +2875,69 @@ app.post('/api/admin/sources/boost', requireAdmin, (req, res) => {
 app.post('/api/admin/sources/sync-now', requireAdmin, async (_req, res) => {
   const result = await goalLiveService.forceFastSyncNow();
   res.json({ ok: true, ...result, summary: sourceIntelligenceService.getSummary() });
+});
+
+// Admin 50-Agent Swarm, Adaptive Scaling, TV Pre-Warmer & 1s Cache Sweeper
+app.get('/api/admin/agents/overview', requireAdmin, (_req, res) => {
+  res.json(agentSwarmService.getOverview());
+});
+
+app.patch('/api/admin/agents/config', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const config = agentSwarmService.updateConfig({
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+    adaptiveScaling: typeof body.adaptiveScaling === 'boolean' ? body.adaptiveScaling : undefined,
+    pollIntervalMs: body.pollIntervalMs !== undefined ? Number(body.pollIntervalMs) : undefined,
+    maxConcurrency: body.maxConcurrency !== undefined ? Number(body.maxConcurrency) : undefined,
+    auto1sCacheCleaner: typeof body.auto1sCacheCleaner === 'boolean' ? body.auto1sCacheCleaner : undefined,
+    autoTvPrewarm: typeof body.autoTvPrewarm === 'boolean' ? body.autoTvPrewarm : undefined,
+    autoGithubSync: typeof body.autoGithubSync === 'boolean' ? body.autoGithubSync : undefined,
+    pausedAgentIds: Array.isArray(body.pausedAgentIds) ? body.pausedAgentIds.map(String) : undefined,
+  });
+  res.json({ ok: true, config, overview: agentSwarmService.getOverview() });
+});
+
+app.post('/api/admin/agents/:agentId/toggle', requireAdmin, (req, res) => {
+  const agent = agentSwarmService.toggleAgentPaused(req.params.agentId);
+  if (!agent) {
+    res.status(404).json({ error: 'Agent not found' });
+    return;
+  }
+  res.json({ ok: true, agent, overview: agentSwarmService.getOverview() });
+});
+
+app.patch('/api/admin/agents/:agentId', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const agent = agentSwarmService.updateAgentSettings(req.params.agentId, {
+    role: typeof body.role === 'string' ? body.role : undefined,
+    assignedTarget: typeof body.assignedTarget === 'string' ? body.assignedTarget : undefined,
+    capabilities: Array.isArray(body.capabilities) ? body.capabilities : undefined,
+    priority: body.priority === 'low' || body.priority === 'normal' || body.priority === 'high' ? body.priority : undefined,
+    paused: typeof body.paused === 'boolean' ? body.paused : undefined,
+  });
+  if (!agent) {
+    res.status(404).json({ error: 'Agent not found' });
+    return;
+  }
+  res.json({ ok: true, agent, overview: agentSwarmService.getOverview() });
+});
+
+app.post('/api/admin/agents/assign', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const agentIds = Array.isArray(body.agentIds) ? body.agentIds.map(String) : [];
+  const target = typeof body.target === 'string' ? body.target : 'auto';
+  const updatedCount = agentSwarmService.assignMatchToAgents(agentIds, target);
+  res.json({ ok: true, updatedCount, overview: agentSwarmService.getOverview() });
+});
+
+app.post('/api/admin/agents/sweep-now', requireAdmin, async (_req, res) => {
+  const result = await agentSwarmService.triggerImmediateSweep();
+  res.json({ ok: true, result, overview: agentSwarmService.getOverview() });
+});
+
+app.post('/api/admin/agents/cache-flush', requireAdmin, async (_req, res) => {
+  const result = await agentSwarmService.flushAllCaches();
+  res.json({ ok: true, result, overview: agentSwarmService.getOverview() });
 });
 
 // Unmatched API routes return clean JSON 404 instead of SPA HTML

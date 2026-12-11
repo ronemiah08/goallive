@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Award, Crosshair } from 'lucide-react';
+import { CountryFlag } from '../MediaBadges';
+import { TeamCrest } from '../TeamCrest';
 import type { MatchItem } from '../../types';
 import { getRatingBadgeClasses } from '../../utils';
-import type { TacticalPackData } from './TacticalOverviewTab';
+import type { TacticalPackData, TacticalPlayer } from './TacticalOverviewTab';
 
 interface Props {
   match: MatchItem;
@@ -57,8 +59,8 @@ export const TacticalAnalyticsTab: React.FC<Props> = ({ match, tactical }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="relative overflow-hidden rounded-xl border border-[#22C55E]/30 bg-[#0d351e] p-2 lg:col-span-8">
+        <div className="grid grid-cols-1 gap-4">
+          <div className="relative overflow-hidden rounded-xl border border-[#22C55E]/35 bg-[#0d351e] p-2.5 shadow-[0_14px_28px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]">
             <svg viewBox="0 0 100 64" className="h-56 w-full sm:h-64" role="img" aria-label="2D Pitch Shotmap">
               <rect x="2" y="2" width="96" height="60" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="0.6" />
               <line x1="50" y1="2" x2="50" y2="62" stroke="rgba(255,255,255,0.3)" strokeWidth="0.6" />
@@ -86,7 +88,7 @@ export const TacticalAnalyticsTab: React.FC<Props> = ({ match, tactical }) => {
                 );
               })}
             </svg>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-[10px] font-bold text-white/80">
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-[10px] font-bold text-white/85">
               {(['Goal', 'Saved', 'Woodwork', 'Blocked', 'Off Target'] as const).map((o) => (
                 <span key={o} className="inline-flex items-center gap-1">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: shotColor(o) }} />
@@ -96,7 +98,7 @@ export const TacticalAnalyticsTab: React.FC<Props> = ({ match, tactical }) => {
             </div>
           </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-border/70 bg-surface-2 p-4 lg:col-span-4">
+          <div className="flex flex-col justify-between rounded-xl border border-border/70 bg-surface-2 p-4">
             {activeShot ? (
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between">
@@ -107,9 +109,18 @@ export const TacticalAnalyticsTab: React.FC<Props> = ({ match, tactical }) => {
                     {activeShot.outcome}
                   </span>
                 </div>
-                <div>
-                  <div className="font-heading text-base font-extrabold">{activeShot.player}</div>
-                  <div className="text-muted-foreground">{activeShot.team}</div>
+                <div className="flex items-center gap-2.5">
+                  <TeamCrest
+                    name={activeShot.side === 'home' ? match.home_name : match.away_name}
+                    short={activeShot.side === 'home' ? match.home_short : match.away_short}
+                    logo={activeShot.side === 'home' ? match.home_logo : match.away_logo}
+                    fallbackLogos={activeShot.side === 'home' ? match.home_logos : match.away_logos}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate font-heading text-base font-extrabold">{activeShot.player}</div>
+                    <div className="truncate text-muted-foreground">{activeShot.team}</div>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-lg bg-background/70 p-2.5">
@@ -180,12 +191,12 @@ export const TacticalAnalyticsTab: React.FC<Props> = ({ match, tactical }) => {
         </div>
       </div>
 
-      {/* Match Category Leaders */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {/* Match Category Leaders (Stacked 1-Column Fit with Player Headshots, Flags & Single-Line Stat Pills) */}
+      <div className="grid grid-cols-1 gap-4">
         {[
-          { title: 'Highest Match Rating', list: tactical.topPerformers.highestRated, metric: (p: any) => p.rating.toFixed(1) },
-          { title: 'Most Shots', list: tactical.topPerformers.mostShots, metric: (p: any) => `${p.stats.shots} sh` },
-          { title: 'Most Key Passes', list: tactical.topPerformers.mostKeyPasses, metric: (p: any) => `${p.stats.keyPasses} kp` },
+          { title: 'Highest Match Rating', list: tactical.topPerformers.highestRated, metric: (p: TacticalPlayer) => p.rating.toFixed(1) },
+          { title: 'Most Shots', list: tactical.topPerformers.mostShots, metric: (p: TacticalPlayer) => `${p.stats.shots} sh` },
+          { title: 'Most Key Passes', list: tactical.topPerformers.mostKeyPasses, metric: (p: TacticalPlayer) => `${p.stats.keyPasses} kp` },
         ].map((box) => (
           <div key={box.title} className="bento-tile p-4">
             <div className="mb-2.5 flex items-center gap-1.5">
@@ -194,12 +205,38 @@ export const TacticalAnalyticsTab: React.FC<Props> = ({ match, tactical }) => {
             </div>
             <div className="space-y-2">
               {box.list.map((p) => (
-                <div key={p.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-xs">
-                  <div className="min-w-0">
-                    <div className="truncate font-bold">{p.name}</div>
-                    <div className="text-[10px] text-muted-foreground">{p.pos}</div>
+                <div key={p.id} className="flex items-center justify-between gap-2.5 rounded-xl bg-surface-2 px-3 py-2 text-xs">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full border border-border/80 bg-[#0B1220] font-mono text-[10px] font-extrabold text-white shadow">
+                      {p.photo ? (
+                        <img
+                          src={p.photo}
+                          alt={p.name}
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <span>{p.number}</span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate font-bold text-foreground">{p.name}</div>
+                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <CountryFlag country={p.nationality} className="h-2.5 w-3.5" />
+                        <span>{p.pos}</span>
+                        {p.nationality && <span>· {p.nationality}</span>}
+                      </div>
+                    </div>
                   </div>
-                  <span className={`rounded border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${getRatingBadgeClasses(p.rating)}`}>
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${getRatingBadgeClasses(
+                      p.rating
+                    )}`}
+                  >
                     {box.metric(p)}
                   </span>
                 </div>

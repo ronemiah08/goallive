@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BarChart3, CheckCircle2, Flame, MessageSquare, TrendingDown, TrendingUp, Trophy, Vote } from 'lucide-react';
 import { HorizontalScroller } from '../HorizontalScroller';
+import { TeamCrest } from '../TeamCrest';
 import { useApp } from '../../context/AppContext';
 import type { MatchItem } from '../../types';
 import { formatOdds } from '../../utils';
@@ -72,20 +73,22 @@ export const H2HAndTimingTab: React.FC<{ match: MatchItem; tactical: TacticalPac
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         {/* H2H Record & Meetings */}
         <div className="bento-tile space-y-4 p-5">
           <h3 className="font-heading text-base font-extrabold">Head-to-Head History</h3>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl bg-[#22C55E]/15 p-3">
+            <div className="flex flex-col items-center gap-1 rounded-xl bg-[#22C55E]/15 p-3">
+              <TeamCrest name={match.home_name} short={match.home_short} logo={match.home_logo} fallbackLogos={match.home_logos} size="xs" />
               <div className="font-mono text-2xl font-extrabold text-[#22C55E] tabular-nums">{h2h.summary.homeWins}</div>
               <div className="text-[11px] font-bold text-muted-foreground">{match.home_short} Wins</div>
             </div>
-            <div className="rounded-xl bg-surface-2 p-3">
+            <div className="flex flex-col items-center justify-center gap-1 rounded-xl bg-surface-2 p-3">
               <div className="font-mono text-2xl font-extrabold tabular-nums">{h2h.summary.draws}</div>
               <div className="text-[11px] font-bold text-muted-foreground">Draws</div>
             </div>
-            <div className="rounded-xl bg-[#3B82F6]/15 p-3">
+            <div className="flex flex-col items-center gap-1 rounded-xl bg-[#3B82F6]/15 p-3">
+              <TeamCrest name={match.away_name} short={match.away_short} logo={match.away_logo} fallbackLogos={match.away_logos} size="xs" />
               <div className="font-mono text-2xl font-extrabold text-[#3B82F6] tabular-nums">{h2h.summary.awayWins}</div>
               <div className="text-[11px] font-bold text-muted-foreground">{match.away_short} Wins</div>
             </div>
@@ -160,7 +163,7 @@ export const LiveInPlayStandingsTab: React.FC<{ tactical: TacticalPackData }> = 
         <span className="text-[11px] text-muted-foreground">Dynamic rank deltas reflect current match score</span>
       </div>
       <HorizontalScroller ariaLabel="Live in-play standings table" showArrows>
-        <table className="w-full min-w-[540px] text-left text-xs">
+        <table className="w-full min-w-[440px] text-left text-xs">
           <thead className="border-b border-border/70 text-[10px] uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="py-2 pr-2">#</th>
@@ -183,13 +186,16 @@ export const LiveInPlayStandingsTab: React.FC<{ tactical: TacticalPackData }> = 
                     {row.rankDelta < 0 && <span className="text-[10px] text-[#EF4444]">▼{Math.abs(row.rankDelta)}</span>}
                   </div>
                 </td>
-                <td className="py-2.5">
-                  <span className="font-heading font-bold">{row.team_name}</span>
-                  {row.isPlaying && (
-                    <span className="ml-2 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[9px] font-extrabold text-[#EF4444]">
-                      LIVE
-                    </span>
-                  )}
+                <td className="py-2.5 pr-2">
+                  <div className="flex items-center gap-2">
+                    <TeamCrest name={row.team_name} short={row.team_short} logo={row.team_logo} size="xs" />
+                    <span className="truncate font-heading font-bold">{row.team_name}</span>
+                    {row.isPlaying && (
+                      <span className="shrink-0 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[9px] font-extrabold text-[#EF4444]">
+                        LIVE
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="py-2.5 text-center font-mono tabular-nums">{row.played}</td>
                 <td className="py-2.5 text-center font-mono tabular-nums">{row.won}</td>
@@ -369,7 +375,7 @@ export const FanZoneTab: React.FC<{ match: MatchItem; tactical: TacticalPackData
     .slice(0, 5);
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5">
       <div className="bento-tile space-y-4 p-5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -384,9 +390,25 @@ export const FanZoneTab: React.FC<{ match: MatchItem; tactical: TacticalPackData
         <div className="space-y-2.5">
           {(
             [
-              { key: 'home', label: match.home_name, count: poll.homeVotes, color: '#22C55E' },
-              { key: 'draw', label: 'Draw', count: poll.drawVotes, color: '#94A3B8' },
-              { key: 'away', label: match.away_name, count: poll.awayVotes, color: '#3B82F6' },
+              {
+                key: 'home',
+                label: match.home_name,
+                count: poll.homeVotes,
+                color: '#22C55E',
+                logo: match.home_logo,
+                logos: match.home_logos,
+                short: match.home_short,
+              },
+              { key: 'draw', label: 'Draw', count: poll.drawVotes, color: '#94A3B8', logo: '', logos: undefined, short: 'DRW' },
+              {
+                key: 'away',
+                label: match.away_name,
+                count: poll.awayVotes,
+                color: '#3B82F6',
+                logo: match.away_logo,
+                logos: match.away_logos,
+                short: match.away_short,
+              },
             ] as const
           ).map((opt) => {
             const pct = Math.round((opt.count / totalVotes) * 100);
@@ -400,12 +422,15 @@ export const FanZoneTab: React.FC<{ match: MatchItem; tactical: TacticalPackData
                   active ? 'border-primary bg-primary/10' : 'border-border/70 bg-surface-2 hover:border-primary/40'
                 }`}
               >
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="flex items-center gap-1.5">
-                    {active && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
-                    {opt.label}
+                <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                  <span className="flex min-w-0 items-center gap-2">
+                    {opt.key !== 'draw' && (
+                      <TeamCrest name={opt.label} short={opt.short} logo={opt.logo} fallbackLogos={opt.logos} size="xs" />
+                    )}
+                    {active && <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                    <span className="truncate">{opt.label}</span>
                   </span>
-                  <span className="font-mono tabular-nums">{pct}%</span>
+                  <span className="shrink-0 font-mono tabular-nums">{pct}%</span>
                 </div>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-background">
                   <div className="h-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: opt.color }} />
@@ -418,33 +443,44 @@ export const FanZoneTab: React.FC<{ match: MatchItem; tactical: TacticalPackData
 
       <div className="bento-tile space-y-4 p-5">
         <h3 className="font-heading text-base font-extrabold">Predict Exact Score</h3>
-        <form onSubmit={submitScore} className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-bold">{match.home_short}</label>
-            <input
-              type="number"
-              min={0}
-              max={15}
-              value={homePred}
-              onChange={(e) => setHomePred(e.target.value)}
-              className="w-16 rounded-xl border border-border bg-surface-2 px-3 py-2 text-center font-mono text-lg font-extrabold tabular-nums"
-            />
+        <form onSubmit={submitScore} className="space-y-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+            <div className="flex items-center justify-end gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <TeamCrest name={match.home_name} short={match.home_short} logo={match.home_logo} fallbackLogos={match.home_logos} size="xs" />
+                <label className="truncate whitespace-nowrap text-xs font-extrabold">{match.home_short}</label>
+              </div>
+              <input
+                type="number"
+                min={0}
+                max={15}
+                value={homePred}
+                onChange={(e) => setHomePred(e.target.value)}
+                className="w-14 shrink-0 rounded-xl border border-border bg-surface-2 px-2 py-2 text-center font-mono text-lg font-extrabold tabular-nums"
+              />
+            </div>
+
+            <span className="font-heading text-lg font-extrabold text-muted-foreground">:</span>
+
+            <div className="flex items-center justify-start gap-2">
+              <input
+                type="number"
+                min={0}
+                max={15}
+                value={awayPred}
+                onChange={(e) => setAwayPred(e.target.value)}
+                className="w-14 shrink-0 rounded-xl border border-border bg-surface-2 px-2 py-2 text-center font-mono text-lg font-extrabold tabular-nums"
+              />
+              <div className="flex min-w-0 items-center gap-1.5">
+                <label className="truncate whitespace-nowrap text-xs font-extrabold">{match.away_short}</label>
+                <TeamCrest name={match.away_name} short={match.away_short} logo={match.away_logo} fallbackLogos={match.away_logos} size="xs" />
+              </div>
+            </div>
           </div>
-          <span className="font-heading text-lg font-extrabold">:</span>
-          <div className="flex items-center gap-2">
-            <input
-              type="number"
-              min={0}
-              max={15}
-              value={awayPred}
-              onChange={(e) => setAwayPred(e.target.value)}
-              className="w-16 rounded-xl border border-border bg-surface-2 px-3 py-2 text-center font-mono text-lg font-extrabold tabular-nums"
-            />
-            <label className="text-xs font-bold">{match.away_short}</label>
-          </div>
+
           <button
             type="submit"
-            className="min-h-[42px] rounded-xl bg-primary px-4 text-xs font-extrabold text-primary-foreground"
+            className="min-h-[40px] w-full rounded-xl bg-primary px-4 text-xs font-extrabold text-primary-foreground transition hover:opacity-90"
           >
             Lock Prediction
           </button>

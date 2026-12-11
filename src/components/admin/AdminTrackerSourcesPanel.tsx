@@ -60,7 +60,6 @@ interface TrackerOverview {
   config: {
     enabled: boolean;
     tickIntervalMs: number;
-    showPlayerNames: boolean;
     showBallTrail: boolean;
     disabledMatchIds: string[];
     updatedAt: string;
@@ -69,6 +68,9 @@ interface TrackerOverview {
     liveMatchesCount: number;
     activeSessionsCount: number;
     totalViewers: number;
+    activeSwarmAgents?: number;
+    standbySwarmAgents?: number;
+    totalSwarmAgents?: number;
   };
   activeMatches: Array<{
     id: string;
@@ -79,12 +81,12 @@ interface TrackerOverview {
     away_score: number | null;
     clock_display: string;
     status_short: string;
+    added_time?: number | null;
     viewers: number;
     disabled: boolean;
     source: string;
-    homeFormation: string;
-    awayFormation: string;
-    activeEvent: string | null;
+    activeFeeds?: string[];
+    latestAction?: string | null;
   }>;
   ingestEndpointTemplate: string;
 }
@@ -336,7 +338,7 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
             <Gauge className="h-4 w-4 text-emerald-400" />
           </div>
           <div className="mt-2 font-heading text-2xl font-extrabold tabular-nums">
-            Every {intel?.config.fastPollIntervalSec ?? 5}s
+            Every {intel?.config.fastPollIntervalSec ?? 1}s
           </div>
           <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
             {intel?.totalGoalWins ?? 0} goal leads · {intel?.totalMinuteWins ?? 0} clock leads
@@ -352,7 +354,7 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
             {tracker?.stats.liveMatchesCount ?? 0}
           </div>
           <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
-            {tracker?.stats.activeSessionsCount ?? 0} active pitch engines · {tracker?.stats.totalViewers ?? 0} viewers
+            {tracker?.stats.activeSwarmAgents ?? 0} swarm agents · {tracker?.stats.activeSessionsCount ?? 0} warmed pitches · {tracker?.stats.totalViewers ?? 0} viewers
           </div>
         </div>
 
@@ -401,14 +403,14 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
               <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Live Polling Interval ({intel.config.fastPollIntervalSec}s)
               </label>
-              <div className="flex items-center gap-1.5">
-                {[3, 5, 8, 10, 15].map((sec) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[1, 2, 3, 5, 10].map((sec) => (
                   <button
                     key={sec}
                     type="button"
                     disabled={busy}
                     onClick={() =>
-                      void updateSourceConfig({ fastPollIntervalSec: sec }, `Turbo live polling set to every ${sec} seconds`)
+                      void updateSourceConfig({ fastPollIntervalSec: sec }, `Turbo live polling set to every ${sec} second${sec === 1 ? '' : 's'}`)
                     }
                     className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                       intel.config.fastPollIntervalSec === sec
@@ -608,21 +610,21 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-lg border border-border/60 bg-surface-2 p-3">
-                <div className="text-[11px] font-semibold text-muted-foreground">Frame Tick Rate</div>
+                <div className="text-[11px] font-semibold text-muted-foreground">Real-API Sync Rate</div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {[600, 1000, 1500, 2000].map((ms) => (
+                  {[1000, 2000, 3000, 5000].map((ms) => (
                     <button
                       key={ms}
                       type="button"
                       disabled={busy}
-                      onClick={() => void updateTrackerConfig({ tickIntervalMs: ms }, `Pitch tick rate set to ${ms}ms`)}
+                      onClick={() => void updateTrackerConfig({ tickIntervalMs: ms }, `Pitch sync rate set to ${ms}ms`)}
                       className={`rounded-md px-2 py-1 text-[11px] font-bold ${
                         tracker.config.tickIntervalMs === ms
                           ? 'bg-primary text-primary-foreground'
                           : 'border border-border bg-surface text-foreground'
                       }`}
                     >
-                      {ms}ms
+                      {ms / 1000}s
                     </button>
                   ))}
                 </div>
@@ -630,30 +632,13 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
 
               <div className="space-y-2 rounded-lg border border-border/60 bg-surface-2 p-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold">Player Names</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void updateTrackerConfig(
-                        { showPlayerNames: !tracker.config.showPlayerNames },
-                        `Player names ${!tracker.config.showPlayerNames ? 'shown' : 'hidden'}`
-                      )
-                    }
-                    className={`rounded px-2 py-0.5 text-[11px] font-bold ${
-                      tracker.config.showPlayerNames ? 'bg-emerald-500/20 text-emerald-400' : 'bg-surface text-muted-foreground'
-                    }`}
-                  >
-                    {tracker.config.showPlayerNames ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold">Ball Pass Trail</span>
+                  <span className="font-semibold">Event Path Line</span>
                   <button
                     type="button"
                     onClick={() =>
                       void updateTrackerConfig(
                         { showBallTrail: !tracker.config.showBallTrail },
-                        `Ball trail ${!tracker.config.showBallTrail ? 'enabled' : 'disabled'}`
+                        `Event path line ${!tracker.config.showBallTrail ? 'enabled' : 'disabled'}`
                       )
                     }
                     className={`rounded px-2 py-0.5 text-[11px] font-bold ${
@@ -662,6 +647,9 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
                   >
                     {tracker.config.showBallTrail ? 'ON' : 'OFF'}
                   </button>
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  100% real API events (ESPN + 365Scores + LiveScore)
                 </div>
               </div>
             </div>
@@ -691,8 +679,15 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
                           {m.home_name} {m.home_score ?? 0}-{m.away_score ?? 0} {m.away_name}
                         </div>
                         <div className="truncate text-[10px] text-muted-foreground">
-                          {m.league_name} · {m.clock_display} · {m.viewers} viewers · {m.source}
+                          {m.league_name} · {m.clock_display}
+                          {m.added_time ? ` (+${m.added_time}')` : ''} · {m.viewers} viewers · {m.source}
                         </div>
+                        {(m.activeFeeds && m.activeFeeds.length > 0) || m.latestAction ? (
+                          <div className="mt-0.5 truncate text-[10px] text-emerald-400">
+                            {m.activeFeeds && m.activeFeeds.length > 0 ? `[${m.activeFeeds.join(', ')}] ` : ''}
+                            {m.latestAction || ''}
+                          </div>
+                        ) : null}
                       </button>
                       <button
                         type="button"
@@ -744,12 +739,15 @@ export const AdminTrackerSourcesPanel: React.FC<AdminTrackerSourcesPanelProps> =
                   >
                     <option value="goal">GOAL!</option>
                     <option value="dangerous_attack">Dangerous Attack</option>
+                    <option value="attack">Attack</option>
+                    <option value="ball_safe">Ball Safe</option>
                     <option value="shot">Shot on Target</option>
                     <option value="corner">Corner Kick</option>
+                    <option value="free_kick">Free Kick</option>
                     <option value="yellow_card">Yellow Card</option>
                     <option value="red_card">Red Card</option>
                     <option value="var">VAR Review</option>
-                    <option value="free_kick">Free Kick</option>
+                    <option value="injury_time">Injury Time</option>
                   </select>
                 </div>
                 <div>

@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowLeft,
   BarChart3,
+  Bot,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -12,6 +13,7 @@ import {
   Lock,
   LogOut,
   Mail,
+  Megaphone,
   Menu,
   Moon,
   Newspaper,
@@ -30,6 +32,8 @@ import {
   X,
 } from 'lucide-react';
 import { AdminIptvAggregatorPanel } from '../components/AdminIptvAggregatorPanel';
+import { AdminAdsPanel } from '../components/admin/AdminAdsPanel';
+import { AdminAgentSwarmPanel } from '../components/admin/AdminAgentSwarmPanel';
 import { AdminBrandStudioPanel } from '../components/admin/AdminBrandStudioPanel';
 import { AdminCommandCenter } from '../components/admin/AdminCommandCenter';
 import { AdminContentHubPanel } from '../components/admin/AdminContentHubPanel';
@@ -96,7 +100,7 @@ interface AdminOverview {
   analytics?: AdminAnalyticsData;
 }
 
-type AdminTab = 'overview' | 'command' | 'tracker-sources' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'world-tv' | 'iptv' | 'editorial' | 'brand' | 'site' | 'apk' | 'system';
+type AdminTab = 'overview' | 'agent-swarm' | 'command' | 'tracker-sources' | 'tracking' | 'users' | 'football' | 'hero' | 'broadcasts' | 'world-tv' | 'iptv' | 'editorial' | 'brand' | 'ads' | 'site' | 'apk' | 'system';
 
 const NAV_GROUPS: Array<{
   title: string;
@@ -106,7 +110,8 @@ const NAV_GROUPS: Array<{
     title: 'Overview & Analytics',
     items: [
       { id: 'overview', label: 'Dashboard Overview', subtitle: 'Live metrics, traffic snapshot & quick controls', icon: Activity },
-      { id: 'tracker-sources', label: 'Live Tracker & Speed', subtitle: '2D pitch ball tracking, 5s turbo sync & source speed rank', icon: Radio },
+      { id: 'agent-swarm', label: '50-Agent Swarm & TV Auto', subtitle: 'Adaptive 1s match/TV scaling, pre-warmer & 1s cache sweeper', icon: Bot },
+      { id: 'tracker-sources', label: 'Live Tracker & Speed', subtitle: '2D pitch ball tracking, 1s turbo sync & source speed rank', icon: Radio },
       { id: 'command', label: 'Source Transparency', subtitle: 'Multi-source score proof, CDN failover & cleaner bot', icon: ShieldCheck },
       { id: 'tracking', label: 'User & Visitor Tracking', subtitle: 'Accounts, guest IPs, page views & activity log', icon: BarChart3 },
       { id: 'users', label: 'User Accounts & Moderation', subtitle: 'Manage users, suspensions, Pro/VIP tiers & reports', icon: Users },
@@ -127,6 +132,7 @@ const NAV_GROUPS: Array<{
     title: 'Experience & Branding',
     items: [
       { id: 'brand', label: 'Brand & Weekly Themes', subtitle: 'Logos, app icons, palettes & auto-rotation', icon: Palette },
+      { id: 'ads', label: 'Desktop Ads Manager', subtitle: 'Home (20%) & Match Detail (30%) desktop ad slots', icon: Megaphone },
       { id: 'site', label: 'Site Design & Controls', subtitle: 'Feature flags, announcements & maintenance mode', icon: Sliders },
     ],
   },
@@ -867,6 +873,9 @@ export const AdminConsolePage: React.FC = () => {
           {/* TAB 0: SOURCE TRANSPARENCY COMMAND CENTER */}
           {activeTab === 'command' && adminToken && <AdminCommandCenter adminToken={adminToken} />}
 
+          {/* TAB 0A: 50-AGENT AUTONOMOUS SWARM & TV/CACHE AUTOMATION */}
+          {activeTab === 'agent-swarm' && adminToken && <AdminAgentSwarmPanel adminToken={adminToken} />}
+
           {/* TAB 0B: LIVE BALL TRACKER & REAL-TIME SOURCE SPEED INTELLIGENCE */}
           {activeTab === 'tracker-sources' && adminToken && <AdminTrackerSourcesPanel adminToken={adminToken} />}
 
@@ -1062,6 +1071,9 @@ export const AdminConsolePage: React.FC = () => {
               }}
             />
           )}
+
+          {/* TAB 3B: DESKTOP ADS MANAGER */}
+          {activeTab === 'ads' && adminToken && <AdminAdsPanel adminToken={adminToken} />}
 
           {/* TAB 4: SITE DESIGN & CONTROLS */}
           {activeTab === 'site' && adminToken && overview?.siteSettings && (

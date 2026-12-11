@@ -1,5 +1,5 @@
 {
-  "totalVisits": 156,
+  "totalVisits": 179,
   "uniqueIps": [
     "165.101.215.16",
     "116.204.148.31",
@@ -24,6 +24,22 @@
         "116.204.148.28"
       ],
       "signups": 0
+    },
+    "2026-12-10": {
+      "date": "2026-12-10",
+      "visits": 10,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "signups": 0
+    },
+    "2026-12-11": {
+      "date": "2026-12-11",
+      "visits": 13,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "signups": 0
     }
   },
   "pageStats": {
@@ -31,12 +47,12 @@
       "path": "/",
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "home",
-      "visits": 11,
+      "visits": 14,
       "uniqueIps": [
         "165.101.215.16",
         "116.204.148.31"
       ],
-      "lastVisitedAt": "2026-12-09T10:55:59.430Z"
+      "lastVisitedAt": "2026-12-11T00:47:09.149Z"
     },
     "/register": {
       "path": "/register",
@@ -103,11 +119,11 @@
       "path": "/live",
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "page",
-      "visits": 1,
+      "visits": 2,
       "uniqueIps": [
         "165.101.215.16"
       ],
-      "lastVisitedAt": "2026-12-08T22:14:21.297Z"
+      "lastVisitedAt": "2026-12-11T00:46:09.750Z"
     },
     "/tv": {
       "path": "/tv",
@@ -524,11 +540,11 @@
       "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
       "entityType": "tv_channel",
       "entityId": "62fa15d54483",
-      "visits": 1,
+      "visits": 2,
       "uniqueIps": [
         "165.101.215.16"
       ],
-      "lastVisitedAt": "2026-12-08T22:39:43.744Z"
+      "lastVisitedAt": "2026-12-10T23:19:09.595Z"
     },
     "/tv/channel/51cac0f98c38": {
       "path": "/tv/channel/51cac0f98c38",
@@ -1128,9 +1144,403 @@
         "116.204.148.31"
       ],
       "lastVisitedAt": "2026-12-09T12:51:58.981Z"
+    },
+    "/matches/espn-uefa.europa-401915491": {
+      "path": "/matches/espn-uefa.europa-401915491",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "match",
+      "entityId": "espn-uefa.europa-401915491",
+      "visits": 4,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-10T21:31:14.258Z"
+    },
+    "/teams/benfica": {
+      "path": "/teams/benfica",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "team",
+      "entityId": "benfica",
+      "visits": 1,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-10T21:31:47.888Z"
+    },
+    "/teams": {
+      "path": "/teams",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "page",
+      "visits": 1,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-10T21:36:37.980Z"
+    },
+    "/tv/channel/db392f60ea8c": {
+      "path": "/tv/channel/db392f60ea8c",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "tv_channel",
+      "entityId": "db392f60ea8c",
+      "visits": 1,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-10T23:20:24.645Z"
+    },
+    "/matches/ss-318q66h80nk7qo9-vt-str": {
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "match",
+      "entityId": "ss-318q66h80nk7qo9-vt-str",
+      "visits": 8,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-11T00:44:36.654Z"
+    },
+    "/matches/s365-4890912": {
+      "path": "/matches/s365-4890912",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "match",
+      "entityId": "s365-4890912",
+      "visits": 2,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-11T00:46:24.237Z"
+    },
+    "/teams/independiente-del-valle": {
+      "path": "/teams/independiente-del-valle",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "entityType": "team",
+      "entityId": "independiente-del-valle",
+      "visits": 1,
+      "uniqueIps": [
+        "165.101.215.16"
+      ],
+      "lastVisitedAt": "2026-12-11T00:46:43.533Z"
     }
   },
   "recentEvents": [
+    {
+      "type": "page_visit",
+      "path": "/",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_f8c43499abe0",
+      "timestamp": "2026-12-11T00:47:09.149Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/teams/independiente-del-valle",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_a7a59ff5ec8e",
+      "timestamp": "2026-12-11T00:46:43.533Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/s365-4890912",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_d171a607f727",
+      "timestamp": "2026-12-11T00:46:24.237Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/live",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_2c7d5e5ad143",
+      "timestamp": "2026-12-11T00:46:09.750Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/s365-4890912",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_ac7cdc88690c",
+      "timestamp": "2026-12-11T00:44:42.047Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_7e9796153cd6",
+      "timestamp": "2026-12-11T00:44:36.654Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_9fc5c3dbb45e",
+      "timestamp": "2026-12-11T00:44:21.633Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_9a7b1b079d0c",
+      "timestamp": "2026-12-11T00:44:21.593Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_6b4ee385ebc9",
+      "timestamp": "2026-12-11T00:44:12.367Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_eddd360a06ab",
+      "timestamp": "2026-12-11T00:44:07.536Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_cbe26875c853",
+      "timestamp": "2026-12-11T00:43:43.080Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_13e107d3419a",
+      "timestamp": "2026-12-11T00:42:58.869Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/ss-318q66h80nk7qo9-vt-str",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_7b9e96c01569",
+      "timestamp": "2026-12-11T00:42:24.346Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/matches/espn-uefa.europa-401915493",
+      "id": "ev_319e87473c0e",
+      "timestamp": "2026-12-10T23:24:22.592Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/db392f60ea8c",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/matches/espn-uefa.europa-401915493",
+      "id": "ev_cb5199ec586b",
+      "timestamp": "2026-12-10T23:20:24.646Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/tv/channel/62fa15d54483",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/matches/espn-uefa.europa-401915493",
+      "id": "ev_4f382945da0a",
+      "timestamp": "2026-12-10T23:19:09.596Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/teams",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/admin",
+      "id": "ev_e3152d229c24",
+      "timestamp": "2026-12-10T21:36:37.981Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/teams/benfica",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/admin",
+      "id": "ev_81092e98495c",
+      "timestamp": "2026-12-10T21:31:47.888Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/espn-uefa.europa-401915491",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/admin",
+      "id": "ev_c28882cc6735",
+      "timestamp": "2026-12-10T21:31:14.259Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/espn-uefa.europa-401915491",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/admin",
+      "id": "ev_e51d3a0c6fda",
+      "timestamp": "2026-12-10T21:30:20.736Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "userEmail": "ronemiah.contact@gmail.com",
+      "userName": "Administrator",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://ais-dev-dsjihhyfhedjiiecfkzxgc-24950273781.asia-southeast1.run.app/admin",
+      "id": "ev_76befd344122",
+      "timestamp": "2026-12-10T21:22:58.341Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/espn-uefa.europa-401915491",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_7dba81b67d34",
+      "timestamp": "2026-12-10T20:26:19.355Z"
+    },
+    {
+      "type": "page_visit",
+      "path": "/matches/espn-uefa.europa-401915491",
+      "title": "GoalLive — Live Football Scores, Fixtures & Multi-Source Live TV",
+      "ip": "165.101.215.16",
+      "device": "Desktop",
+      "browser": "Chrome",
+      "os": "Windows",
+      "referrer": "https://aistudio.google.com/",
+      "id": "ev_2a8afb11ecbb",
+      "timestamp": "2026-12-10T20:24:44.420Z"
+    },
     {
       "type": "page_visit",
       "path": "/tv/channel/215adc5d62f3",

@@ -13,6 +13,7 @@ import {
   Tv,
   X,
 } from 'lucide-react';
+import { DesktopAdSlot } from '../components/DesktopAdSlot';
 import { SectionLoader } from '../components/GlobalLoader';
 import { HeroMatchSlider } from '../components/HeroMatchSlider';
 import { HorizontalScroller } from '../components/HorizontalScroller';
@@ -24,7 +25,7 @@ import { TeamCrest } from '../components/TeamCrest';
 import { useApp } from '../context/AppContext';
 import { useTvPlayer } from '../context/TvPlayerContext';
 import type { LeagueItem, MatchItem, StandingRow } from '../types';
-import { formatKickoffTime, isLiveMatch } from '../utils';
+import { formatKickoffTime, getDateKeyInTimezone, getOffsetDateKeyInTimezone, getTodayDateKeyInTimezone, isLiveMatch } from '../utils';
 import { getLeagueOrderRank, inferLeagueCountry } from '../utils/leagueMeta';
 
 const QUICK_LEAGUE_FILTERS = [
@@ -38,6 +39,7 @@ const QUICK_LEAGUE_FILTERS = [
   { slug: 'europa-league', label: 'UEL' },
   { slug: 'saudi-pro-league', label: 'Saudi Pro' },
   { slug: 'afc-champions-league', label: 'AFC CL' },
+  { slug: 'bangladesh-premier-league', label: 'BD Premier' },
 ];
 
 interface CountryGroup {
@@ -102,7 +104,7 @@ function isStrictlyUpcoming(m: MatchItem, nowMs: number): boolean {
   return Number.isFinite(ko) ? ko >= nowMs - 10 * 60_000 : true;
 }
 
-function formatUpcomingDayHeading(dayKey: string, todayKey: string, tomorrowKey: string): string {
+function formatDayHeading(dayKey: string, todayKey: string, tomorrowKey: string, yesterdayKey?: string): string {
   const parsed = new Date(`${dayKey}T12:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return dayKey;
   const formatted = parsed.toLocaleDateString('en-US', {
@@ -113,6 +115,7 @@ function formatUpcomingDayHeading(dayKey: string, todayKey: string, tomorrowKey:
   });
   if (dayKey === todayKey) return `Today · ${formatted}`;
   if (dayKey === tomorrowKey) return `Tomorrow · ${formatted}`;
+  if (yesterdayKey && dayKey === yesterdayKey) return `Yesterday · ${formatted}`;
   return formatted;
 }
 
@@ -157,14 +160,12 @@ export const HomePage: React.FC = () => {
   const retryTimerRef = useRef<number | null>(null);
 
   const quickDateKeys = useMemo(() => {
-    const base = new Date();
-    base.setUTCHours(12, 0, 0, 0);
     return {
-      yesterday: isoDayKey(new Date(base.getTime() - 86_400_000)),
-      today: isoDayKey(base),
-      tomorrow: isoDayKey(new Date(base.getTime() + 86_400_000)),
+      yesterday: getOffsetDateKeyInTimezone(timezone, -1),
+      today: getTodayDateKeyInTimezone(timezone),
+      tomorrow: getOffsetDateKeyInTimezone(timezone, 1),
     };
-  }, []);
+  }, [timezone]);
 
   const [expandedCountries, setExpandedCountries] = useState<Record<string, boolean>>({
     England: true,
@@ -179,7 +180,7 @@ export const HomePage: React.FC = () => {
 
   const loadHome = async (allowRetry = true) => {
     try {
-      const res = await fetch('/api/home', { cache: 'no-store' });
+      const res = await fetch(`/api/home?tz=${encodeURIComponent(timezone)}`, { cache: 'no-store' });
       if (!res.ok) return;
       const next = (await res.json()) as HomeData;
       if (!next || typeof next !== 'object') return;
@@ -233,7 +234,7 @@ export const HomePage: React.FC = () => {
       window.clearInterval(timer);
       if (retryTimerRef.current) window.clearTimeout(retryTimerRef.current);
     };
-  }, []);
+  }, [timezone]);
 
   // Real-time fetch whenever user selects a specific date (no blank loading flash on background polls!)
   useEffect(() => {
@@ -245,9 +246,10 @@ export const HomePage: React.FC = () => {
     const loadDate = async (isBackground = false) => {
       if (!isBackground) setDateLoading(true);
       try {
-        const res = await fetch(`/api/matches?date=${encodeURIComponent(selectedDateKey)}&limit=250`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `/api/matches?date=${encodeURIComponent(selectedDateKey)}&limit=500&tz=${encodeURIComponent(timezone)}`,
+          { cache: 'no-store' }
+        );
         if (res.ok && active) {
           const d = await res.json();
           if (Array.isArray(d.matches)) {
@@ -266,7 +268,7 @@ export const HomePage: React.FC = () => {
       active = false;
       window.clearInterval(t);
     };
-  }, [selectedDateKey]);
+  }, [selectedDateKey, timezone]);
 
   useEffect(() => {
     if (!account.signedIn || account.isAdmin) {
@@ -323,16 +325,16 @@ export const HomePage: React.FC = () => {
     return raw.map(mergeLive);
   }, [data?.featuredSlides, data?.featured, liveMatchesById]);
 
-  // Clean 17-day Date Strip: Past 5 days + TODAY (auto-centered in middle!) + Next 11 days
+  // Clean 17-day Date Strip: Past 5 days + TODAY (resolved in visitor timezone, auto-centered!) + Next 11 days
   const scheduleDays = useMemo(() => {
-    const base = new Date();
-    base.setUTCHours(12, 0, 0, 0);
-    const todayKey = isoDayKey(base);
-    const yestKey = isoDayKey(new Date(base.getTime() - 86_400_000));
-    const tomKey = isoDayKey(new Date(base.getTime() + 86_400_000));
+    const todayKey = quickDateKeys.today;
+    const yestKey = quickDateKeys.yesterday;
+    const tomKey = quickDateKeys.tomorrow;
+    const baseMs = Date.parse(`${todayKey}T12:00:00Z`);
+    const anchorMs = Number.isFinite(baseMs) ? baseMs : Date.now();
 
     return Array.from({ length: 17 }, (_, i) => {
-      const d = new Date(base.getTime() + (i - 5) * 86_400_000);
+      const d = new Date(anchorMs + (i - 5) * 86_400_000);
       const key = isoDayKey(d);
       return {
         key,
@@ -344,11 +346,11 @@ export const HomePage: React.FC = () => {
             ? 'YEST'
             : key === tomKey
             ? 'TOM'
-            : d.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase(),
-        dateNum: d.toLocaleDateString('en-US', { day: '2-digit', month: 'short' }),
+            : d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).toUpperCase(),
+        dateNum: d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', timeZone: 'UTC' }),
       };
     });
-  }, []);
+  }, [quickDateKeys.today, quickDateKeys.yesterday, quickDateKeys.tomorrow]);
 
   // Auto-center the highlighted/selected matchday date right in the horizontal middle of the screen!
   const highlightedDateKey = selectedDateKey || quickDateKeys.today;
@@ -363,7 +365,7 @@ export const HomePage: React.FC = () => {
     });
   }, [highlightedDateKey, loading]);
 
-  // Combined strictly deduplicated feed (by ID and normalized home+away+day key)
+  // Combined strictly deduplicated feed (by ID and normalized home+away+day key in visitor timezone)
   const combinedMatches = useMemo(() => {
     const byId = new Map<string, MatchItem>();
     const byPairDay = new Map<string, string>();
@@ -374,7 +376,7 @@ export const HomePage: React.FC = () => {
         .replace(/[^a-z0-9]/g, '');
 
     for (const m of [...liveList, ...todayList, ...upcomingList, ...finishedList, ...(dateFetchedMatches || []).map(mergeLive)]) {
-      const day = (m.kickoff || '').slice(0, 10);
+      const day = m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '';
       const pairKey = `${normKey(m.home_name)}::${normKey(m.away_name)}::${day}`;
       const existingId = byPairDay.get(pairKey);
       if (existingId && existingId !== m.id) {
@@ -399,27 +401,27 @@ export const HomePage: React.FC = () => {
       byPairDay.set(pairKey, m.id);
     }
     return Array.from(byId.values());
-  }, [liveList, todayList, upcomingList, finishedList, dateFetchedMatches, liveMatchesById]);
+  }, [liveList, todayList, upcomingList, finishedList, dateFetchedMatches, liveMatchesById, timezone]);
 
   const activeDayKey = selectedDateKey || quickDateKeys.today;
 
-  // Per-day fixture counts
+  // Per-day fixture counts in visitor timezone
   const matchCountByDay = useMemo(() => {
     const counts: Record<string, number> = { ...(data?.calendarCounts || {}) };
     for (const m of combinedMatches) {
-      const k = (m.kickoff || '').slice(0, 10);
+      const k = m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '';
       if (k) counts[k] = Math.max(counts[k] || 0, 1);
     }
     return counts;
-  }, [data?.calendarCounts, combinedMatches]);
+  }, [data?.calendarCounts, combinedMatches, timezone]);
 
   // Strict Filter counts (All reflects active day / Today matches!)
   const filterCounts = useMemo(() => {
     const nowMs = Date.now();
     const dayPool =
       selectedDateKey && dateFetchedMatches
-        ? dateFetchedMatches.map(mergeLive).filter((m) => (m.kickoff || '').slice(0, 10) === activeDayKey)
-        : combinedMatches.filter((m) => (m.kickoff || '').slice(0, 10) === activeDayKey);
+        ? dateFetchedMatches.map(mergeLive).filter((m) => (m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '') === activeDayKey)
+        : combinedMatches.filter((m) => (m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '') === activeDayKey);
     const live = combinedMatches.filter((m) => !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status)).length;
     const onTv = combinedMatches.filter((m) => (m.recommended_channels?.length || 0) > 0).length;
     const freeStream = combinedMatches.filter((m) =>
@@ -436,7 +438,7 @@ export const HomePage: React.FC = () => {
     const upcoming = combinedMatches.filter((m) => isStrictlyUpcoming(m, nowMs)).length;
     const finished = combinedMatches.filter((m) => isFinishedMatch(m)).length;
     return { all: dayPool.length, live, onTv, freeStream, fav, upcoming, finished };
-  }, [combinedMatches, dateFetchedMatches, selectedDateKey, activeDayKey, favorites, liveMatchesById]);
+  }, [combinedMatches, dateFetchedMatches, selectedDateKey, activeDayKey, favorites, liveMatchesById, timezone]);
 
   const filteredMatches = useMemo(() => {
     const nowMs = Date.now();
@@ -468,14 +470,14 @@ export const HomePage: React.FC = () => {
       );
     } else if (smartFilter === 'upcoming') {
       if (selectedDateKey) {
-        list = list.filter((m) => (m.kickoff || '').slice(0, 10) === selectedDateKey);
+        list = list.filter((m) => (m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '') === selectedDateKey);
       }
       list = list
         .filter((m) => isStrictlyUpcoming(m, nowMs))
         .sort((a, b) => Date.parse(a.kickoff || '') - Date.parse(b.kickoff || ''));
     } else if (smartFilter === 'finished') {
       if (selectedDateKey) {
-        list = list.filter((m) => (m.kickoff || '').slice(0, 10) === selectedDateKey);
+        list = list.filter((m) => (m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '') === selectedDateKey);
       }
       list = list
         .filter((m) => isFinishedMatch(m))
@@ -483,7 +485,7 @@ export const HomePage: React.FC = () => {
     } else {
       // 'all': Show TODAY's matches (or user-selected day's matches) ONLY!
       // Inside every league: LIVE -> UPCOMING (earliest first) -> FINISHED!
-      const dayMatches = list.filter((m) => (m.kickoff || '').slice(0, 10) === activeDayKey);
+      const dayMatches = list.filter((m) => (m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '') === activeDayKey);
       if (selectedLeagueSlug) {
         const leagueDay = dayMatches.filter((m) => m.league_slug === selectedLeagueSlug);
         // If user explicitly picked a top league tab that isn't playing today, show its active/upcoming schedule cleanly
@@ -523,6 +525,7 @@ export const HomePage: React.FC = () => {
     selectedLeagueSlug,
     favorites,
     liveMatchesById,
+    timezone,
   ]);
 
   const groupedFixtures = useMemo(() => {
@@ -539,7 +542,7 @@ export const HomePage: React.FC = () => {
       return 2; // Finished third
     };
 
-    for (const m of filteredMatches.slice(0, 220)) {
+    for (const m of filteredMatches) {
       const live = !isFinishedMatch(m) && isLiveMatch(m.status_short, m.status);
       if (!groupedMap[m.league_slug]) {
         const meta = leagueBySlug.get(m.league_slug);
@@ -590,9 +593,8 @@ export const HomePage: React.FC = () => {
     });
   }, [filteredMatches, leagues]);
 
-  // Day-by-Day Upcoming Schedule: Date (11 -> 12 -> 13 -> ...) -> Top Leagues first -> Remaining leagues step by step!
-  const upcomingByDate = useMemo(() => {
-    if (smartFilter !== 'upcoming') return [];
+  // Helper to build Date -> Top Leagues -> Other Leagues blocks cleanly
+  const buildDateGroupedSchedule = (sourceMatches: MatchItem[], descendingDays: boolean) => {
     const leagueBySlug = new Map(leagues.map((l) => [l.slug, l]));
     const dayMap = new Map<
       string,
@@ -610,8 +612,8 @@ export const HomePage: React.FC = () => {
       >
     >();
 
-    for (const m of filteredMatches) {
-      const dayKey = (m.kickoff || '').slice(0, 10);
+    for (const m of sourceMatches) {
+      const dayKey = m.kickoff ? getDateKeyInTimezone(m.kickoff, timezone) : '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
       if (!dayMap.has(dayKey)) dayMap.set(dayKey, new Map());
       const lgMap = dayMap.get(dayKey)!;
@@ -631,12 +633,16 @@ export const HomePage: React.FC = () => {
     }
 
     return Array.from(dayMap.entries())
-      .sort(([dayA], [dayB]) => dayA.localeCompare(dayB))
+      .sort(([dayA], [dayB]) => (descendingDays ? dayB.localeCompare(dayA) : dayA.localeCompare(dayB)))
       .map(([dayKey, lgMap]) => {
         const dayLeagues = Array.from(lgMap.values())
           .map((g) => ({
             ...g,
-            matches: [...g.matches].sort((a, b) => (Date.parse(a.kickoff || '') || 0) - (Date.parse(b.kickoff || '') || 0)),
+            matches: [...g.matches].sort((a, b) =>
+              descendingDays
+                ? (Date.parse(b.kickoff || '') || 0) - (Date.parse(a.kickoff || '') || 0)
+                : (Date.parse(a.kickoff || '') || 0) - (Date.parse(b.kickoff || '') || 0)
+            ),
           }))
           .sort((a, b) => {
             const aTop = a.rank <= 25 ? 0 : 1;
@@ -648,12 +654,24 @@ export const HomePage: React.FC = () => {
         const totalMatches = dayLeagues.reduce((sum, g) => sum + g.matches.length, 0);
         return {
           dayKey,
-          label: formatUpcomingDayHeading(dayKey, quickDateKeys.today, quickDateKeys.tomorrow),
+          label: formatDayHeading(dayKey, quickDateKeys.today, quickDateKeys.tomorrow, quickDateKeys.yesterday),
           totalMatches,
           leagues: dayLeagues,
         };
       });
-  }, [smartFilter, filteredMatches, leagues, quickDateKeys.today, quickDateKeys.tomorrow]);
+  };
+
+  // Day-by-Day Upcoming Schedule: Date (11 -> 12 -> 13 -> ...) -> Top Leagues first -> Remaining leagues step by step!
+  const upcomingByDate = useMemo(() => {
+    if (smartFilter !== 'upcoming') return [];
+    return buildDateGroupedSchedule(filteredMatches, false);
+  }, [smartFilter, filteredMatches, leagues, quickDateKeys.today, quickDateKeys.tomorrow, quickDateKeys.yesterday, timezone]);
+
+  // Day-by-Day Finished Results: Date descending (11 -> 10 -> 9 -> 8 -> 7 ...) -> Top Leagues first!
+  const finishedByDate = useMemo(() => {
+    if (smartFilter !== 'finished') return [];
+    return buildDateGroupedSchedule(filteredMatches, true);
+  }, [smartFilter, filteredMatches, leagues, quickDateKeys.today, quickDateKeys.tomorrow, quickDateKeys.yesterday, timezone]);
 
   const toggleLeagueCollapsed = (key: string) => {
     setCollapsedLeagues((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -823,10 +841,10 @@ export const HomePage: React.FC = () => {
         </div>
       )}
 
-      {/* 2. 3-Column Responsive Workspace */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[255px_minmax(0,1fr)_325px]">
-        {/* LEFT SIDEBAR (255px on XL) */}
-        <aside className="hidden space-y-4 xl:block">
+      {/* 2. 3-Column Responsive Workspace (Desktop 30% Left | 50% Center | 20% Right; Mobile 1-Col Unchanged) */}
+      <div className="grid grid-cols-1 gap-4 lg:gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,2fr)]">
+        {/* LEFT SIDEBAR (30% on Desktop/Tablet) */}
+        <aside className="hidden min-w-0 space-y-4 lg:block">
           {/* Popular Leagues (Real Logos + Live Counts) */}
           <div className="bento-tile p-3.5">
             <div className="mb-2 flex items-center justify-between">
@@ -947,15 +965,7 @@ export const HomePage: React.FC = () => {
                             className="flex items-center justify-between gap-1.5 rounded px-2 py-1 text-[11px] text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                           >
                             <span className="flex min-w-0 items-center gap-1.5">
-                              {lg.logo && (
-                                <img
-                                  src={lg.logo}
-                                  alt={lg.name}
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                  className="h-3.5 w-3.5 shrink-0 object-contain"
-                                />
-                              )}
+                              <LeagueLogo name={lg.name} logo={lg.logo} size="xs" />
                               <span className="truncate">{lg.name}</span>
                             </span>
                             <span className="shrink-0 font-mono text-[10px] tabular-nums">{lg.matchCount || 0}</span>
@@ -1097,7 +1107,7 @@ export const HomePage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setSmartFilter(pill.id);
-                          if (pill.id === 'upcoming') {
+                          if (pill.id === 'upcoming' || pill.id === 'finished') {
                             setSelectedDateKey('');
                           }
                         }}
@@ -1150,7 +1160,11 @@ export const HomePage: React.FC = () => {
 
             {dateLoading ? (
               <SectionLoader label={`Loading fixtures for ${selectedDateKey}...`} />
-            ) : groupedFixtures.length === 0 ? (
+            ) : (smartFilter === 'upcoming'
+                ? upcomingByDate.length === 0
+                : smartFilter === 'finished'
+                ? finishedByDate.length === 0
+                : groupedFixtures.length === 0) ? (
               <div className="bento-tile space-y-3 p-6 text-center sm:p-8">
                 {smartFilter === 'on_tv' || smartFilter === 'free_stream' ? (
                   <>
@@ -1217,9 +1231,9 @@ export const HomePage: React.FC = () => {
                   </>
                 )}
               </div>
-            ) : smartFilter === 'upcoming' ? (
+            ) : smartFilter === 'upcoming' || smartFilter === 'finished' ? (
               <div className="space-y-5">
-                {upcomingByDate.map((dayBlock) => (
+                {(smartFilter === 'upcoming' ? upcomingByDate : finishedByDate).map((dayBlock) => (
                   <div key={dayBlock.dayKey} className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2 border-b border-border/70 px-1 pb-2">
                       <span className="font-heading text-sm font-extrabold text-foreground sm:text-[15px]">
@@ -1233,7 +1247,7 @@ export const HomePage: React.FC = () => {
 
                     <div className="space-y-2.5">
                       {dayBlock.leagues.map((grp) => {
-                        const collapseKey = `${dayBlock.dayKey}:${grp.slug}`;
+                        const collapseKey = `${smartFilter}:${dayBlock.dayKey}:${grp.slug}`;
                         const isCollapsed = Boolean(collapsedLeagues[collapseKey]);
                         return (
                           <div key={collapseKey} className="space-y-2">
@@ -1286,7 +1300,7 @@ export const HomePage: React.FC = () => {
                 ))}
               </div>
             ) : (
-              groupedFixtures.slice(0, 26).map((grp) => {
+              groupedFixtures.map((grp) => {
                 const isCollapsed = Boolean(collapsedLeagues[grp.slug]);
                 return (
                   <div key={grp.slug} className="space-y-2">
@@ -1337,7 +1351,7 @@ export const HomePage: React.FC = () => {
 
                     {!isCollapsed && (
                       <div className="space-y-1.5">
-                        {grp.matches.slice(0, 15).map((m) => (
+                        {grp.matches.map((m) => (
                           <MatchCard key={m.id} match={m} />
                         ))}
                       </div>
@@ -1366,6 +1380,9 @@ export const HomePage: React.FC = () => {
             </div>
           )}
 
+          {/* Desktop Ad Slot 1: Compact Sponsor Banner (Hidden on Mobile <1024px) */}
+          <DesktopAdSlot slot="home_banner" />
+
           {/* GoalLive Apps · TV, Android & iOS */}
           <div className="bento-tile space-y-2.5 p-4">
             <div className="flex items-center gap-2">
@@ -1383,6 +1400,9 @@ export const HomePage: React.FC = () => {
               Open APK &amp; Store Hub
             </Link>
           </div>
+
+          {/* Desktop Ad Slot 2: Tall Vertical Showcase (Hidden on Mobile <1024px) */}
+          <DesktopAdSlot slot="home_long" />
         </aside>
       </div>
     </div>

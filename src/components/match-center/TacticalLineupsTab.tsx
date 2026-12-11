@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Cloud, MapPin, ShieldAlert, User, Users, X } from 'lucide-react';
+import { CountryFlag } from '../MediaBadges';
+import { TeamCrest } from '../TeamCrest';
 import { getRatingBadgeClasses } from '../../utils';
 import type { TacticalPackData, TacticalPlayer } from './TacticalOverviewTab';
 
@@ -8,6 +10,45 @@ type OverlayMode = 'rating' | 'age' | 'nationality' | 'ga';
 interface Props {
   tactical: TacticalPackData;
 }
+
+const PlayerAvatarCircle: React.FC<{
+  player: TacticalPlayer;
+  sizeClass?: string;
+  textClass?: string;
+  className?: string;
+}> = ({ player, sizeClass = 'h-10 w-10', textClass = 'text-xs', className = '' }) => {
+  const candidates = React.useMemo(() => {
+    const out: string[] = [];
+    if (player.photo) out.push(player.photo);
+    if (Array.isArray(player.photos)) {
+      for (const u of player.photos) {
+        if (u && !out.includes(u)) out.push(u);
+      }
+    }
+    return out;
+  }, [player.photo, player.photos]);
+  const [idx, setIdx] = useState(0);
+  const src = candidates[idx];
+
+  return (
+    <div
+      className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white/85 bg-[#0B1220] font-heading font-extrabold text-white shadow-[0_8px_16px_-4px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.28)] ${sizeClass} ${textClass} ${className}`}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={player.name}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => setIdx((i) => i + 1)}
+          className="h-full w-full object-cover object-top"
+        />
+      ) : (
+        <span>{player.number}</span>
+      )}
+    </div>
+  );
+};
 
 export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
   const [overlay, setOverlay] = useState<OverlayMode>('rating');
@@ -28,7 +69,7 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
     <div className="space-y-5">
       {/* Controls: Team Selector + Overlay Filter */}
       <div className="bento-tile flex flex-wrap items-center justify-between gap-3 p-3.5">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(['home', 'away'] as const).map((side) => {
             const team = side === 'home' ? tactical.tacticalLineups.home : tactical.tacticalLineups.away;
             return (
@@ -36,15 +77,16 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
                 key={side}
                 type="button"
                 onClick={() => setActiveSide(side)}
-                className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition ${
+                className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
                   activeSide === side
                     ? side === 'home'
-                      ? 'bg-[#22C55E] text-[#052e16]'
-                      : 'bg-[#3B82F6] text-white'
+                      ? 'bg-[#22C55E] text-[#052e16] shadow-sm'
+                      : 'bg-[#3B82F6] text-white shadow-sm'
                     : 'bg-surface-2 text-muted-foreground hover:text-foreground'
                 }`}
               >
-                {team.team} ({team.formation})
+                <TeamCrest name={team.team} logo={team.teamLogo} fallbackLogos={team.teamLogos} size="xs" />
+                <span>{team.team} ({team.formation})</span>
               </button>
             );
           })}
@@ -75,17 +117,18 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
         </div>
       </div>
 
-      {/* 2D Formation Pitch + Squad List */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="bento-tile p-4 lg:col-span-7">
-          <div className="mb-2 flex items-center justify-between text-xs">
-            <span className="font-heading font-extrabold">
-              {activeTeam.team} · Formation {activeTeam.formation}
+      {/* 2D Formation Pitch Stacked Above Squad List (Fits 40% Center Column Cleanly) */}
+      <div className="grid grid-cols-1 gap-5">
+        <div className="bento-tile p-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-2 font-heading font-extrabold">
+              <TeamCrest name={activeTeam.team} logo={activeTeam.teamLogo} fallbackLogos={activeTeam.teamLogos} size="xs" />
+              <span>{activeTeam.team} · Formation {activeTeam.formation}</span>
             </span>
-            <span className="text-[11px] text-muted-foreground">Tap any player for Heatmap &amp; Match Card</span>
+            <span className="text-[11px] text-muted-foreground">Tap player for Heatmap &amp; Card</span>
           </div>
 
-          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[#22C55E]/35 bg-gradient-to-b from-[#0f3d22] via-[#13522d] to-[#0c311b]">
+          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[#22C55E]/40 bg-gradient-to-b from-[#0f3d22] via-[#13522d] to-[#0c311b] shadow-[0_16px_34px_-14px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.16)]">
             <svg viewBox="0 0 100 125" className="absolute inset-0 h-full w-full opacity-35" aria-hidden="true">
               <rect x="4" y="4" width="92" height="117" fill="none" stroke="white" strokeWidth="0.7" />
               <line x1="4" y1="62.5" x2="96" y2="62.5" stroke="white" strokeWidth="0.7" />
@@ -102,10 +145,10 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
                 style={{ left: `${p.x}%`, top: `${p.y}%` }}
                 className="group absolute -translate-x-1/2 -translate-y-1/2 text-center transition-transform hover:scale-110"
               >
-                <div className="relative mx-auto flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/80 bg-[#0B1220] font-heading text-xs font-extrabold text-white shadow-lg">
-                  {p.number}
+                <div className="relative mx-auto w-fit">
+                  <PlayerAvatarCircle player={p} sizeClass="h-10 w-10" />
                   <span
-                    className={`absolute -right-2 -top-2 rounded-md border px-1 py-0.5 font-mono text-[9px] font-extrabold tabular-nums shadow ${
+                    className={`absolute -right-2 -top-2 rounded-md border px-1 py-0.5 font-mono text-[9px] font-extrabold tabular-nums shadow-md ${
                       overlay === 'rating'
                         ? getRatingBadgeClasses(p.rating)
                         : 'border-white/25 bg-[#111827] text-white'
@@ -114,7 +157,7 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
                     {badgeText(p)}
                   </span>
                 </div>
-                <div className="mt-1 max-w-[78px] truncate rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                <div className="mt-1 max-w-[78px] truncate rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
                   {p.name.split(' ').slice(-1)[0]}
                 </div>
               </button>
@@ -123,7 +166,7 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
         </div>
 
         {/* Starting XI List & Substitutes */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="space-y-4">
           <div className="bento-tile p-4">
             <h3 className="mb-2.5 font-heading text-sm font-extrabold">Starting XI · Live Ratings</h3>
             <div className="space-y-1.5">
@@ -132,19 +175,21 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
                   key={p.id}
                   type="button"
                   onClick={() => setSelectedPlayer({ side: activeSide, player: p })}
-                  className="flex w-full items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-left text-xs transition hover:border hover:border-primary/40"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left text-xs transition hover:border hover:border-primary/40"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="w-5 font-mono font-extrabold text-primary tabular-nums">{p.number}</span>
+                    <PlayerAvatarCircle player={p} sizeClass="h-8 w-8" textClass="text-[10px]" className="border border-border/80" />
+                    <span className="w-5 shrink-0 font-mono font-extrabold text-primary tabular-nums">{p.number}</span>
                     <div className="min-w-0">
                       <div className="truncate font-bold">{p.name}</div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {p.pos} · {p.nationality} · {p.age}y · {p.seasonGA}
+                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <CountryFlag country={p.nationality} className="h-2.5 w-3.5" />
+                        <span className="truncate">{p.pos} · {p.nationality} · {p.age}y · {p.seasonGA}</span>
                       </div>
                     </div>
                   </div>
                   <span
-                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${getRatingBadgeClasses(
+                    className={`shrink-0 whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-[11px] font-extrabold tabular-nums ${getRatingBadgeClasses(
                       p.rating
                     )}`}
                   >
@@ -179,7 +224,7 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
       </div>
 
       {/* Match Context Footer: Managers, Referee, Venue, Weather & Missing Players */}
-      <div className="bento-tile grid grid-cols-1 gap-4 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+      <div className="bento-tile grid grid-cols-1 gap-4 p-4 text-xs sm:grid-cols-2">
         <div className="space-y-1">
           <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
             <Users className="h-3.5 w-3.5 text-primary" /> Managers
@@ -191,8 +236,9 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
           <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
             <User className="h-3.5 w-3.5 text-[#F59E0B]" /> Match Referee
           </div>
-          <div className="font-semibold">
-            {ctx.referee.name} ({ctx.referee.country})
+          <div className="flex items-center gap-1.5 font-semibold">
+            <CountryFlag country={ctx.referee.country} className="h-3 w-4" />
+            <span>{ctx.referee.name} ({ctx.referee.country})</span>
           </div>
           <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
             Avg {ctx.referee.avgYellow} YC · {ctx.referee.avgRed} RC / game
@@ -233,17 +279,21 @@ export const TacticalLineupsTab: React.FC<Props> = ({ tactical }) => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-xs font-extrabold">
-                    #{selectedPlayer.player.number}
-                  </span>
-                  <span className="text-xs font-bold text-slate-400">
-                    {selectedPlayer.player.pos} · {selectedPlayer.player.nationality} · {selectedPlayer.player.age}y
-                  </span>
+              <div className="flex items-center gap-3">
+                <PlayerAvatarCircle player={selectedPlayer.player} sizeClass="h-12 w-12" textClass="text-sm" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-xs font-extrabold">
+                      #{selectedPlayer.player.number}
+                    </span>
+                    <CountryFlag country={selectedPlayer.player.nationality} className="h-3 w-4" />
+                    <span className="text-xs font-bold text-slate-400">
+                      {selectedPlayer.player.pos} · {selectedPlayer.player.nationality} · {selectedPlayer.player.age}y
+                    </span>
+                  </div>
+                  <h3 className="mt-1 font-heading text-xl font-extrabold">{selectedPlayer.player.name}</h3>
+                  <p className="text-xs text-slate-400">Season: {selectedPlayer.player.seasonGA}</p>
                 </div>
-                <h3 className="mt-1 font-heading text-xl font-extrabold">{selectedPlayer.player.name}</h3>
-                <p className="text-xs text-slate-400">Season: {selectedPlayer.player.seasonGA}</p>
               </div>
               <div className="flex items-center gap-2">
                 <span

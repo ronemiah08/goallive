@@ -1,6 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Activity, Eye, EyeOff, Maximize2, Minimize2, Radio, Shirt, Sparkles } from 'lucide-react';
+import {
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  ClockPlus,
+  Flag,
+  Maximize2,
+  Minimize2,
+  Radio,
+  Sparkles,
+  Timer,
+  Trophy,
+} from 'lucide-react';
 import type { MatchItem } from '../types';
 
 export interface TrackedPlayerDot {
@@ -24,11 +36,15 @@ export interface TrackerActiveEvent {
     | 'red_card'
     | 'corner'
     | 'dangerous_attack'
+    | 'attack'
+    | 'ball_safe'
     | 'shot'
-    | 'var'
     | 'free_kick'
+    | 'offside'
+    | 'var'
     | 'half_time'
     | 'full_time'
+    | 'injury_time'
     | 'kickoff';
   title: string;
   subtitle: string;
@@ -40,23 +56,36 @@ export interface TrackerActiveEvent {
   expiresAt: number;
 }
 
+export interface TrackerCenterOverlay {
+  kind: 'injury_time' | 'half_time' | 'full_time' | 'pre_match' | 'goal' | 'card';
+  title: string;
+  subtitle: string;
+  side?: 'home' | 'away' | 'neutral';
+}
+
 export interface TrackingFrame {
   matchId: string;
   timestamp: string;
-  source: 'live-engine' | 'external-telemetry' | 'admin-override';
+  source: 'real-multi-api' | 'external-telemetry' | 'admin-override';
+  hasEnoughData?: boolean;
+  verifiedPlayer?: {
+    name: string;
+    shortName: string;
+    number?: number;
+    side: 'home' | 'away';
+    actionLabel: string;
+  } | null;
+  activeFeeds: string[];
+  lastRealUpdateAt: string;
   enabled: boolean;
   status: 'live' | 'upcoming' | 'finished';
   statusShort: string;
-  periodLabel: string;
-  clockDisplay: string;
-  minute: number | null;
+  addedTime: number | null;
   home: {
     name: string;
     short: string;
     color: string;
     textColor: string;
-    gkColor: string;
-    formation: string;
     score: number | null;
   };
   away: {
@@ -64,19 +93,17 @@ export interface TrackingFrame {
     short: string;
     color: string;
     textColor: string;
-    gkColor: string;
-    formation: string;
     score: number | null;
   };
-  possession: {
+  tacticalState: {
     side: 'home' | 'away';
     teamName: string;
     teamShort: string;
     color: string;
-    pctHome: number;
-    pctAway: number;
-    zone: 'defensive' | 'midfield' | 'attacking' | 'box';
     actionLabel: string;
+    detailText: string;
+    zone: 'safe' | 'midfield' | 'attack' | 'danger' | 'goal';
+    wedgeHalf: 'home' | 'away';
   };
   ball: {
     x: number;
@@ -84,11 +111,17 @@ export interface TrackingFrame {
     prevX: number;
     prevY: number;
     trail: Array<{ x: number; y: number }>;
-    inFlight: boolean;
+    visible: boolean;
   };
-  activePlayer: TrackedPlayerDot | null;
-  players: TrackedPlayerDot[];
+  centerOverlay: TrackerCenterOverlay | null;
   activeEvent: TrackerActiveEvent | null;
+  recentRealEvents: Array<{
+    id: string;
+    minute: string;
+    side: 'home' | 'away' | 'neutral';
+    action: string;
+    text: string;
+  }>;
   stats: {
     possessionHome: number;
     possessionAway: number;
@@ -100,41 +133,48 @@ export interface TrackingFrame {
     cornersAway: number;
     dangerousAttacksHome: number;
     dangerousAttacksAway: number;
+    attacksHome: number;
+    attacksAway: number;
   };
+  players: TrackedPlayerDot[];
   viewers: number;
-  showPlayerNames: boolean;
   showBallTrail: boolean;
 }
 
 interface LiveBallTrackerProps {
   match: MatchItem;
+  initialFrame?: TrackingFrame | null;
 }
 
-export const LiveBallTracker: React.FC<LiveBallTrackerProps> = ({ match }) => {
-  const [frame, setFrame] = useState<TrackingFrame | null>(null);
+export const LiveBallTracker: React.FC<LiveBallTrackerProps> = ({ match, initialFrame = null }) => {
+  const [frame, setFrame] = useState<TrackingFrame | null>(() => initialFrame);
   const [connected, setConnected] = useState(false);
-  const [showOverlayMenu, setShowOverlayMenu] = useState(false);
-  const [showNamesLocal, setShowNamesLocal] = useState(true);
-  const [showTrailLocal, setShowTrailLocal] = useState(true);
   const [showStatsBar, setShowStatsBar] = useState(true);
+  const [showTimeline, setShowTimeline] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const esRef = useRef<EventSource | null>(null);
+
+  useEffect(() => {
+    if (initialFrame && initialFrame.matchId === match?.id) {
+      setFrame((prev) => prev || initialFrame);
+    }
+  }, [initialFrame, match?.id]);
 
   useEffect(() => {
     if (!match?.id) return;
     let active = true;
 
-    // Immediate snapshot fetch so pitch paints instantly without waiting for first SSE tick
-    fetch(`/api/matches/${encodeURIComponent(match.id)}/tracker`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { frame?: TrackingFrame } | null) => {
-        if (active && data?.frame) {
-          setFrame(data.frame);
-        }
-      })
-      .catch(() => {});
+    if (!initialFrame || initialFrame.matchId !== match.id) {
+      fetch(`/api/matches/${encodeURIComponent(match.id)}/tracker`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { frame?: TrackingFrame } | null) => {
+          if (active && data?.frame) {
+            setFrame(data.frame);
+          }
+        })
+        .catch(() => {});
+    }
 
-    // Real-time SSE stream from backend live ball tracking engine
     if (typeof EventSource !== 'undefined') {
       const es = new EventSource(`/api/matches/${encodeURIComponent(match.id)}/tracker/stream`);
       esRef.current = es;
@@ -170,10 +210,10 @@ export const LiveBallTracker: React.FC<LiveBallTrackerProps> = ({ match }) => {
   if (!frame) {
     return (
       <div className="bento-tile overflow-hidden p-3 sm:p-4">
-        <div className="flex aspect-[16/10] w-full items-center justify-center rounded-2xl bg-[#4f7c1f]/25 border border-border/60">
+        <div className="flex aspect-[16/9] w-full items-center justify-center rounded-2xl border border-border/60 bg-[#4e7a18]/25">
           <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
             <Radio className="h-4 w-4 animate-pulse text-primary" />
-            Connecting to Live Pitch Tracker…
+            Syncing Real-Time Tactical Pitch…
           </div>
         </div>
       </div>
@@ -184,13 +224,19 @@ export const LiveBallTracker: React.FC<LiveBallTrackerProps> = ({ match }) => {
     return null;
   }
 
-  const showNames = frame.showPlayerNames && showNamesLocal;
-  const showTrail = frame.showBallTrail && showTrailLocal;
   const isLive = frame.status === 'live';
+  const showTrail = frame.showBallTrail && frame.ball.visible;
 
-  // Convert 0..100 pitch coords to SVG viewBox (0..1000 x 0..640) inside the touchline rectangle (54..946, 32..608)
-  const toSvgX = (px: number) => 54 + (Math.max(0, Math.min(100, px)) / 100) * 892;
-  const toSvgY = (py: number) => 32 + (Math.max(0, Math.min(100, py)) / 100) * 576;
+  // Pitch SVG viewBox: 0..1000 x 0..600, inner touchline rectangle: x=[34..966] (w=932), y=[24..576] (h=552)
+  const PITCH_X = 34;
+  const PITCH_Y = 24;
+  const PITCH_W = 932;
+  const PITCH_H = 552;
+  const HALF_X = PITCH_X + PITCH_W / 2; // 500
+  const MID_Y = PITCH_Y + PITCH_H / 2; // 300
+
+  const toSvgX = (px: number) => PITCH_X + (Math.max(0, Math.min(100, px)) / 100) * PITCH_W;
+  const toSvgY = (py: number) => PITCH_Y + (Math.max(0, Math.min(100, py)) / 100) * PITCH_H;
 
   const trailPoints =
     showTrail && frame.ball.trail.length >= 2
@@ -199,51 +245,74 @@ export const LiveBallTracker: React.FC<LiveBallTrackerProps> = ({ match }) => {
 
   const ballSvgX = toSvgX(frame.ball.x);
   const ballSvgY = toSvgY(frame.ball.y);
-  const activePlayer = frame.activePlayer;
 
-  const eventBannerStyle = (type: TrackerActiveEvent['type']) => {
-    if (type === 'goal') return 'border-emerald-400/80 bg-emerald-950/90 text-emerald-200 shadow-emerald-500/30';
-    if (type === 'red_card') return 'border-rose-500/80 bg-rose-950/90 text-rose-100 shadow-rose-500/30';
-    if (type === 'yellow_card') return 'border-amber-400/80 bg-amber-950/90 text-amber-100 shadow-amber-500/30';
-    if (type === 'var') return 'border-sky-400/80 bg-sky-950/90 text-sky-100 shadow-sky-500/30';
-    return 'border-white/25 bg-slate-950/85 text-white';
+  // Authentic angled tactical wedge polygon (matches SofaScore/365Scores dark translucent wedge)
+  const buildTacticalWedgePoints = () => {
+    const { side, zone } = frame.tacticalState;
+    if (side === 'home') {
+      // Home attacks Left -> Right
+      if (zone === 'danger' || zone === 'goal') {
+        return `500,24 966,24 966,576 500,576 542,300`;
+      }
+      if (zone === 'attack') {
+        return `420,24 850,24 892,300 850,576 420,576 460,300`;
+      }
+      // Ball Safe / Midfield on Home half (mirrors Anderlecht screenshot)
+      return `34,24 472,24 544,300 472,576 34,576`;
+    }
+    // Away attacks Right -> Left
+    if (zone === 'danger' || zone === 'goal') {
+      return `34,24 500,24 458,300 500,576 34,576`;
+    }
+    if (zone === 'attack') {
+      return `150,24 580,24 540,300 580,576 150,576 108,300`;
+    }
+    // Ball Safe / Midfield on Away half (mirrors Hoffenheim screenshot)
+    return `528,24 966,24 966,576 528,576 456,300`;
   };
 
+  const renderCenterOverlayIcon = (kind: NonNullable<TrackingFrame['centerOverlay']>['kind']) => {
+    if (kind === 'injury_time') return <ClockPlus className="h-8 w-8 text-white/95 sm:h-9 sm:w-9" strokeWidth={1.8} />;
+    if (kind === 'half_time' || kind === 'pre_match') return <Timer className="h-8 w-8 text-white/95" strokeWidth={1.8} />;
+    if (kind === 'full_time') return <Trophy className="h-8 w-8 text-amber-300" strokeWidth={1.8} />;
+    if (kind === 'goal') return <Sparkles className="h-8 w-8 text-emerald-300 animate-pulse" strokeWidth={2} />;
+    return <Flag className="h-7 w-7 text-amber-300" strokeWidth={2} />;
+  };
+
+  const hasRealPitchData = frame.hasEnoughData ?? (frame.recentRealEvents.length > 0 || frame.ball.visible);
+  const showTacticalWedge = isLive && !frame.centerOverlay && hasRealPitchData;
+  const isHomeSide = frame.tacticalState.side === 'home';
+
   return (
-    <div className={`bento-tile overflow-hidden ${expanded ? 'fixed inset-3 z-50 flex flex-col justify-center bg-background/95 p-4 backdrop-blur-xl sm:inset-8' : 'p-2.5 sm:p-4'}`}>
-      {/* Top Pitch Header Bar */}
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border/70">
+    <div
+      className={`bento-tile overflow-hidden ${
+        expanded ? 'fixed inset-3 z-50 flex flex-col justify-center bg-background/95 p-4 backdrop-blur-xl sm:inset-8' : 'p-2.5 sm:p-4'
+      }`}
+    >
+      {/* Compact Header Outside Pitch (NO clock pill inside pitch) */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-surface-2 px-2.5 py-1 text-[11px] font-bold text-foreground">
             <span className={`h-2 w-2 rounded-full ${isLive && connected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`} />
-            <span>Live Pitch Tracker</span>
-          </span>
-          <span className="hidden text-[11px] font-medium text-muted-foreground sm:inline">
-            {frame.source === 'external-telemetry'
-              ? 'External Coordinate Feed'
-              : `${frame.home.short} (${frame.home.formation}) vs ${frame.away.short} (${frame.away.formation})`}
+            <span>Tactical Pitch</span>
           </span>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Team Kit Color Key */}
-          <div className="hidden items-center gap-2 rounded-lg border border-border/60 bg-surface-2 px-2.5 py-1 text-[11px] font-semibold md:flex">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full border border-white/60" style={{ backgroundColor: frame.home.color }} />
-              <span>{frame.home.short}</span>
-            </span>
-            <span className="text-muted-foreground">vs</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full border border-white/60" style={{ backgroundColor: frame.away.color }} />
-              <span>{frame.away.short}</span>
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowTimeline((v) => !v)}
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/70 bg-surface-2 px-2.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+          >
+            <span>Feed ({frame.recentRealEvents.length})</span>
+            {showTimeline ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
 
           <button
             type="button"
             onClick={() => setShowStatsBar((v) => !v)}
             className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/70 bg-surface-2 px-2.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-            title="Toggle live stats strip"
+            title="Toggle match stats strip"
           >
             <Activity className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Stats</span>
@@ -260,311 +329,317 @@ export const LiveBallTracker: React.FC<LiveBallTrackerProps> = ({ match }) => {
         </div>
       </div>
 
-      {/* 2D Mowed Green Stadium Pitch Canvas */}
-      <div className="relative w-full overflow-hidden rounded-2xl border border-emerald-950/50 shadow-lg select-none" style={{ aspectRatio: '16 / 10' }}>
-        {/* Striped Stadium Grass + Crisp Pitch Markings SVG */}
-        <svg viewBox="0 0 1000 640" className="h-full w-full block" preserveAspectRatio="xMidYMid slice">
+      {/* Clean SofaScore / 365Scores Mowed Green Pitch Canvas */}
+      <div
+        className="relative w-full overflow-hidden rounded-2xl border border-emerald-950/60 shadow-lg select-none"
+        style={{ aspectRatio: '16 / 9.4' }}
+      >
+        <svg viewBox="0 0 1000 600" className="block h-full w-full" preserveAspectRatio="xMidYMid slice">
           <defs>
-            <linearGradient id="pitchVignette" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1a2e05" stopOpacity="0.28" />
-              <stop offset="14%" stopColor="#000000" stopOpacity="0" />
-              <stop offset="86%" stopColor="#000000" stopOpacity="0" />
-              <stop offset="100%" stopColor="#1a2e05" stopOpacity="0.34" />
+            <linearGradient id="pitchDepth" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#142603" stopOpacity="0.22" />
+              <stop offset="16%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="84%" stopColor="#000000" stopOpacity="0" />
+              <stop offset="100%" stopColor="#142603" stopOpacity="0.26" />
             </linearGradient>
-            <linearGradient id="ballTrailGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.9" />
-            </linearGradient>
-            <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
           </defs>
 
-          {/* Outer Grass Border */}
-          <rect x="0" y="0" width="1000" height="640" fill="#4f781c" />
+          {/* Outer Mowed Apron */}
+          <rect x="0" y="0" width="1000" height="600" fill="#517d1b" />
 
-          {/* 12 Alternating Mowed Turf Stripes (SofaScore authentic palette) */}
-          {Array.from({ length: 12 }).map((_, idx) => {
-            const stripeW = 892 / 12;
+          {/* 10 Vertical Mowed Turf Stripes */}
+          {Array.from({ length: 10 }).map((_, idx) => {
+            const stripeW = PITCH_W / 10;
             return (
               <rect
                 key={idx}
-                x={54 + idx * stripeW}
-                y="32"
-                width={stripeW + 0.5}
-                height="576"
-                fill={idx % 2 === 0 ? '#74a229' : '#85b331'}
+                x={PITCH_X + idx * stripeW}
+                y={PITCH_Y}
+                width={stripeW + 0.6}
+                height={PITCH_H}
+                fill={idx % 2 === 0 ? '#5c8d1f' : '#6ba024'}
               />
             );
           })}
 
-          {/* Subtle Pitch Depth Vignette */}
-          <rect x="0" y="0" width="1000" height="640" fill="url(#pitchVignette)" />
+          {/* Subtle Top/Bottom Depth Vignette */}
+          <rect x="0" y="0" width="1000" height="600" fill="url(#pitchDepth)" />
 
-          {/* Crisp Pitch Touchlines & Boxes */}
-          <g stroke="rgba(255,255,255,0.72)" strokeWidth="2.2" fill="none">
-            {/* Outer Touchline */}
-            <rect x="54" y="32" width="892" height="576" />
-            {/* Halfway Line */}
-            <line x1="500" y1="32" x2="500" y2="608" />
-            {/* Center Circle & Spot */}
-            <circle cx="500" cy="320" r="82" />
-            <circle cx="500" cy="320" r="3.5" fill="rgba(255,255,255,0.85)" />
+          {/* Active Team Tactical Half / Attacking Wedge */}
+          {showTacticalWedge && (
+            <polygon
+              points={buildTacticalWedgePoints()}
+              fill="rgba(16, 26, 6, 0.36)"
+              style={{ transition: 'all 500ms ease-out' }}
+            />
+          )}
 
-            {/* Left Penalty Area & 6-Yard Box */}
-            <rect x="54" y="138" width="144" height="364" />
-            <rect x="54" y="226" width="52" height="188" />
-            <circle cx="152" cy="320" r="2.5" fill="rgba(255,255,255,0.85)" />
-            <path d="M 198 258 A 76 76 0 0 1 198 382" />
+          {/* Crisp White Pitch Lines */}
+          <g stroke="rgba(255,255,255,0.68)" strokeWidth="2.1" fill="none">
+            {/* Touchlines */}
+            <rect x={PITCH_X} y={PITCH_Y} width={PITCH_W} height={PITCH_H} />
+            {/* Halfway Line & Center Circle */}
+            <line x1={HALF_X} y1={PITCH_Y} x2={HALF_X} y2={PITCH_Y + PITCH_H} />
+            <circle cx={HALF_X} cy={MID_Y} r="78" />
+            <circle cx={HALF_X} cy={MID_Y} r="3.2" fill="rgba(255,255,255,0.85)" />
 
-            {/* Right Penalty Area & 6-Yard Box */}
-            <rect x="802" y="138" width="144" height="364" />
-            <rect x="894" y="226" width="52" height="188" />
-            <circle cx="848" cy="320" r="2.5" fill="rgba(255,255,255,0.85)" />
-            <path d="M 802 258 A 76 76 0 0 0 802 382" />
+            {/* Left Penalty & 6-Yard Box */}
+            <rect x={PITCH_X} y="128" width="142" height="344" />
+            <rect x={PITCH_X} y="212" width="52" height="176" />
+            <circle cx="132" cy={MID_Y} r="2.6" fill="rgba(255,255,255,0.85)" />
+            <path d="M 176 238 A 74 74 0 0 1 176 362" />
+
+            {/* Right Penalty & 6-Yard Box */}
+            <rect x={PITCH_X + PITCH_W - 142} y="128" width="142" height="344" />
+            <rect x={PITCH_X + PITCH_W - 52} y="212" width="52" height="176" />
+            <circle cx="868" cy={MID_Y} r="2.6" fill="rgba(255,255,255,0.85)" />
+            <path d="M 824 238 A 74 74 0 0 0 824 362" />
 
             {/* Corner Arcs */}
-            <path d="M 54 46 A 14 14 0 0 0 68 32" />
-            <path d="M 932 32 A 14 14 0 0 0 946 46" />
-            <path d="M 54 594 A 14 14 0 0 1 68 608" />
-            <path d="M 932 608 A 14 14 0 0 1 946 594" />
+            <path d="M 34 38 A 14 14 0 0 0 48 24" />
+            <path d="M 952 24 A 14 14 0 0 0 966 38" />
+            <path d="M 34 562 A 14 14 0 0 1 48 576" />
+            <path d="M 952 576 A 14 14 0 0 1 966 562" />
           </g>
 
-          {/* Left & Right Goals with Mesh */}
+          {/* Left & Right Goal Nets */}
           <g>
-            <rect x="36" y="274" width="18" height="92" fill="rgba(255,255,255,0.2)" stroke="rgba(255,255,255,0.85)" strokeWidth="2.5" />
-            <rect x="946" y="274" width="18" height="92" fill="rgba(255,255,255,0.2)" stroke="rgba(255,255,255,0.85)" strokeWidth="2.5" />
+            <rect
+              x="16"
+              y="256"
+              width="18"
+              height="88"
+              fill="rgba(255,255,255,0.18)"
+              stroke="rgba(255,255,255,0.82)"
+              strokeWidth="2.2"
+            />
+            <rect
+              x="966"
+              y="256"
+              width="18"
+              height="88"
+              fill="rgba(255,255,255,0.18)"
+              stroke="rgba(255,255,255,0.82)"
+              strokeWidth="2.2"
+            />
           </g>
 
-          {/* Passing / Ball Trajectory Trail */}
+          {/* 4 Red Triangular Corner Flags */}
+          <g fill="#dc2626">
+            <polygon points="34,24 44,20 38,29" />
+            <polygon points="966,24 956,20 962,29" />
+            <polygon points="34,576 44,580 38,571" />
+            <polygon points="966,576 956,580 962,571" />
+          </g>
+
+          {/* Subtle Concentric Radar Rings during Injury Time / Goal */}
+          {frame.centerOverlay && (frame.centerOverlay.kind === 'injury_time' || frame.centerOverlay.kind === 'goal') && (
+            <g stroke="rgba(255,255,255,0.08)" strokeWidth="1.2" fill="none">
+              <circle cx="430" cy={MID_Y} r="48" />
+              <circle cx="430" cy={MID_Y} r="76" />
+              <circle cx="430" cy={MID_Y} r="106" />
+              <circle cx="430" cy={MID_Y} r="138" />
+            </g>
+          )}
+
+          {/* Real-Event Ball Trajectory Line (ZERO random wiggle) */}
           {trailPoints && (
             <polyline
               points={trailPoints}
               fill="none"
-              stroke="rgba(255,255,255,0.82)"
+              stroke="rgba(255,255,255,0.45)"
               strokeWidth="3.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeDasharray="1 0"
-              filter="url(#softGlow)"
             />
           )}
 
-          {/* Subtle Attacking Direction Zone Wash */}
-          {isLive && (
-            <rect
-              x={frame.possession.side === 'home' ? 500 : 54}
-              y="32"
-              width="446"
-              height="576"
-              fill={frame.possession.color}
-              opacity="0.06"
-            />
+          {/* Real-Position Soccer Ball SVG */}
+          {frame.ball.visible && (
+            <g
+              style={{
+                transform: `translate(${ballSvgX}px, ${ballSvgY}px)`,
+                transition: 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              <ellipse cx="0" cy="9" rx="9" ry="4" fill="rgba(0,0,0,0.32)" />
+              <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#111827" strokeWidth="1.7" />
+              <polygon points="0,-4.6 4.4,-1.4 2.7,3.9 -2.7,3.9 -4.4,-1.4" fill="#111827" />
+              <line x1="0" y1="-4.6" x2="0" y2="-9.6" stroke="#111827" strokeWidth="1.1" />
+              <line x1="4.4" y1="-1.4" x2="9.1" y2="-2.9" stroke="#111827" strokeWidth="1.1" />
+              <line x1="-4.4" y1="-1.4" x2="-9.1" y2="-2.9" stroke="#111827" strokeWidth="1.1" />
+              <line x1="2.7" y1="3.9" x2="6.2" y2="7.8" stroke="#111827" strokeWidth="1.1" />
+              <line x1="-2.7" y1="3.9" x2="-6.2" y2="7.8" stroke="#111827" strokeWidth="1.1" />
+            </g>
           )}
-
-          {/* Ball Shadow & Crisp Soccer Ball SVG */}
-          <g
-            style={{
-              transform: `translate(${ballSvgX}px, ${ballSvgY}px)`,
-              transition: 'transform 750ms cubic-bezier(0.22, 1, 0.36, 1)',
-            }}
-          >
-            <ellipse cx="0" cy="10" rx="10" ry="4.5" fill="rgba(0,0,0,0.35)" />
-            <circle cx="0" cy="0" r="10.5" fill="#FFFFFF" stroke="#111827" strokeWidth="1.8" />
-            <polygon points="0,-5 4.8,-1.5 3,4.2 -3,4.2 -4.8,-1.5" fill="#111827" />
-            <line x1="0" y1="-5" x2="0" y2="-10" stroke="#111827" strokeWidth="1.2" />
-            <line x1="4.8" y1="-1.5" x2="9.5" y2="-3" stroke="#111827" strokeWidth="1.2" />
-            <line x1="-4.8" y1="-1.5" x2="-9.5" y2="-3" stroke="#111827" strokeWidth="1.2" />
-            <line x1="3" y1="4.2" x2="6.5" y2="8.2" stroke="#111827" strokeWidth="1.2" />
-            <line x1="-3" y1="4.2" x2="-6.5" y2="8.2" stroke="#111827" strokeWidth="1.2" />
-          </g>
         </svg>
 
-        {/* Smoothly Animated 22 Players Layer (HTML overlay for crisp typography & responsive contrast) */}
-        <div className="pointer-events-none absolute inset-0">
-          {frame.players.map((p) => {
-            const leftPct = 5.4 + (Math.max(0, Math.min(100, p.x)) / 100) * 89.2;
-            const topPct = 5.0 + (Math.max(0, Math.min(100, p.y)) / 100) * 90.0;
-            const teamMeta = p.side === 'home' ? frame.home : frame.away;
-            const fill = p.isGoalkeeper ? teamMeta.gkColor : teamMeta.color;
-            const txtColor = p.isGoalkeeper ? '#FFFFFF' : teamMeta.textColor;
-            const isActive = p.hasBall;
-
-            return (
-              <div
-                key={p.id}
-                className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-700 ease-out"
-                style={{
-                  left: `${leftPct}%`,
-                  top: `${topPct}%`,
-                  zIndex: isActive ? 25 : p.isGoalkeeper ? 12 : 15,
-                }}
-              >
-                {isActive ? (
-                  <div className="relative flex flex-col items-center">
-                    {/* Pulsing Possession Halo */}
-                    <span
-                      className="absolute -inset-2 rounded-full animate-ping opacity-35"
-                      style={{ backgroundColor: '#FFFFFF' }}
-                    />
-                    <span className="absolute -inset-1.5 rounded-full border-2 border-white/80 bg-white/15 shadow-lg" />
-                    <div
-                      className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-white font-heading text-xs font-extrabold shadow-lg sm:h-10 sm:w-10 sm:text-sm"
-                      style={{ backgroundColor: fill, color: txtColor }}
-                    >
-                      {p.number}
-                    </div>
-                    {showNames && (
-                      <div
-                        className="mt-1 whitespace-nowrap rounded-md px-1.5 py-0.5 font-heading text-[11px] font-extrabold text-white sm:text-xs"
-                        style={{
-                          textShadow:
-                            '0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.9), 1px 0 0 #000, -1px 0 0 #000',
-                        }}
-                      >
-                        {p.shortName}
-                      </div>
-                    )}
-                  </div>
-                ) : p.isGoalkeeper ? (
+        {/* Optical Players Overlay (ONLY renders if real external coordinates were ingested) */}
+        {frame.players.length > 0 && (
+          <div className="pointer-events-none absolute inset-0">
+            {frame.players.map((p) => {
+              const leftPct = 3.4 + (Math.max(0, Math.min(100, p.x)) / 100) * 93.2;
+              const topPct = 4.0 + (Math.max(0, Math.min(100, p.y)) / 100) * 92.0;
+              const teamMeta = p.side === 'home' ? frame.home : frame.away;
+              return (
+                <div
+                  key={p.id}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-out"
+                  style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                >
                   <div
-                    className="h-3.5 w-3.5 rotate-180 border border-white/85 shadow-sm sm:h-4 sm:w-4"
-                    style={{
-                      backgroundColor: fill,
-                      clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
-                    }}
-                    title={`${p.name} (#${p.number})`}
-                  />
-                ) : (
-                  <div
-                    className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-[1.5px] border-white/85 shadow-md sm:h-4.5 sm:w-4.5"
-                    style={{ backgroundColor: fill, opacity: frame.possession.side === p.side ? 0.96 : 0.85 }}
+                    className="flex h-5 w-5 items-center justify-center rounded-full border border-white/90 text-[9px] font-extrabold shadow-md"
+                    style={{ backgroundColor: teamMeta.color, color: teamMeta.textColor }}
                     title={`${p.name} (#${p.number})`}
                   >
-                    <span className="hidden text-[8px] font-extrabold leading-none sm:inline" style={{ color: txtColor }}>
-                      {p.number}
-                    </span>
+                    {p.number}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Single Verified Active Player Marker (rendered ONLY when real event identifies player) */}
+        {isLive && !frame.centerOverlay && frame.verifiedPlayer && frame.players.length === 0 && (
+          <div
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-out"
+            style={{
+              left: `${Math.min(88, Math.max(12, 3.4 + (frame.ball.x / 100) * 93.2))}%`,
+              top: `${Math.min(86, Math.max(16, 4.0 + (frame.ball.y / 100) * 92.0 + 7.5))}%`,
+            }}
+          >
+            <div className="flex flex-col items-center gap-0.5">
+              <div
+                className="flex h-6 min-w-[24px] items-center justify-center rounded-full border-2 border-white px-1 text-[10px] font-extrabold shadow-lg"
+                style={{
+                  backgroundColor: frame.verifiedPlayer.side === 'home' ? frame.home.color : frame.away.color,
+                  color: frame.verifiedPlayer.side === 'home' ? frame.home.textColor : frame.away.textColor,
+                }}
+              >
+                {frame.verifiedPlayer.number ? frame.verifiedPlayer.number : frame.verifiedPlayer.shortName.slice(0, 2).toUpperCase()}
+              </div>
+              <span
+                className="whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-extrabold text-white shadow"
+                style={{ textShadow: '0 1px 2px rgba(0,0,0,0.85)' }}
+              >
+                {frame.verifiedPlayer.shortName}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Team + Tactical State Callout inside active half */}
+        {showTacticalWedge ? (
+          <div
+            className="pointer-events-none absolute top-1/2 z-20 -translate-y-1/2 transition-all duration-500"
+            style={
+              isHomeSide
+                ? { right: '52%', textAlign: 'right' }
+                : { left: '53%', textAlign: 'left' }
+            }
+          >
+            <div className={`inline-flex items-center gap-2.5 ${isHomeSide ? 'flex-row-reverse' : 'flex-row'}`}>
+              <span
+                className="h-9 w-1 rounded-full shadow-sm sm:h-11 sm:w-1.5"
+                style={{ backgroundColor: frame.tacticalState.color }}
+              />
+              <div>
+                <div
+                  className="font-heading text-sm font-extrabold leading-tight text-white sm:text-xl"
+                  style={{ textShadow: '0 1px 4px rgba(0,0,0,0.65)' }}
+                >
+                  {frame.tacticalState.teamName}
+                </div>
+                <div
+                  className="text-xs font-semibold text-white/90 sm:text-base"
+                  style={{ textShadow: '0 1px 3px rgba(0,0,0,0.65)' }}
+                >
+                  {frame.tacticalState.actionLabel}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          isLive &&
+          !frame.centerOverlay && (
+            <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+              <div className="rounded-xl bg-black/45 px-4 py-2 text-center text-xs font-semibold text-white/90 backdrop-blur-[2px]">
+                Waiting for next verified live event
+              </div>
+            </div>
+          )
+        )}
+
+        {/* Center Translucent Card Overlay (Injury Time / HT / FT / Pre-Match / Goal / Card) */}
+        <AnimatePresence>
+          {frame.centerOverlay && (
+            <motion.div
+              key={`${frame.centerOverlay.kind}-${frame.centerOverlay.title}-${frame.centerOverlay.subtitle}`}
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.2 }}
+              className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
+            >
+              <div className="flex min-w-[148px] max-w-[260px] flex-col items-center justify-center rounded-2xl bg-black/52 px-6 py-4 text-center text-white shadow-2xl backdrop-blur-[3px] sm:min-w-[175px] sm:py-5">
+                {renderCenterOverlayIcon(frame.centerOverlay.kind)}
+                <div className="mt-2 font-heading text-sm font-extrabold tracking-tight sm:text-base">
+                  {frame.centerOverlay.title}
+                </div>
+                {frame.centerOverlay.subtitle && (
+                  <div className="mt-0.5 text-xs font-semibold text-white/80 sm:text-sm">
+                    {frame.centerOverlay.subtitle}
                   </div>
                 )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Top-Center Live Period + Clock Pill (SofaScore style: "2nd | 59:16") */}
-        <div className="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 sm:top-3">
-          <div className="inline-flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 font-heading text-[11px] font-extrabold tracking-wide text-white backdrop-blur-md border border-white/15 shadow-md tabular-nums sm:px-4 sm:py-1.5 sm:text-xs">
-            <span>{frame.periodLabel}</span>
-            <span className="h-3 w-px bg-white/35" />
-            <span className="font-mono">{frame.clockDisplay}</span>
-          </div>
-        </div>
-
-        {/* Top-Left Pitch Options Toggle */}
-        <div className="absolute top-2 left-2 z-30 sm:top-3 sm:left-3">
-          <button
-            type="button"
-            onClick={() => setShowOverlayMenu((v) => !v)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md border border-white/15 hover:bg-black/70 sm:h-9 sm:w-9"
-            aria-label="Pitch display options"
-          >
-            {showNamesLocal ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-          </button>
-          {showOverlayMenu && (
-            <div className="mt-1.5 w-44 rounded-xl border border-white/15 bg-slate-950/90 p-2 text-[11px] text-white shadow-xl backdrop-blur-md space-y-1.5">
-              <button
-                type="button"
-                onClick={() => setShowNamesLocal((v) => !v)}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white/10"
-              >
-                <span>Player Names</span>
-                <span className={showNamesLocal ? 'font-bold text-emerald-400' : 'text-slate-400'}>
-                  {showNamesLocal ? 'ON' : 'OFF'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowTrailLocal((v) => !v)}
-                className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 hover:bg-white/10"
-              >
-                <span>Ball Trail</span>
-                <span className={showTrailLocal ? 'font-bold text-emerald-400' : 'text-slate-400'}>
-                  {showTrailLocal ? 'ON' : 'OFF'}
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Animated Pitch Event Overlay (GOAL!, RED CARD, YELLOW CARD, CORNER, VAR, DANGEROUS ATTACK) */}
-        <AnimatePresence>
-          {frame.activeEvent && (
-            <motion.div
-              key={frame.activeEvent.id}
-              initial={{ opacity: 0, y: -12, scale: 0.94 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.96 }}
-              transition={{ duration: 0.25 }}
-              className="pointer-events-none absolute top-11 left-1/2 z-30 w-[90%] max-w-xs -translate-x-1/2 sm:top-14 sm:max-w-sm"
-            >
-              <div
-                className={`flex items-center justify-center gap-2.5 rounded-xl border px-3.5 py-2 text-center shadow-2xl backdrop-blur-md ${eventBannerStyle(
-                  frame.activeEvent.type
-                )}`}
-              >
-                {frame.activeEvent.type === 'goal' && <Sparkles className="h-4 w-4 shrink-0 text-emerald-300 animate-pulse" />}
-                <div className="min-w-0">
-                  <div className="font-heading text-xs font-black uppercase tracking-wider sm:text-sm">
-                    {frame.activeEvent.title}
-                  </div>
-                  <div className="truncate text-[11px] font-semibold opacity-90">{frame.activeEvent.subtitle}</div>
-                </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Bottom-Left Possession Team Indicator (Jersey Icon + Team Name + Directional Chevrons) */}
-        <div className="pointer-events-none absolute bottom-2 left-2.5 z-30 flex items-center gap-2 sm:bottom-3 sm:left-3.5">
-          <div className="inline-flex items-center gap-2 rounded-lg bg-black/55 px-2.5 py-1 text-white backdrop-blur-md border border-white/15 shadow-md">
-            <span
-              className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-white/60 shadow-inner"
-              style={{ backgroundColor: frame.possession.color }}
-            >
-              <Shirt className="h-3.5 w-3.5" style={{ color: frame.possession.side === 'home' ? frame.home.textColor : frame.away.textColor }} />
-            </span>
-            <span className="font-heading text-xs font-extrabold tracking-tight sm:text-sm">
-              {frame.possession.teamName}
-            </span>
-            {isLive && (
-              <span className="font-heading text-xs font-black tracking-tighter text-emerald-300">
-                {frame.possession.side === 'home' ? '>>' : '<<'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Bottom-Right Active Player / Zone Status Chip */}
-        <div className="pointer-events-none absolute right-2.5 bottom-2 z-30 hidden sm:block sm:right-3.5 sm:bottom-3">
-          <div className="inline-flex items-center gap-1.5 rounded-lg bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-md border border-white/15">
-            <span>{frame.possession.actionLabel}</span>
-            {activePlayer && (
-              <>
-                <span className="text-white/40">·</span>
-                <span className="font-bold text-emerald-300">#{activePlayer.number}</span>
-              </>
-            )}
-          </div>
-        </div>
       </div>
 
-      {/* Live Possession & Momentum Stats Strip */}
+      {/* Latest Real Incident Strip */}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface-2/60 px-3 py-1.5 text-[11px]">
+        <div className="min-w-0 flex-1 truncate font-medium text-foreground">
+          <span className="mr-1.5 font-bold text-primary">
+            {frame.tacticalState.teamShort} · {frame.tacticalState.actionLabel}:
+          </span>
+          <span className="text-muted-foreground">{frame.tacticalState.detailText}</span>
+        </div>
+        {frame.viewers > 0 && (
+          <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+            {frame.viewers} watching
+          </span>
+        )}
+      </div>
+
+      {/* Collapsible Real Play-by-Play Incidents Feed */}
+      {showTimeline && (
+        <div className="mt-2 max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border/70 bg-surface-2/70 p-2.5 text-[11px]">
+          {frame.recentRealEvents.length === 0 ? (
+            <div className="py-2 text-center text-muted-foreground">
+              Waiting for verified live match incidents…
+            </div>
+          ) : (
+            frame.recentRealEvents.map((ev) => (
+              <div
+                key={ev.id}
+                className="flex items-start justify-between gap-2 rounded-lg border border-border/50 bg-surface/70 px-2.5 py-1.5"
+              >
+                <div className="min-w-0">
+                  <span className="mr-1.5 font-mono font-bold text-primary">{ev.minute}</span>
+                  <span className="font-semibold text-foreground">{ev.action}:</span>{' '}
+                  <span className="text-muted-foreground">{ev.text}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Real Live Match Stats Strip */}
       {showStatsBar && (
-        <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl border border-border/70 bg-surface-2/80 px-3 py-2 text-center text-[11px]">
+        <div className="mt-2 grid grid-cols-3 gap-2 rounded-xl border border-border/70 bg-surface-2/80 px-3 py-2 text-center text-[11px]">
           <div>
             <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Possession</div>
             <div className="mt-0.5 flex items-center justify-center gap-1.5 font-heading font-extrabold tabular-nums">

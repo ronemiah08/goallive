@@ -33,7 +33,7 @@ const SingleStandingGroupTable: React.FC<{
       )}
 
       <HorizontalScroller ariaLabel={groupHeading ? `${groupHeading} standings table` : 'League standings table'}>
-        <table className={`w-full text-left text-xs sm:text-sm ${compact ? 'min-w-[300px]' : 'min-w-[540px]'}`}>
+        <table className={`w-full text-left text-xs sm:text-sm ${compact ? 'min-w-[235px]' : 'min-w-[440px]'}`}>
           <thead className="border-b border-border/70 bg-surface-2/60 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="py-2.5 pl-3 pr-2">#</th>

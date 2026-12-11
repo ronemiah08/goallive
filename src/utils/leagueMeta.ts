@@ -32,6 +32,8 @@ export const TOP_LEAGUE_PRIORITY: Record<string, number> = {
   'belgian-pro-league': 29,
   'j1-league': 30,
   'indian-super-league': 31,
+  'bangladesh-premier-league': 32,
+  'bangladesh-federation-cup': 33,
 };
 
 export function getLeagueOrderRank(slug: string, fallbackRank?: number): number {
@@ -103,6 +105,9 @@ const EXACT_LEAGUE_COUNTRY: Record<string, string> = {
   'liga-profesional': 'Argentina',
   'j1-league': 'Japan',
   'indian-super-league': 'India',
+  'bangladesh-premier-league': 'Bangladesh',
+  'bangladesh-football-league': 'Bangladesh',
+  'bangladesh-federation-cup': 'Bangladesh',
   'a-league': 'Australia',
   'champions-league': 'Europe',
   'europa-league': 'Europe',

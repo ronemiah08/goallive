@@ -457,6 +457,9 @@ export class MultiSourceChannelEngine {
   private workerTimer: ReturnType<typeof setInterval> | null = null;
   private workerRunning = false;
   private workerCursor = 0;
+  private prewarmCursor = 0;
+  private repoSyncCursor = 0;
+  private prewarmedSessionCache = new Map<string, { expiresAt: number; payload: any }>();
   private initialized = false;
 
   constructor() {
@@ -2393,6 +2396,18 @@ export class MultiSourceChannelEngine {
     const ch = this.resolveChannel(channelId, opts?.channelName);
     if (!ch || !ch.active) return null;
 
+    const now = Date.now();
+    const forceRecheck = Boolean(opts?.forceRecheck);
+    if (!forceRecheck) {
+      const prewarmed = this.prewarmedSessionCache.get(ch.id);
+      if (prewarmed && prewarmed.expiresAt > now && prewarmed.payload?.source?.streamUrl) {
+        return {
+          ...prewarmed.payload,
+          channel: this.toPublicChannel(ch),
+        };
+      }
+    }
+
     let ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
     if (!ranked.length) {
       return {
@@ -2406,8 +2421,6 @@ export class MultiSourceChannelEngine {
       };
     }
 
-    const now = Date.now();
-    const forceRecheck = Boolean(opts?.forceRecheck);
     const top = ranked[0];
     const topLastOkMs = top?.lastSuccessAt ? Date.parse(top.lastSuccessAt) : 0;
     const topIsFreshlyHealthy =
@@ -2491,7 +2504,7 @@ export class MultiSourceChannelEngine {
     }
     this.schedulePersist();
 
-    return {
+    const sessionPayload = {
       channel: this.toPublicChannel(ch),
       allUnavailable: false,
       source: this.buildSessionSourcePayload(candidate, ch),
@@ -2500,6 +2513,11 @@ export class MultiSourceChannelEngine {
       sources: this.buildPlaybackServerList(ranked, ch),
       connectionQuality: this.deriveConnectionQuality(candidate, healthyCount),
     };
+    this.prewarmedSessionCache.set(ch.id, {
+      expiresAt: Date.now() + 90_000,
+      payload: sessionPayload,
+    });
+    return sessionPayload;
   }
 
   public async selectPlaybackSource(channelId: string, sourceId: string, channelName?: string) {
@@ -3364,6 +3382,190 @@ export class MultiSourceChannelEngine {
     }
     this.schedulePersist();
     return { ...this.monitorConfig };
+  }
+
+  /** Pre-warm top sports, BD & popular channels into instant-playback RAM cache so user clicks play immediately */
+  public async prewarmTopChannels(limit = 6): Promise<{ checked: number; warmed: number; healthyFound: number }> {
+    const now = Date.now();
+    const priRegex =
+      /(espn|fox\s*sport|star\s*sport|sony|eurosport|dazn|tnt\s*sport|bt\s*sport|sky\s*sport|t[\s-]?sport|willow|a[\s-]?sport|gazi|gtv|ptv\s*sport|bein|super\s*sport|fifa)/i;
+    const pool = this.channels
+      .filter((c) => c.active && (c.category === 'Sports 4K' || c.category === 'Sports' || c.category === 'Bangladesh' || c.sourceIds.length > 1))
+      .sort((a, b) => {
+        const aHit = priRegex.test(a.canonicalName) ? 1 : 0;
+        const bHit = priRegex.test(b.canonicalName) ? 1 : 0;
+        if (aHit !== bHit) return bHit - aHit;
+        const aWarm = this.prewarmedSessionCache.get(a.id)?.expiresAt || 0;
+        const bWarm = this.prewarmedSessionCache.get(b.id)?.expiresAt || 0;
+        if (aWarm !== bWarm) return aWarm - bWarm;
+        return b.sourceIds.length - a.sourceIds.length;
+      });
+
+    if (!pool.length) return { checked: 0, warmed: 0, healthyFound: 0 };
+
+    const chosen: UnifiedChannelRecord[] = [];
+    let scanned = 0;
+    while (chosen.length < limit && scanned < pool.length) {
+      const ch = pool[this.prewarmCursor % pool.length];
+      this.prewarmCursor = (this.prewarmCursor + 1) % pool.length;
+      scanned++;
+      const existing = this.prewarmedSessionCache.get(ch.id);
+      if (existing && existing.expiresAt > now + 20_000) continue;
+      chosen.push(ch);
+    }
+
+    let checked = 0;
+    let warmed = 0;
+    let healthyFound = 0;
+
+    const fastCfg = {
+      ...this.monitorConfig,
+      timeoutMs: Math.min(this.monitorConfig.timeoutMs, 3500),
+    };
+
+    const runOne = async (ch: UnifiedChannelRecord) => {
+      const ranked = this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled);
+      if (!ranked.length) return;
+      const probesNeeded = ranked
+        .filter((s) => {
+          const okMs = s.lastSuccessAt ? Date.parse(s.lastSuccessAt) : 0;
+          const fresh = s.healthStatus === 'healthy' && okMs > 0 && now - okMs <= 120_000;
+          return !fresh && (s.healthStatus !== 'offline' || s.cooldownUntil <= now);
+        })
+        .slice(0, 3);
+
+      for (const src of probesNeeded) {
+        checked++;
+        const res = await checkStreamHealthWithDedupe(src, fastCfg, false);
+        applyProbeResultToSource(src, res, fastCfg);
+        if (src.healthStatus === 'healthy') break;
+      }
+
+      const nextRanked = this.recomputeActiveSourceForChannel(ch) ? this.getRankedSourcesForChannel(ch.id).filter((s) => !s.disabled) : ranked;
+      const best =
+        nextRanked.find((s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))) ||
+        nextRanked.find((s) => s.healthStatus !== 'offline') ||
+        nextRanked[0];
+      if (!best) return;
+
+      const sourceIdx = nextRanked.findIndex((s) => s.id === best.id) + 1;
+      const healthyCount = nextRanked.filter(
+        (s) => s.healthStatus === 'healthy' || (s.healthStatus === 'degraded' && Boolean(s.lastSuccessAt))
+      ).length;
+      if (healthyCount > 0) healthyFound++;
+
+      this.prewarmedSessionCache.set(ch.id, {
+        expiresAt: Date.now() + 90_000,
+        payload: {
+          channel: this.toPublicChannel(ch),
+          allUnavailable: false,
+          source: this.buildSessionSourcePayload(best, ch),
+          sourceNumber: sourceIdx,
+          totalSources: nextRanked.length,
+          sources: this.buildPlaybackServerList(nextRanked, ch),
+          connectionQuality: this.deriveConnectionQuality(best, healthyCount),
+        },
+      });
+      warmed++;
+    };
+
+    let idx = 0;
+    const workers = Array.from({ length: Math.min(3, chosen.length) }, async () => {
+      while (idx < chosen.length) {
+        const ch = chosen[idx++];
+        if (ch) {
+          try {
+            await runOne(ch);
+          } catch {
+            // ignore
+          }
+        }
+      }
+    });
+    await Promise.all(workers);
+    return { checked, warmed, healthyFound };
+  }
+
+  /** Sync 1 stale remote/GitHub IPTV playlist repository quietly in background */
+  public async syncStaleRemoteRepoRoundRobin(staleAfterMs = 8 * 60_000): Promise<{ repoId: string; repoName: string; channels: number } | null> {
+    const remotes = this.repositories.filter((r) => r.type !== 'builtin' && r.enabled && r.status !== 'syncing');
+    if (!remotes.length) return null;
+    const now = Date.now();
+    for (let i = 0; i < remotes.length; i++) {
+      const repo = remotes[(this.repoSyncCursor + i) % remotes.length];
+      const last = repo.lastSynced ? Date.parse(repo.lastSynced) : 0;
+      if (!last || now - last > staleAfterMs) {
+        this.repoSyncCursor = (this.repoSyncCursor + i + 1) % remotes.length;
+        const updated = await this.syncRepository(repo.id);
+        return {
+          repoId: repo.id,
+          repoName: repo.name,
+          channels: updated?.channelCount || 0,
+        };
+      }
+    }
+    return null;
+  }
+
+  /** Ultra-fast O(N) sweep run by 1s Cache Cleaner Agent to evict expired prewarmed sessions & release expired source cooldowns */
+  public pruneExpiredPlaybackCaches(): { evictedSessions: number; releasedCooldowns: number } {
+    const now = Date.now();
+    let evictedSessions = 0;
+    for (const [k, v] of this.prewarmedSessionCache.entries()) {
+      if (v.expiresAt <= now) {
+        this.prewarmedSessionCache.delete(k);
+        evictedSessions++;
+      }
+    }
+    let releasedCooldowns = 0;
+    for (const src of this.sourcesById.values()) {
+      if (src.cooldownUntil > 0 && src.cooldownUntil <= now) {
+        src.cooldownUntil = 0;
+        if (src.healthStatus === 'offline') {
+          src.healthStatus = 'unchecked';
+        }
+        releasedCooldowns++;
+      }
+    }
+    return { evictedSessions, releasedCooldowns };
+  }
+
+  public flushTransientPlaybackCaches(): { clearedSessions: number; clearedCooldowns: number } {
+    const clearedSessions = this.prewarmedSessionCache.size;
+    this.prewarmedSessionCache.clear();
+    let clearedCooldowns = 0;
+    for (const src of this.sourcesById.values()) {
+      if (src.cooldownUntil > 0) {
+        src.cooldownUntil = 0;
+        clearedCooldowns++;
+      }
+    }
+    return { clearedSessions, clearedCooldowns };
+  }
+
+  public getInstantPlaybackStats(): {
+    prewarmedChannelsCount: number;
+    totalUnifiedChannels: number;
+    healthySources: number;
+    offlineSources: number;
+    repositoriesReady: number;
+    repositoriesTotal: number;
+  } {
+    const now = Date.now();
+    let prewarmedChannelsCount = 0;
+    for (const v of this.prewarmedSessionCache.values()) {
+      if (v.expiresAt > now) prewarmedChannelsCount++;
+    }
+    const activeSources = Array.from(this.sourcesById.values()).filter((s) => !s.removedFromSource);
+    const remotes = this.repositories.filter((r) => r.enabled);
+    return {
+      prewarmedChannelsCount,
+      totalUnifiedChannels: this.channels.filter((c) => c.active).length,
+      healthySources: activeSources.filter((s) => s.healthStatus === 'healthy').length,
+      offlineSources: activeSources.filter((s) => s.healthStatus === 'offline').length,
+      repositoriesReady: remotes.filter((r) => r.status === 'ready').length,
+      repositoriesTotal: remotes.length,
+    };
   }
 }
 

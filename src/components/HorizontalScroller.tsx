@@ -76,6 +76,15 @@ export const HorizontalScroller: React.FC<HorizontalScrollerProps> = ({
     }
   };
 
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 2) return;
+    if (Math.abs(e.deltaX) > 0) return;
+    if (e.shiftKey && Math.abs(e.deltaY) > 0) {
+      el.scrollBy({ left: e.deltaY, behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className={`relative min-w-0 max-w-full ${className}`}>
       <div
@@ -86,8 +95,9 @@ export const HorizontalScroller: React.FC<HorizontalScrollerProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={stopDrag}
         onMouseLeave={stopDrag}
+        onWheel={handleWheel}
         onClickCapture={handleClickCapture}
-        className={`no-scrollbar min-w-0 max-w-full overflow-x-auto overscroll-x-contain ${
+        className={`no-scrollbar min-w-0 max-w-full overflow-x-auto scroll-smooth overscroll-x-contain ${
           dragging ? 'cursor-grabbing select-none' : 'cursor-grab'
         } ${innerClassName}`}
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
